@@ -1,0 +1,7 @@
+.assistant-next-project-stepper { min-width: 0; overflow-x: auto; padding: var(--niar-spacing-xs); }
+
+.assistant-next-project-stepper > div { min-width: 40rem; }
+
+.assistant-next-project-navigation { display: flex; justify-content: space-between; gap: var(--niar-spacing-md); }
+
+#assistant-next-project-step { display: grid; gap: var(--niar-spacing-xl); }

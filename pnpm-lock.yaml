@@ -208,6 +208,12 @@ importers:
       '@niar/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@niar/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@niar/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@reduxjs/toolkit':
         specifier: ^2.13.0
         version: 2.13.0(react-redux@9.3.0(@types/react@18.3.31)(react@18.3.1)(redux@5.0.1))(react@18.3.1)
@@ -248,6 +254,9 @@ importers:
       jsdom:
         specifier: ^25.0.1
         version: 25.0.1(supports-color@8.1.1)
+      sass:
+        specifier: ^1.105.1
+        version: 1.105.1
       typescript:
         specifier: ^5.6.3
         version: 5.9.3

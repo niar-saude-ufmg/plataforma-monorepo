@@ -9,7 +9,22 @@ export type AssistantMessage = {
 
 export type SectionData = Record<string, unknown>;
 
+export type ProjectSubmission = {
+  project_id: number;
+  project_version_id: number;
+  version_number: number;
+  source_wizard_session_id: number;
+  status: string;
+  snapshot: Record<string, unknown>;
+  revision_request: {
+    evaluation_id: number;
+    justification: string | null;
+    requested_at: string | null;
+  } | null;
+};
+
 export interface WizardSession {
+  submission?: ProjectSubmission | null;
   id: number;
   wizard_type: string;
   current_step: string;
