@@ -123,6 +123,7 @@ const sectionsSchema = z.array(sectionSchema).min(1).superRefine((sections, cont
 });
 
 const definitionFields = {
+  use_in_project: z.boolean().optional(),
   key: identifierSchema,
   title: z.string().trim().min(1).max(255),
   information: informationSchema.optional(),
@@ -131,7 +132,7 @@ const definitionFields = {
 
 // O cliente não escolhe a versão. Ela é atribuída ao criar o registro.
 export const createQuestionnaireSchema: z.ZodType<CreateQuestionnaireInput> = z.object(definitionFields).strict();
-export const updateQuestionnaireSchema: z.ZodType<UpdateQuestionnaireInput> = z.object({ sections: sectionsSchema, information: informationSchema.nullable().optional() }).strict();
+export const updateQuestionnaireSchema: z.ZodType<UpdateQuestionnaireInput> = z.object({ use_in_project: z.boolean().optional(), sections: sectionsSchema, information: informationSchema.nullable().optional() }).strict();
 export const questionnaireDefinitionSchema: z.ZodType<QuestionnaireDefinition> = z.object({
   ...definitionFields,
   version: z.number().int().positive().max(2147483647)
@@ -140,6 +141,7 @@ export const questionnaireDefinitionSchema: z.ZodType<QuestionnaireDefinition> =
 export const questionnaireIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export const listQuestionnairesQuerySchema = z.object({
+  use_in_project: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   key: identifierSchema.optional(),
   is_active: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   page: z.coerce.number().int().positive().default(1),

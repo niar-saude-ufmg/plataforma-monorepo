@@ -189,3 +189,13 @@ describe("contrato do questionário", () => {
     expect(formatQuestionnaireVersion(10)).toBe("10.0");
   });
 });
+
+ describe("uso do artefato no processo do projeto", () => {
+  it.each([true, false])("aceita a opção booleana %s na criação e atualização", (use_in_project) => {
+    expect(createQuestionnaireSchema.parse({ ...questionnaireInput, use_in_project }).use_in_project).toBe(use_in_project);
+    expect(updateQuestionnaireSchema.parse({ sections: questionnaireInput.sections, use_in_project }).use_in_project).toBe(use_in_project);
+  });
+  it.each(["true", 1, null, {}])("rejeita opção inválida: %j", (use_in_project) => {
+    expect(createQuestionnaireSchema.safeParse({ ...questionnaireInput, use_in_project }).success).toBe(false);
+  });
+ });

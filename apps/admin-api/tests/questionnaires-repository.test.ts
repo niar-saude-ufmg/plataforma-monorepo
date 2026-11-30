@@ -197,3 +197,32 @@ describe("questionnairesRepository", () => {
     expect(result.items.map((item) => item.version)).toEqual([10, 9]);
   });
 });
+
+ describe("publicação do formulário usado no projeto", () => {
+  it("persiste a opção no JSON da definição", async () => {
+    await questionnairesRepository.create({ ...questionnaireInput, use_in_project: true });
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } }) });
+  });
+  it("preserva a opção omitida na edição e permite desmarcá-la no rascunho", async () => {
+    findUnique.mockResolvedValue(record({ definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } }));
+    await questionnairesRepository.update(1, { sections: questionnaireInput.sections });
+    expect(update).toHaveBeenLastCalledWith({ where: { id: 1 }, data: expect.objectContaining({ definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } }) });
+    await questionnairesRepository.update(1, { sections: questionnaireInput.sections, use_in_project: false });
+    expect(update).toHaveBeenLastCalledWith({ where: { id: 1 }, data: expect.objectContaining({ definitionJson: { ...questionnaireInput, use_in_project: false, version: 1 } }) });
+  });
+  it("bloqueia uma segunda família ativa antes de desativar ou publicar registros", async () => {
+    findUnique.mockResolvedValue(record({ definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } }));
+    findFirst.mockResolvedValue(record({ id: 2, questionnaireKey: "outro" }));
+    await expect(questionnairesRepository.publish(1)).rejects.toMatchObject({ statusCode: 409 });
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+  it("permite substituir a versão ativa da mesma família", async () => {
+    findUnique.mockResolvedValue(record({ definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } }));
+    findFirst.mockResolvedValue(null);
+    await questionnairesRepository.publish(1);
+    expect(findFirst).toHaveBeenCalledWith({ where: { isActive: true, questionnaireKey: { not: questionnaireInput.key }, definitionJson: { path: ["use_in_project"], equals: true } } });
+    expect(updateMany).toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith({ where: { id: 1 }, data: expect.objectContaining({ isActive: true }) });
+  });
+ });

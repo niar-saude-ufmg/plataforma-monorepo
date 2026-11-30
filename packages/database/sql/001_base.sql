@@ -342,6 +342,11 @@ CREATE INDEX IF NOT EXISTS idx_admin_questionnaires_active
 CREATE UNIQUE INDEX IF NOT EXISTS uq_admin_questionnaires_active_key
   ON admin.questionnaires (questionnaire_key) WHERE is_active;
 
+-- Uma única versão ativa pode fornecer a etapa de formulário do projeto.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_admin_questionnaires_active_project_form
+  ON admin.questionnaires ((TRUE))
+  WHERE is_active AND definition_json @> '{"use_in_project": true}'::jsonb;
+
 CREATE TABLE IF NOT EXISTS admin.project_section_templates (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   template_key VARCHAR(100) NOT NULL,

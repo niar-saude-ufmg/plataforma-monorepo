@@ -23,6 +23,9 @@ export const questionnairesRouter = Router();
  *         schema:
  *           type: boolean
  *       - in: query
+ *         name: use_in_project
+ *         schema: { type: boolean }
+ *       - in: query
  *         name: page
  *         schema:
  *           type: integer

@@ -282,3 +282,14 @@ class AuditLogOut(BaseModel):
     created_at: str
 
     model_config = {"from_attributes": True}
+
+
+class ProjectQuestionnaireOut(BaseModel):
+    id: int
+    key: str
+    version: int
+    title: str
+    definition_json: dict[str, Any]
+    use_in_project: bool
+    is_active: bool
+    published_at: Optional[str]

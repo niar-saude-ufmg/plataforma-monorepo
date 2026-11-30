@@ -100,6 +100,8 @@ export type QuestionnaireSection = {
 };
 
 export type CreateQuestionnaireInput = {
+  /** Inclui o formulário no fluxo de novos projetos quando esta versão estiver ativa. */
+  use_in_project?: boolean;
   key: string;
   title: string;
   information?: QuestionnaireInformation;
@@ -107,12 +109,15 @@ export type CreateQuestionnaireInput = {
 };
 
 export type UpdateQuestionnaireInput = Pick<CreateQuestionnaireInput, "sections"> & {
+  /** Ausente preserva a opção configurada nesta versão. */
+  use_in_project?: boolean;
   /** Ausente preserva a informação geral; null remove o texto de apoio. */
   information?: QuestionnaireInformation | null;
 };
 export type QuestionnaireDefinition = CreateQuestionnaireInput & { version: number };
 
 export type QuestionnaireResponse = {
+  use_in_project: boolean;
   id: number;
   key: string;
   version: number;
@@ -182,5 +187,11 @@ export const getQuestionnaireReferenceOccurrences = (
 
 /** Persistido no section_data da sessão; omitido no PATCH preserva o formulário salvo. */
 export type QuestionnaireWizardSectionData = Record<string, unknown> & {
+  /** Definido pelo servidor na criação da sessão. */
+  readonly _project_form_enabled?: boolean;
   _questionnaire?: QuestionnaireDraftAnswersInput;
 };
+
+export type ProjectQuestionnaireResponse = Pick<QuestionnaireResponse,
+  "id" | "key" | "version" | "title" | "definition_json" | "use_in_project" | "is_active" | "published_at"
+>;

@@ -212,3 +212,19 @@ describe("questionnaire API", () => {
     expect((await request(app).get(`/api/admin/questionnaires?${query}`).set("Authorization", `Bearer ${token}`)).status).toBe(400);
   });
 });
+
+ describe("opção de uso no projeto na API", () => {
+  it("retorna false para definições anteriores sem o campo", async () => {
+    findById.mockResolvedValueOnce(record());
+    const response = await request(app).get("/api/admin/questionnaires/1").set("Authorization", `Bearer ${token}`);
+    expect(response.status).toBe(200);
+    expect(response.body.use_in_project).toBe(false);
+  });
+  it("retorna a opção para a coluna de uso e encaminha o filtro", async () => {
+    findAll.mockResolvedValueOnce({ items: [record({ isActive: true, definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } })], total: 1 });
+    const response = await request(app).get("/api/admin/questionnaires?use_in_project=true&is_active=true").set("Authorization", `Bearer ${token}`);
+    expect(response.status).toBe(200);
+    expect(response.body.items[0]).toMatchObject({ use_in_project: true, is_active: true });
+    expect(findAll).toHaveBeenCalledWith(expect.objectContaining({ useInProject: true, isActive: true }));
+  });
+ });

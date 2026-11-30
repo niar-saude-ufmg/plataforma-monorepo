@@ -1078,6 +1078,8 @@ const options = {
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "use_in_project": { "type": "boolean", "description": "Usa esta definição como formulário na construção do projeto quando a versão estiver ativa. Apenas um artefato ativo pode ter esta opção." },
+
             "key": {
               "type": "string",
               "minLength": 1,
@@ -1180,6 +1182,8 @@ const options = {
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "use_in_project": { "type": "boolean", "description": "Usa esta definição como formulário na construção do projeto quando a versão estiver ativa. Apenas um artefato ativo pode ter esta opção." },
+
             "sections": {
               "type": "array",
               "minItems": 1,
@@ -1227,6 +1231,8 @@ const options = {
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "use_in_project": { "type": "boolean", "description": "Usa esta definição como formulário na construção do projeto quando a versão estiver ativa. Apenas um artefato ativo pode ter esta opção." },
+
             "key": {
               "type": "string",
               "minLength": 1,
@@ -1437,8 +1443,9 @@ const options = {
         },
         QuestionnaireResponse: {
           type: 'object',
-          required: ['id', 'key', 'version', 'title', 'definition_json', 'is_active', 'published_at', 'created_at', 'updated_at'],
+          required: ['id', 'key', 'version', 'title', 'definition_json', 'use_in_project', 'is_active', 'published_at', 'created_at', 'updated_at'],
           properties: {
+            use_in_project: { type: 'boolean', description: 'Usado no projeto quando ativo' },
             id: { type: 'integer', example: 1 },
             key: { type: 'string', example: 'formulario_fiar' },
             version: { type: 'integer', minimum: 1, example: 1, description: 'Versão gerada automaticamente; exibir com sufixo .0.' },

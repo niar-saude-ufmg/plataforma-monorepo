@@ -24,6 +24,7 @@ from app.schemas import (
     ChatMessageOut,
     ImportTextRequest,
     ProjectRevisionRequestOut,
+    ProjectQuestionnaireOut,
     ProjectSubmissionOut,
     SectionMetaOut,
     SectionTemplateMetaOut,
@@ -48,7 +49,7 @@ from app.services.wizards.orchestrator import (
     run_quality_check,
     split_full_text_into_sections,
 )
-from app.services.wizards.questionnaire_draft import merge_project_section_data
+from app.services.wizards.questionnaire_draft import merge_project_section_data, get_active_project_questionnaire
 from app.services.wizards.section_migration import migrate_current_step, migrate_section_data
 from app.services.wizards.text_import import should_use_chunked_import
 
@@ -253,6 +254,11 @@ async def create_project(
     if template is None:
         raise HTTPException(status_code=409, detail="Nenhum modelo de seções ativo encontrado")
 
+    questionnaire = await get_active_project_questionnaire(db)
+    section_data["_project_form_enabled"] = questionnaire is not None
+    if questionnaire is not None:
+        section_data["_questionnaire"] = {"questionnaire_id": questionnaire.id, "sections": {}}
+
     session = WizardSession(
         user_id=current_user.id,
         wizard_type=WizardType.project_doc,
@@ -295,6 +301,30 @@ async def get_project(
         )
         session = result.scalar_one()
     return await _session_with_submission(db, session)
+
+
+@router.get("/{session_id}/questionnaire", response_model=Optional[ProjectQuestionnaireOut],
+    summary="Retorna a definição do formulário vinculado à sessão, mesmo que sua versão tenha sido desativada")
+async def get_project_questionnaire(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    session = await _get_project_doc_session(db, session_id, current_user.id)
+    draft = json.loads(session.section_data or "{}").get("_questionnaire")
+    if not draft:
+        return None
+    questionnaire = await db.get(Questionnaire, draft["questionnaire_id"])
+    if questionnaire is None or questionnaire.published_at is None:
+        raise HTTPException(status_code=404, detail="Formulário vinculado não encontrado")
+    return ProjectQuestionnaireOut(
+        id=questionnaire.id, key=questionnaire.questionnaire_key,
+        version=questionnaire.version, title=questionnaire.title,
+        definition_json=questionnaire.definition_json,
+        use_in_project=questionnaire.definition_json.get("use_in_project", False),
+        is_active=questionnaire.is_active,
+        published_at=questionnaire.published_at.isoformat(),
+    )
 
 
 @router.patch("/{session_id}", response_model=WizardSessionOut)
