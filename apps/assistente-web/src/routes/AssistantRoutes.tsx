@@ -12,6 +12,7 @@ export function AssistantRoutes() {
       <Route index element={<Home />} />
       <Route path="projetos" element={<Projects />} />
       <Route path="projetos/novo" element={<Project />} />
+      <Route path="projetos/:id" element={<Project />} />
       <Route path="informacoes" element={<Information />} />
       <Route path="*" element={<Navigate to={newAssistantRoute()} replace />} />
     </Route>

@@ -1,3 +1,4 @@
+import type { QuestionnaireWizardSectionData } from '@niar/contracts';
 export type AssistantMessage = {
   id: number;
   role: string;
@@ -7,7 +8,7 @@ export type AssistantMessage = {
   section_key?: string | null;
 };
 
-export type SectionData = Record<string, unknown>;
+export type SectionData = QuestionnaireWizardSectionData;
 
 export type ProjectSubmission = {
   project_id: number;

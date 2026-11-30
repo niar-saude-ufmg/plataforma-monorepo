@@ -1,6 +1,7 @@
 import { clearPlatformSession } from "@niar/auth";
 import { APP_ROUTES } from "@niar/config";
-import { Button, PageContainer } from "@niar/ui";
+import { PlatformLayout } from "@niar/shared";
+import { Button } from "@niar/ui";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { getRoleNavigation } from "../../routes/role-routes";
 import { selectAuthSelected } from "../../store/auth/auth.selectors";
@@ -27,11 +28,10 @@ export function AdminLayout() {
   };
 
   return (
-    <PageContainer
+    <PlatformLayout
       tabs={navigation.map(({ label, path }) => ({ label, value: path }))}
       activeItem={activeItem}
       onItemChange={(path) => navigate(path)}
-      showAvatar={false}
       actions={
         <>
           {user.role === "researcher" && (
@@ -46,6 +46,6 @@ export function AdminLayout() {
       }
     >
       <Outlet />
-    </PageContainer>
+    </PlatformLayout>
   );
 }

@@ -1,0 +1,4 @@
+.step-navigation { display: grid; gap: var(--niar-spacing-md); }
+.step-navigation__description { margin: 0; color: var(--niar-colors-neutral-charcoal); font-size: var(--niar-font-size-caption); line-height: var(--niar-line-height-relaxed); }
+.step-navigation__buttons { display: flex; justify-content: space-between; align-items: center; gap: var(--niar-spacing-md); }
+.step-navigation__forward { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: var(--niar-spacing-md); }

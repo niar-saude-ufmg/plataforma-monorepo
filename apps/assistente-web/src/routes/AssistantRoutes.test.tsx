@@ -14,7 +14,21 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
 function activeForm() {
   return { id: 12, key: 'entrada', version: 2, title: 'Formulário de entrada',
     is_active: true, use_in_project: true, published_at: '2026-11-30T10:00:00Z',
-    definition_json: { key: 'entrada', version: 2, title: 'Formulário de entrada', sections: [] } };
+    definition_json: { key: 'entrada', version: 2, title: 'Formulário de entrada', sections: [{ id: 'a', title: 'Identificação', questions: [] }] } };
+}
+function projectFlowFetch(form: ReturnType<typeof activeForm> | null) {
+  const project: WizardSession = { ...session(12), title: 'Pesquisa piloto', section_data: {
+    _assistant_step: form ? 'questionnaire' : 'project', _project_form_enabled: form !== null,
+    ...(form ? { _questionnaire: { questionnaire_id: form.id, sections: {} } } : {}),
+  } };
+  return vi.fn().mockImplementation((url: string, options?: RequestInit) => {
+    if (url.endsWith('/questionnaire/active') || url.endsWith('/12/questionnaire')) return Promise.resolve(Response.json(form));
+    if (url.endsWith('/12/save-draft') && options?.body) {
+      const data = JSON.parse(String(options.body));
+      project.section_data = { ...project.section_data, ...data.section_data };
+    }
+    return Promise.resolve(Response.json(project));
+  });
 }
 function session(id: number, submission?: ProjectSubmission): WizardSession {
   return { id, wizard_type: 'project_doc', current_step: 'review', title: `Projeto ${id}`,
@@ -58,21 +72,22 @@ describe('Nova área do assistente', () => {
     expect(screen.getByLabelText('Destino')).toHaveTextContent('/login');
   });
   it('abre o esqueleto, permite avançar, voltar e selecionar etapas sem sair para o editor antigo', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(activeForm())));
+    vi.stubGlobal('fetch', projectFlowFetch(activeForm()));
     setup();
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar projeto' }));
     expect(screen.getByRole('heading', { name: 'Novo projeto' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Início' })).toBeInTheDocument();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Esta etapa está em desenvolvimento.');
+    expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
+    await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
     await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
-    expect(screen.getByRole('heading', { name: 'Formulário FIAR' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Formulário de entrada' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
-    expect(screen.getByRole('heading', { name: 'Início' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: /Engenharia de dados/ }));
-    expect(screen.getByRole('heading', { name: 'Engenharia de dados' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Engenharia de dados' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
-    expect(screen.getByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
   });
   it.each([
     ['inexistente', null],
@@ -80,21 +95,22 @@ describe('Nova área do assistente', () => {
     ['fora do fluxo do projeto', { ...activeForm(), use_in_project: false }],
     ['não publicado', { ...activeForm(), published_at: null }],
   ])('omite o formulário %s e avança diretamente para o projeto', async (_label, form) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(form)));
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string, options?: RequestInit) => url.endsWith('/questionnaire/active') ? Promise.resolve(Response.json(form)) : projectFlowFetch(null)(url, options)));
     setup('/assistente/novo/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
     expect(within(stepper).getAllByRole('tab')).toHaveLength(4);
     expect(within(stepper).queryByRole('tab', { name: /Formulário FIAR/ })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
     await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
-    expect(screen.getByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
   });
   it('aguarda a consulta antes de liberar navegação e incluir o formulário', async () => {
     let finish: (response: Response) => void = () => {};
     const fetcher = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; }));
     vi.stubGlobal('fetch', fetcher);
     setup('/assistente/novo/projetos/novo');
-    expect(screen.getByRole('status')).toHaveTextContent('Consultando o formulário');
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando o projeto');
     expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
     finish(Response.json(activeForm()));
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
@@ -110,8 +126,7 @@ describe('Nova área do assistente', () => {
     expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
-    await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
-    expect(screen.getByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
+    expect(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).queryByRole('tab', { name: /Formulário FIAR/ })).not.toBeInTheDocument();
   });
   it('integra o slice e diferencia rascunhos, submetidos, revisão permitida e bloqueada', async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json([

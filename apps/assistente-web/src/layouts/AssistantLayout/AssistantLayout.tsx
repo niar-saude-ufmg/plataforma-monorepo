@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Button, NiarProvider, PageContainer } from '@niar/ui';
+import { Button, NiarProvider } from '@niar/ui';
+import { PlatformLayout } from '@niar/shared';
 import { APP_ROUTES } from '@niar/config';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -14,12 +14,6 @@ const tabs = [
 ];
 
 export function AssistantLayout() {
-  const [compact, setCompact] = useState(() => window.innerWidth < 900);
-  useEffect(() => {
-    const updateCompact = () => setCompact(window.innerWidth < 900);
-    window.addEventListener('resize', updateCompact);
-    return () => window.removeEventListener('resize', updateCompact);
-  }, []);
   const { user, loading, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -31,14 +25,13 @@ export function AssistantLayout() {
   return (
     <NiarProvider>
       <div className="assistant-next">
-        <PageContainer tabs={tabs} navigation={compact ? 'sidebar' : 'tabs'}
-          sidebarItems={tabs.map(({ label, value }) => ({ label, value, selected: value === activeItem }))} activeItem={activeItem} onItemChange={navigate} showAvatar={false}
-          actions={<div className="assistant-next-header-actions">
+        <PlatformLayout background="white" tabs={tabs} activeItem={activeItem} onItemChange={navigate}
+          actions={<>
             <Button variant="outlined" color="secondary" size="small" href={researcherPlatformRoute()}>Plataforma</Button>
             <Button variant="outlined" size="small" onClick={() => { logout(); navigate(APP_ROUTES.login, { replace: true }); }}>Sair</Button>
-          </div>}>
+          </>}>
           <Outlet />
-        </PageContainer>
+        </PlatformLayout>
       </div>
     </NiarProvider>
   );

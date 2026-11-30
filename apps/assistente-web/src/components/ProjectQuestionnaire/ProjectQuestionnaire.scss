@@ -1,0 +1,4 @@
+.project-questionnaire { display: grid; gap: var(--niar-spacing-xl); min-width: 0; }
+.project-questionnaire > .MuiBox-root [role="heading"] { color: var(--niar-colors-brand-descriptive); }
+.project-questionnaire > .MuiBox-root p { color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-caption); }
+.project-questionnaire__fields { border: 0; margin: 0; padding: 0; min-width: 0; }

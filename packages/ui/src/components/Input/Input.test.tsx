@@ -84,3 +84,8 @@ it("seleciona uma opção e informa a alteração", () => {
   expect(screen.getByRole("combobox")).toHaveValue("niar");
   expect(change).toHaveBeenCalledOnce();
 });
+
+it("encaminha o nome acessível ao campo nativo quando não há label visual", () => {
+  render(<Input aria-label="Código da linha" />);
+  expect(screen.getByRole("textbox", { name: "Código da linha" })).toBeInTheDocument();
+});

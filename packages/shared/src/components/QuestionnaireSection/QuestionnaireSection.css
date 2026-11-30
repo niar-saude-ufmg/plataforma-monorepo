@@ -1,0 +1,13 @@
+.questionnaire-section, .questionnaire-item, .questionnaire-group, .questionnaire-occurrences, .questionnaire-table { display: grid; gap: var(--niar-spacing-md); min-width: 0; }
+.questionnaire-section h2, .questionnaire-section h3, .questionnaire-section p { margin: 0; }
+.questionnaire-section h2 { color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-title); font-weight: var(--niar-font-weight-semibold); line-height: var(--niar-line-height-tight); }
+.questionnaire-section h3 { color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-subtitle); font-weight: var(--niar-font-weight-medium); }
+.questionnaire-section p, .questionnaire-label { font-family: var(--niar-font-family); font-size: var(--niar-font-size-body); line-height: var(--niar-line-height-normal); }
+.questionnaire-group { gap: var(--niar-spacing-3xl); padding-top: var(--niar-spacing-md); }
+.questionnaire-section .questionnaire-occurrence .MuiCardContent-root { display: grid; gap: var(--niar-spacing-md); padding: var(--niar-spacing-xl); }
+.questionnaire-occurrence__title { color: var(--niar-colors-brand-descriptive); }
+.questionnaire-information-title, .questionnaire-information-content { display: block; white-space: pre-wrap; }
+.questionnaire-information-title { margin-bottom: var(--niar-spacing-xs); font-size: var(--niar-font-size-subtitle); font-weight: var(--niar-font-weight-regular); }
+.questionnaire-readonly { white-space: pre-wrap; overflow-wrap: anywhere; }
+.questionnaire-table__actions { display: flex; gap: var(--niar-spacing-xl); }
+.questionnaire-table .MuiTableCell-root { min-width: 8rem; }

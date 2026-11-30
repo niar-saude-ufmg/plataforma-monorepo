@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmationDialog } from './ConfirmationDialog';
+
+afterEach(cleanup);
 
 vi.mock('@niar/ui', () => ({
   Button: ({ color, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { color?: string }) => (

@@ -1,0 +1,6 @@
+.assistant-step-layout { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: var(--niar-spacing-2xl); align-items: start; }
+.assistant-step-layout__navigation, .assistant-step-layout__body { min-width: 0; }
+.assistant-step-layout__title { margin: 0; color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-body); font-weight: var(--niar-font-weight-medium); }
+.assistant-step-layout__current { margin: var(--niar-spacing-2xs) 0 var(--niar-spacing-xs); color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-caption); }
+.assistant-step-layout__body { padding-right: var(--niar-spacing-md); display: grid; gap: var(--niar-spacing-xl); }
+@media (max-width: 899px) { .assistant-step-layout { grid-template-columns: minmax(0, 1fr); } .assistant-step-layout__body { padding-right: 0; } }

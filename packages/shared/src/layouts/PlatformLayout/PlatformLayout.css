@@ -1,0 +1,10 @@
+@import '@niar/ui/tokens.css';
+.platform-layout { font-family: var(--niar-font-family); color: var(--niar-colors-neutral-charcoal); min-width: 0; }
+.platform-layout--gray > div { background-color: var(--niar-colors-surface-light); }
+.platform-layout--white > div { background-color: var(--niar-colors-surface-white); }
+.platform-layout__actions { display: flex; align-items: center; gap: var(--niar-spacing-md); }
+@media (max-width: 899px) {
+  .platform-layout .MuiAppBar-root img { max-width: 96px; object-fit: contain; }
+  .platform-layout__actions { gap: var(--niar-spacing-xs); }
+}
+@media (max-width: 359px) { .platform-layout .MuiAppBar-root img { max-width: var(--niar-spacing-4xl); } }

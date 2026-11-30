@@ -5,8 +5,6 @@
   line-height: var(--niar-line-height-normal);
 }
 
-.assistant-next > div { background-color: var(--niar-colors-neutral-white); }
-
 .assistant-next a:hover { text-decoration: none; }
 
 .assistant-next-page {
@@ -18,14 +16,3 @@
 }
 
 .assistant-next button:disabled { opacity: 1; }
-
-.assistant-next-header-actions { display: flex; align-items: center; gap: var(--niar-spacing-md); }
-
-@media (max-width: 899px) {
-.assistant-next .MuiAppBar-root img { max-width: 96px; object-fit: contain; }
-.assistant-next-header-actions { gap: var(--niar-spacing-xs); }
-}
-
-@media (max-width: 359px) {
-.assistant-next .MuiAppBar-root img { max-width: var(--niar-spacing-4xl); }
-}

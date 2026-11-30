@@ -5,6 +5,7 @@ import {
   extractSectionRequest,
   getProjectCleaningRequest,
   getProjectRequest,
+  getProjectQuestionnaireRequest,
   getActiveProjectQuestionnaireRequest,
   importDocxRequest,
   importFullTextRequest,
@@ -79,4 +80,8 @@ export const submitProjectForReview = createApiThunk('projects/submitForReview',
 
 export const getActiveProjectQuestionnaire = createApiThunk(
   'projects/activeQuestionnaire', getActiveProjectQuestionnaireRequest, 'Falha ao consultar o formulário do projeto',
+);
+
+export const getProjectQuestionnaire = createApiThunk(
+  'projects/questionnaire', getProjectQuestionnaireRequest, 'Falha ao carregar o formulário vinculado ao projeto',
 );

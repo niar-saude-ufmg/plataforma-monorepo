@@ -1,6 +1,6 @@
 import { Button, Dialog, type ButtonProps } from '@niar/ui';
 import type { ReactNode } from 'react';
-import './ConfirmationDialog.scss';
+import './ConfirmationDialog.css';
 
 export type ConfirmationDialogProps = {
   open: boolean;
@@ -49,7 +49,7 @@ export function ConfirmationDialog({
         </>
       )}
     >
-      <div className="assistant-confirmation-dialog-description">{children}</div>
+      <div className="shared-confirmation-dialog-description">{children}</div>
     </Dialog>
   );
 }

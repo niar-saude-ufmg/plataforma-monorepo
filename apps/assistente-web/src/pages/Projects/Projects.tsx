@@ -24,7 +24,7 @@ export function Projects() {
     { key: 'submission', label: 'Versão', render: (_, row) => row.presentation.version },
     { key: 'updated_at', label: 'Atualizado', render: (_, row) => <span className="assistant-next-date">{projectUpdatedAt(row.updated_at)}</span> },
     { variant: 'actions', label: 'Ações', render: (_, row) => row.presentation.editable
-      ? <Button size="small" variant="outlined" onClick={() => navigate(assistantRoute(`/projects/${row.id}`))}>{row.presentation.action}</Button>
+      ? <Button size="small" variant="outlined" onClick={() => navigate(typeof row.section_data._assistant_step === 'string' ? newAssistantRoute(`/projetos/${row.id}`) : assistantRoute(`/projects/${row.id}`))}>{row.presentation.action}</Button>
       : <Button size="small" variant="outlined" href={researcherPlatformRoute('projetos')}>Acompanhar</Button> },
   ];
   const newProjectButton = <Button variant="contained" onClick={() => navigate(newAssistantRoute('/projetos/novo'))}>Novo projeto</Button>;

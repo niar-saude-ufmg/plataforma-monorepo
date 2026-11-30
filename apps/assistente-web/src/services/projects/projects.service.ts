@@ -44,3 +44,6 @@ export const createProjectCleaningRequest = (projectId: number) =>
 
 export const getActiveProjectQuestionnaireRequest = () =>
   request<ProjectQuestionnaireResponse | null>('/projects/questionnaire/active');
+
+export const getProjectQuestionnaireRequest = (id: number) =>
+  request<ProjectQuestionnaireResponse | null>(`/projects/${id}/questionnaire`);
