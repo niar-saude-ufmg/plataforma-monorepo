@@ -54,7 +54,7 @@ questionnairesRouter.get("/", authenticate, restrictTo("admin"), questionnairesC
  * /admin/questionnaires:
  *   post:
  *     summary: Cria uma versão de questionário em rascunho
- *     description: Recebe chave, título e seções dinâmicas. A API gera a próxima versão sequencial por chave, começando em 1. Na interface, exibir 1.0, 2.0 etc. Para copiar uma versão existente, envie suas seções mantendo chave e título. Não envie version.
+ *     description: Recebe chave, título, informação geral opcional e seções dinâmicas. Uma seção pode referenciar uma tabela individual de uma seção anterior; cada linha selecionada origina um bloco de respostas. A coluna Aplicar é automática. A API gera a próxima versão sequencial por chave, começando em 1. Na interface, exibir 1.0, 2.0 etc. Para copiar uma versão existente, envie suas seções e informação geral mantendo chave e título. Não envie version.
  *     tags: [Questionnaires]
  *     security:
  *       - bearerAuth: []
@@ -108,8 +108,8 @@ questionnairesRouter.get("/:id", authenticate, restrictTo("admin"), questionnair
  * @swagger
  * /admin/questionnaires/{id}:
  *   patch:
- *     summary: Edita as seções de uma versão ainda não publicada
- *     description: Substitui todas as seções. Chave, título e versão são imutáveis. Uma versão publicada, mesmo inativa, não pode ser editada.
+ *     summary: Edita o conteúdo de uma versão ainda não publicada
+ *     description: Substitui todas as seções, incluindo tabelas e referências entre seções. information pode atualizar a informação geral; omitida preserva o valor atual e null remove. Chave, título e versão são imutáveis. Uma versão publicada, mesmo inativa, não pode ser editada.
  *     tags: [Questionnaires]
  *     security:
  *       - bearerAuth: []

@@ -1,6 +1,6 @@
 import { jest } from "@jest/globals";
 import type { QuestionnaireRecord } from "../src/repositories/questionnaires-repository.js";
-import { questionnaireInput, questionnaireWithGroupInput } from "./fixtures/questionnaires.js";
+import { questionnaireInput, questionnaireWithGroupInput, repeatableQuestionnaireInput } from "./fixtures/questionnaires.js";
 
 const findUnique = jest.fn<(args: unknown) => Promise<QuestionnaireRecord | null>>();
 const findFirst = jest.fn<(args: unknown) => Promise<QuestionnaireRecord | null>>();
@@ -112,6 +112,33 @@ describe("questionnairesRepository", () => {
     expect(update).toHaveBeenCalledWith({ where: { id: 1 }, data: {
       definitionJson: { ...questionnaireInput, version: 1 }, updatedAt: expect.any(Date)
     } });
+  });
+
+  it("preserva informação geral omitida no PATCH e permite atualizar ou remover explicitamente", async () => {
+    const input = repeatableQuestionnaireInput;
+    findUnique.mockResolvedValue(record({ definitionJson: { ...input, version: 1 } }));
+    await questionnairesRepository.update(1, { sections: input.sections });
+    expect(update).toHaveBeenLastCalledWith({ where: { id: 1 }, data: {
+      definitionJson: { ...input, version: 1 }, updatedAt: expect.any(Date)
+    } });
+    const information = { content: "Nova orientação", severity: "warning" as const };
+    await questionnairesRepository.update(1, { sections: input.sections, information });
+    expect(update).toHaveBeenLastCalledWith({ where: { id: 1 }, data: {
+      definitionJson: { ...input, information, version: 1 }, updatedAt: expect.any(Date)
+    } });
+    await questionnairesRepository.update(1, { sections: input.sections, information: null });
+    expect(update).toHaveBeenLastCalledWith({ where: { id: 1 }, data: {
+      definitionJson: { key: input.key, title: input.title, sections: input.sections, version: 1 }, updatedAt: expect.any(Date)
+    } });
+  });
+
+  it("cria e publica informação geral e seções repetíveis preservando o JSON", async () => {
+    const input = repeatableQuestionnaireInput;
+    await questionnairesRepository.create(input);
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ definitionJson: { ...input, version: 1 } }) });
+    findUnique.mockResolvedValue(record({ definitionJson: { ...input, version: 1 } }));
+    await questionnairesRepository.publish(1);
+    expect(updateMany).toHaveBeenCalledTimes(1);
   });
 
   it.each([true, false])("não edita versão publicada, isActive=%s", async (isActive) => {

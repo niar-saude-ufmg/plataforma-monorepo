@@ -5,7 +5,7 @@ export const QUESTIONNAIRE_QUESTION_TYPES = [...QUESTIONNAIRE_TEXT_TYPES, ...QUE
 export type QuestionnaireQuestionType = (typeof QUESTIONNAIRE_QUESTION_TYPES)[number];
 
 export const QUESTIONNAIRE_QUESTION_TYPE_LABELS: Record<QuestionnaireQuestionType, string> = {
-  text: "Texto",
+  text: "Texto curto",
   textarea: "Texto longo",
   radio: "Escolha única",
   checkbox: "Múltipla escolha",
@@ -25,12 +25,16 @@ export const QUESTIONNAIRE_INFORMATION_SEVERITY_LABELS: Record<QuestionnaireInfo
 };
 
 export type QuestionnaireInformation = {
+  title?: string;
   content: string;
   severity: QuestionnaireInformationSeverity;
 };
 
 type QuestionnaireQuestionBase = {
   id: string;
+  index?: string;
+  title?: string;
+  /** Enunciado apresentado ao pesquisador. */
   label: string;
   required: boolean;
   description?: string;
@@ -43,38 +47,69 @@ export type QuestionnaireQuestion = QuestionnaireQuestionBase & (
   | { type: "radio" | "checkbox" | "select"; options: QuestionnaireOption[] }
 );
 
-export type QuestionnaireGroupField = {
+export type QuestionnaireTableColumn = {
   id: string;
   label: string;
-  /** O Checkbox Texto longo marcado corresponde a textarea. */
   type: (typeof QUESTIONNAIRE_TEXT_TYPES)[number];
 };
+
+export type QuestionnaireTableReference = {
+  id_column: string;
+  value_column: string;
+};
+
+export type QuestionnaireTable = {
+  id: string;
+  type: "table";
+  index?: string;
+  title?: string;
+  label: string;
+  required?: boolean;
+  information?: QuestionnaireInformation;
+  columns: QuestionnaireTableColumn[];
+  reference?: QuestionnaireTableReference;
+};
+
+/** O grupo possui índice e título; seus itens têm somente enunciado e tipo. */
+export type QuestionnaireGroupField =
+  | (Omit<QuestionnaireQuestionBase, "index" | "title" | "required"> & { required?: boolean } & (
+    | { type: "text" | "textarea"; options?: never }
+    | { type: "radio" | "checkbox" | "select"; options: QuestionnaireOption[] }
+  ))
+  | Omit<QuestionnaireTable, "index" | "title" | "reference">;
 
 export type QuestionnaireGroup = {
   id: string;
   type: "group";
+  index?: string;
   title?: string;
   information?: QuestionnaireInformation;
-  /** A quantidade e a ordem dos campos são determinadas por este array. */
   fields: QuestionnaireGroupField[];
 };
 
-export type QuestionnaireItem = QuestionnaireQuestion | QuestionnaireGroup;
+export type QuestionnaireItem = QuestionnaireQuestion | QuestionnaireGroup | QuestionnaireTable;
 
 export type QuestionnaireSection = {
   id: string;
+  index?: string;
   title: string;
   description?: string;
+  /** Cada linha selecionada desta tabela origina uma ocorrência da seção. */
+  reference?: { table_id: string };
   questions: QuestionnaireItem[];
 };
 
 export type CreateQuestionnaireInput = {
   key: string;
   title: string;
+  information?: QuestionnaireInformation;
   sections: QuestionnaireSection[];
 };
 
-export type UpdateQuestionnaireInput = Pick<CreateQuestionnaireInput, "sections">;
+export type UpdateQuestionnaireInput = Pick<CreateQuestionnaireInput, "sections"> & {
+  /** Ausente preserva a informação geral; null remove o texto de apoio. */
+  information?: QuestionnaireInformation | null;
+};
 export type QuestionnaireDefinition = CreateQuestionnaireInput & { version: number };
 
 export type QuestionnaireResponse = {
@@ -96,3 +131,51 @@ export type QuestionnairesListResponse = {
 
 /** A versão é sequencial; o sufixo .0 é apenas apresentação, não SemVer. */
 export const formatQuestionnaireVersion = (version: number): string => `${version}.0`;
+
+export type QuestionnaireTableRow = {
+  /** Identidade estável da linha; não depende do texto editável nas células. */
+  id: string;
+  values: Record<string, string>;
+  selected?: boolean;
+};
+export type QuestionnaireSimpleAnswer = string | string[];
+export type QuestionnaireGroupAnswers = Record<string, QuestionnaireSimpleAnswer | QuestionnaireTableRow[]>;
+export type QuestionnaireAnswerValue = QuestionnaireSimpleAnswer | QuestionnaireTableRow[] | QuestionnaireGroupAnswers;
+export type QuestionnaireItemAnswers = Record<string, QuestionnaireAnswerValue>;
+export type QuestionnaireSectionOccurrence = {
+  /** ID estável da linha selecionada na tabela de origem. */
+  id: string;
+  /** Derivada da coluna de descrição configurada na origem. */
+  description: string;
+  answers: QuestionnaireItemAnswers;
+};
+export type QuestionnaireSectionAnswers = QuestionnaireItemAnswers | QuestionnaireSectionOccurrence[];
+export type QuestionnaireDraftAnswersInput = {
+  questionnaire_id: number;
+  sections: Record<string, QuestionnaireSectionAnswers>;
+};
+
+/** Recalcula ocorrências após editar a origem e preserva respostas pela identidade da linha. */
+export const getQuestionnaireReferenceOccurrences = (
+  definition: QuestionnaireDefinition,
+  sections: QuestionnaireDraftAnswersInput["sections"],
+  sectionId: string,
+): QuestionnaireSectionOccurrence[] => {
+  const destination = definition.sections.find((section) => section.id === sectionId);
+  if (!destination?.reference) return [];
+  for (const section of definition.sections) {
+    const sourceAnswers = sections[section.id];
+    if (!sourceAnswers || Array.isArray(sourceAnswers)) continue;
+    for (const item of section.questions) {
+      if (item.type !== "table" || item.id !== destination.reference.table_id || !item.reference) continue;
+      const rows = sourceAnswers[item.id];
+      if (!Array.isArray(rows)) return [];
+      const previous = sections[sectionId];
+      const saved = new Map(Array.isArray(previous) ? previous.map((occurrence) => [occurrence.id, occurrence.answers]) : []);
+      const valueColumn = item.reference.value_column;
+      return rows.filter((row): row is QuestionnaireTableRow => typeof row === "object" && row !== null && "values" in row && row.selected === true)
+        .map((row) => ({ id: row.id, description: row.values[valueColumn] ?? "", answers: saved.get(row.id) ?? {} }));
+    }
+  }
+  return [];
+};

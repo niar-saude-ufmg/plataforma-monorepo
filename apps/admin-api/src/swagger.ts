@@ -1,21 +1,6 @@
 import swaggerJsdoc from 'swagger-jsdoc';
 import { projectEvaluationStatusSchema, projectStatusSchema } from './schemas/project-schema.js';
 import { updateEvaluationSchema } from './schemas/evaluation-schema.js';
-import { QUESTIONNAIRE_TEXT_TYPES, QUESTIONNAIRE_CHOICE_TYPES, QUESTIONNAIRE_INFORMATION_SEVERITIES } from '@niar/contracts';
-
-const questionnaireQuestionProperties = {
-  id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$' },
-  label: { type: 'string', minLength: 1, maxLength: 1000 },
-  required: { type: 'boolean' },
-  description: { type: 'string', maxLength: 2000 },
-  information: { $ref: '#/components/schemas/QuestionnaireInformation' },
-};
-
-const questionnaireInputProperties = {
-  key: { type: 'string', minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$' },
-  title: { type: 'string', minLength: 1, maxLength: 255 },
-  sections: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/QuestionnaireSection' } },
-};
 
 const decisionProperties = {
   status: { type: 'string', enum: [...updateEvaluationSchema.innerType().shape.status.options] },
@@ -564,136 +549,891 @@ const options = {
           },
         },
         QuestionnaireOption: {
-          type: 'object',
-          required: ['id', 'value'],
-          additionalProperties: false,
-          properties: {
-            id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$', example: 'base_niar' },
-            value: { type: 'string', minLength: 1, maxLength: 255, example: 'Base do NIAR' },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
           },
+          "required": [
+            "id",
+            "value"
+          ]
         },
         QuestionnaireQuestion: {
-          description: 'O id identifica a resposta; não existe answer_key. Radio representa escolha única, checkbox múltipla escolha e select uma lista suspensa.',
-          oneOf: [
+          "oneOf": [
             {
-              type: 'object',
-              required: ['id', 'type', 'label', 'required'],
-              additionalProperties: false,
-              properties: {
-                ...questionnaireQuestionProperties,
-                type: { type: 'string', enum: [...QUESTIONNAIRE_TEXT_TYPES] },
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "information": {
+                  "$ref": "#/components/schemas/QuestionnaireInformation"
+                },
+                "index": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "textarea"
+                  ]
+                }
               },
+              "required": [
+                "id",
+                "label",
+                "type",
+                "required"
+              ]
             },
             {
-              type: 'object',
-              required: ['id', 'type', 'label', 'required', 'options'],
-              additionalProperties: false,
-              properties: {
-                ...questionnaireQuestionProperties,
-                type: { type: 'string', enum: [...QUESTIONNAIRE_CHOICE_TYPES] },
-                options: { type: 'array', minItems: 2, items: { $ref: '#/components/schemas/QuestionnaireOption' } },
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "information": {
+                  "$ref": "#/components/schemas/QuestionnaireInformation"
+                },
+                "index": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "radio",
+                    "checkbox",
+                    "select"
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionnaireOption"
+                  }
+                }
               },
-            },
-          ],
+              "required": [
+                "id",
+                "label",
+                "type",
+                "options",
+                "required"
+              ]
+            }
+          ]
         },
         QuestionnaireInformation: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['content', 'severity'],
-          description: 'Informação de apoio exibida em Alert, vinculada à questão ou ao grupo. Omitir o objeto quando Adicionar informação estiver desmarcado; quando marcado, texto e tipo são obrigatórios.',
-          properties: {
-            content: { type: 'string', minLength: 1, maxLength: 20000, description: 'Texto informativo em Markdown. Renderizar sem HTML arbitrário.' },
-            severity: { type: 'string', enum: [...QUESTIONNAIRE_INFORMATION_SEVERITIES] },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "info",
+                "success",
+                "warning",
+                "error"
+              ]
+            }
           },
+          "required": [
+            "content",
+            "severity"
+          ]
+        },
+        QuestionnaireTableColumn: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "text",
+                "textarea"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "label",
+            "type"
+          ]
+        },
+        QuestionnaireTableReference: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id_column": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "value_column": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            }
+          },
+          "required": [
+            "id_column",
+            "value_column"
+          ],
+          "description": "Somente tabelas individuais podem ser disponibilizadas como referência. As colunas devem existir e ser distintas. A coluna Aplicar é acrescentada automaticamente no preenchimento; não é cadastrada em columns."
+        },
+        QuestionnaireTable: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "table"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireTableColumn"
+              }
+            },
+            "index": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "reference": {
+              "$ref": "#/components/schemas/QuestionnaireTableReference"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "columns"
+          ]
+        },
+        QuestionnaireChildQuestion: {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "information": {
+                  "$ref": "#/components/schemas/QuestionnaireInformation"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "textarea"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "information": {
+                  "$ref": "#/components/schemas/QuestionnaireInformation"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "radio",
+                    "checkbox",
+                    "select"
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionnaireOption"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "type",
+                "options"
+              ]
+            }
+          ]
+        },
+        QuestionnaireChildTable: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "table"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireTableColumn"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "columns"
+          ]
         },
         QuestionnaireGroupField: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['id', 'label', 'type'],
-          description: 'Campo interno do grupo. Texto longo marcado corresponde a textarea; desmarcado, text. Não aceita alternativas nem grupos aninhados.',
-          properties: {
-            id: { type: 'string', minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$' },
-            label: { type: 'string', minLength: 1, maxLength: 1000 },
-            type: { type: 'string', enum: [...QUESTIONNAIRE_TEXT_TYPES] },
-          },
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/QuestionnaireChildQuestion"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireChildTable"
+            }
+          ]
         },
         QuestionnaireGroup: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['id', 'type', 'fields'],
-          description: 'Grupo de campos configurados na etapa 3. Título/enunciado geral e informação de apoio são opcionais. Quantidade e ordem derivam de fields; não é um grupo repetível.',
-          properties: {
-            id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$', maxLength: 100 },
-            type: { type: 'string', enum: ['group'] },
-            title: { type: 'string', minLength: 1, maxLength: 1000 },
-            information: { $ref: '#/components/schemas/QuestionnaireInformation' },
-            fields: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/QuestionnaireGroupField' } },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "group"
+              ]
+            },
+            "index": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireGroupField"
+              }
+            }
           },
+          "required": [
+            "id",
+            "type",
+            "fields"
+          ],
+          "description": "Grupo com perguntas simples ou tabelas. Não aceita grupos aninhados. Índice e título pertencem ao grupo, não aos itens internos."
         },
         QuestionnaireItem: {
-          oneOf: [
-            { $ref: '#/components/schemas/QuestionnaireQuestion' },
-            { $ref: '#/components/schemas/QuestionnaireGroup' },
-          ],
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/QuestionnaireQuestion"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireGroup"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireTable"
+            }
+          ]
         },
         QuestionnaireSection: {
-          type: 'object',
-          required: ['id', 'title', 'questions'],
-          additionalProperties: false,
-          properties: {
-            id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$', example: 'contexto' },
-            title: { type: 'string', minLength: 1, maxLength: 255 },
-            description: { type: 'string', maxLength: 2000 },
-            questions: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/QuestionnaireItem' } },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "index": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "reference": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "table_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                }
+              },
+              "required": [
+                "table_id"
+              ]
+            },
+            "questions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireItem"
+              }
+            }
           },
-          description: 'Questões individuais e grupos na ordem do array questions. IDs de questões, grupos e campos únicos na definição. A informação de apoio pertence à questão ou ao grupo e não é um elemento independente.',
+          "required": [
+            "id",
+            "title",
+            "questions"
+          ],
+          "description": "A referência aponta para uma tabela individual disponibilizada em seção anterior sem referência. Cada linha selecionada gera uma ocorrência; não há quantidade manual nem repeatable."
         },
         CreateQuestionnaireInput: {
-          type: 'object',
-          description: 'A API atribui automaticamente a próxima versão da mesma chave. Não envie version. Para copiar uma versão, mantenha título e chave e envie as seções copiadas.',
-          required: ['key', 'title', 'sections'],
-          additionalProperties: false,
-          properties: questionnaireInputProperties,
-          example: {
-            key: 'formulario_fiar',
-            title: 'Formulário de entrada FIAR',
-            sections: [{
-              id: 'contexto',
-              title: 'Contexto da pesquisa',
-              description: 'Informe os objetivos da pesquisa.',
-              questions: [
-                {
-                  id: 'fontes_dados', type: 'radio', label: 'Qual será a fonte dos dados?', required: true,
-                  information: { content: 'Informe se os dados são de base própria ou do NIAR.', severity: 'info' },
-                  options: [{ id: 'base_propria', value: 'Base própria' }, { id: 'base_niar', value: 'Base do NIAR' }],
-                },
-                {
-                  id: 'campos_sensiveis', type: 'group', title: 'Campos com dados sensíveis',
-                  fields: [
-                    { id: 'campo', label: 'Campo', type: 'text' },
-                    { id: 'tipo_dado_sensivel', label: 'Tipo de dado sensível', type: 'text' },
-                    { id: 'medida_protecao', label: 'Medida de proteção aplicada', type: 'textarea' },
-                  ],
-                },
-              ],
-            }],
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireSection"
+              }
+            }
           },
+          "required": [
+            "key",
+            "title",
+            "sections"
+          ],
+          "example": {
+            "key": "formulario_fiar",
+            "title": "Formulário de entrada FIAR",
+            "sections": [
+              {
+                "id": "projeto",
+                "index": "Parte A",
+                "title": "Projeto",
+                "questions": [
+                  {
+                    "id": "tarefas_ia",
+                    "index": "A3",
+                    "title": "Tarefas de IA",
+                    "type": "table",
+                    "label": "Identifique as tarefas de IA.",
+                    "columns": [
+                      {
+                        "id": "codigo",
+                        "label": "ID no formulário",
+                        "type": "text"
+                      },
+                      {
+                        "id": "nome",
+                        "label": "Tarefa de IA",
+                        "type": "text"
+                      },
+                      {
+                        "id": "situacao",
+                        "label": "Situação",
+                        "type": "text"
+                      }
+                    ],
+                    "reference": {
+                      "id_column": "codigo",
+                      "value_column": "nome"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "tarefas",
+                "index": "Parte B",
+                "title": "Tarefa de IA",
+                "reference": {
+                  "table_id": "tarefas_ia"
+                },
+                "questions": [
+                  {
+                    "id": "entradas_saidas",
+                    "index": "B2",
+                    "title": "Entradas e saídas",
+                    "type": "group",
+                    "fields": [
+                      {
+                        "id": "entradas",
+                        "type": "textarea",
+                        "label": "Entradas"
+                      },
+                      {
+                        "id": "saidas",
+                        "type": "textarea",
+                        "label": "Saídas"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "description": "A API atribui a próxima versão por chave. Não envie version. Informações opcionais são exibidas como Alert."
         },
         UpdateQuestionnaireInput: {
-          type: 'object',
-          description: 'Substitui as seções de uma versão nunca publicada. Não aceita chave, título, versão ou estado de publicação.',
-          required: ['sections'],
-          additionalProperties: false,
-          properties: { sections: questionnaireInputProperties.sections },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireSection"
+              }
+            },
+            "information": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "success",
+                    "warning",
+                    "error"
+                  ]
+                }
+              },
+              "required": [
+                "content",
+                "severity"
+              ],
+              "nullable": true,
+              "description": "Ausente preserva; null remove; um objeto substitui a informação geral."
+            }
+          },
+          "required": [
+            "sections"
+          ]
         },
         QuestionnaireDefinition: {
-          type: 'object',
-          required: ['key', 'version', 'title', 'sections'],
-          additionalProperties: false,
-          properties: {
-            ...questionnaireInputProperties,
-            version: { type: 'integer', minimum: 1, maximum: 2147483647, readOnly: true, example: 1, description: 'Sequencial por chave. Exibir como 1.0, 2.0 etc.; não é SemVer.' },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireSection"
+              }
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "readOnly": true
+            }
           },
+          "required": [
+            "key",
+            "version",
+            "title",
+            "sections"
+          ]
+        },
+        QuestionnaireSimpleAnswer: {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 20000
+            },
+            {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        QuestionnaireTableRow: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "values": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 20000
+              }
+            },
+            "selected": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "values"
+          ],
+          "description": "Linha identificada por ID estável. values usa os IDs das colunas. selected somente em tabelas individuais disponibilizadas como referência."
+        },
+        QuestionnaireTableAnswer: {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/components/schemas/QuestionnaireTableRow"
+          }
+        },
+        QuestionnaireGroupAnswers: {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionnaireSimpleAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/QuestionnaireTableAnswer"
+              }
+            ]
+          }
+        },
+        QuestionnaireAnswerValue: {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/QuestionnaireSimpleAnswer"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireTableAnswer"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireGroupAnswers"
+            }
+          ]
+        },
+        QuestionnaireItemAnswers: {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/QuestionnaireAnswerValue"
+          }
+        },
+        QuestionnaireSectionOccurrence: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "answers": {
+              "$ref": "#/components/schemas/QuestionnaireItemAnswers"
+            }
+          },
+          "required": [
+            "id",
+            "description",
+            "answers"
+          ],
+          "description": "id é o ID estável da linha selecionada; description deriva da coluna de descrição configurada na tabela de origem."
+        },
+        QuestionnaireDraftAnswersInput: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "questionnaire_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sections": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/QuestionnaireItemAnswers"
+                  },
+                  {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "$ref": "#/components/schemas/QuestionnaireSectionOccurrence"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "questionnaire_id",
+            "sections"
+          ],
+          "description": "Contrato de rascunho para integração futura: não cria endpoint de persistência. Seção comum recebe objeto; seção referenciada recebe lista. Aceita preenchimento parcial; ocorrências presentes devem corresponder às linhas selecionadas na origem.",
+          "example": {
+            "questionnaire_id": 1,
+            "sections": {
+              "projeto": {
+                "tarefas_ia": [
+                  {
+                    "id": "linha-1",
+                    "values": {
+                      "codigo": "T-01",
+                      "nome": "Geração de dados"
+                    },
+                    "selected": true
+                  },
+                  {
+                    "id": "linha-2",
+                    "values": {
+                      "codigo": "T-02",
+                      "nome": "Predição"
+                    },
+                    "selected": false
+                  }
+                ]
+              },
+              "tarefas": [
+                {
+                  "id": "linha-1",
+                  "description": "Geração de dados",
+                  "answers": {
+                    "entradas_saidas": {
+                      "entradas": "Base de saúde",
+                      "saidas": "Dados sintéticos"
+                    }
+                  }
+                }
+              ]
+            }
+          }
         },
         QuestionnaireResponse: {
           type: 'object',

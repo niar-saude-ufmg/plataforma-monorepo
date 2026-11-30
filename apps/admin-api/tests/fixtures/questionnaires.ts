@@ -45,3 +45,22 @@ export const questionnaireWithGroupInput: CreateQuestionnaireInput = {
     ]
   }]
 };
+
+export const repeatableQuestionnaireInput: CreateQuestionnaireInput = {
+  ...questionnaireInput,
+  information: { title: "Orientações", content: "Preencha um bloco por tarefa de IA.", severity: "info" },
+  sections: [{
+    id: "projeto", index: "Parte A", title: "Projeto",
+    questions: [{ id: "tarefas_ia", index: "A3", title: "Tarefas de IA", label: "Identifique as tarefas de IA.", type: "table", columns: [
+      { id: "codigo", label: "ID no formulário", type: "text" },
+      { id: "nome", label: "Tarefa de IA", type: "text" },
+      { id: "situacao", label: "Situação", type: "text" }
+    ], reference: { id_column: "codigo", value_column: "nome" } }]
+  }, {
+    id: "tarefa_ia", index: "Parte B", title: "Tarefa de IA", reference: { table_id: "tarefas_ia" },
+    questions: [{
+      id: "objetivo_tarefa", type: "textarea", label: "O que a tarefa faz e para quê?", required: true,
+      information: { title: "Objetivo da tarefa", content: "Descreva uma tarefa por ocorrência.", severity: "info" }
+    }]
+  }]
+};

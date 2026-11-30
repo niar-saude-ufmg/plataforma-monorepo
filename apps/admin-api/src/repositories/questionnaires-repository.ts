@@ -86,11 +86,14 @@ export const questionnairesRepository = {
     if (current.publishedAt || current.isActive) {
       throw new AppError("Uma versão já publicada não pode ser editada. Crie uma nova versão.", 409);
     }
+    const previousInformation = questionnaireDefinitionSchema.parse(current.definitionJson).information;
+    const information = input.information === undefined ? previousInformation : input.information;
     const definition: QuestionnaireDefinition = {
       key: current.questionnaireKey,
       version: current.version,
       title: current.title,
-      sections: input.sections
+      sections: input.sections,
+      ...(information ? { information } : {})
     };
     return client.questionnaire.update({
       where: { id },
