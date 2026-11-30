@@ -311,7 +311,7 @@ async def run_quality_check(session: WizardSession) -> dict:
                 'Retorne JSON: {"items": [{"item": "...", "passed": bool, "note": "..."}]}'
             ),
         },
-        {"role": "user", "content": json.dumps(section_data, ensure_ascii=False)},
+        {"role": "user", "content": json.dumps({key: value for key, value in section_data.items() if key != "_questionnaire"}, ensure_ascii=False)},
     ]
     result, _, _, _ = await llm_gateway.complete_json(messages)
     llm_by_label: dict[str, dict] = {}

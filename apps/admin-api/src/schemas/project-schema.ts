@@ -163,3 +163,9 @@ export type ProjectListResponse = {
     total_pages: number;
   };
 };
+
+export const projectDocumentsArchiveQuerySchema = z.object({
+  document_ids: z.string().min(1).transform((value) => value.split(",")).pipe(
+    z.array(z.coerce.number().int().positive()).min(1).max(100)
+  ).refine((ids) => new Set(ids).size === ids.length, "Os IDs dos documentos não podem se repetir")
+}).strict();

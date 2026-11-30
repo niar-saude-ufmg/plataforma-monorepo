@@ -88,14 +88,12 @@ def test_submissions_and_revisions_are_atomic_under_concurrency(tmp_path, reques
                 assert len(list(tmp_path.iterdir())) == 4
                 assert all((tmp_path / name).read_bytes() == content for name, content in original_files.items())
                 revised_docx = next(path for path in tmp_path.glob("*.docx") if path.name not in original_files)
-                revised_bundle = next(path for path in tmp_path.glob("*.zip") if path.name not in original_files)
+                revised_script = next(path for path in tmp_path.glob("*.py") if path.name not in original_files)
                 with ZipFile(BytesIO(revised_docx.read_bytes())) as document:
                     xml = document.read("word/document.xml").decode()
                     assert "Revisão" in xml
                     assert "Conteúdo original" not in xml
-                with ZipFile(revised_bundle) as bundle:
-                    assert bundle.read("projeto.docx") == revised_docx.read_bytes()
-                    assert bundle.read("data_clean.py").decode() == "print('ok')"
+                assert revised_script.read_text() == "print('ok')"
                 async with sessions() as db:
                     versions = (await db.execute(select(ProjectVersion).where(ProjectVersion.project_id == project_id).order_by(ProjectVersion.version_number))).scalars().all()
                     assert [version.version_number for version in versions] == [1, 2]

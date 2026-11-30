@@ -18,7 +18,7 @@ from app.audit.service import log_audit
 from app.core.config import get_exports_dir, get_settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models import ChatMessage, ExportArtifact, ProjectSectionTemplate, User, WizardSession, WizardType
+from app.models import ChatMessage, ExportArtifact, ProjectSectionTemplate, Questionnaire, User, WizardSession, WizardType
 from app.schemas import (
     ChatMessageCreate,
     ChatMessageOut,
@@ -34,7 +34,7 @@ from app.schemas import (
 from app.services.docgen.builder import build_project_doc
 from app.services.llm.prompts import PROJECT_DOC_SECTIONS
 from app.services.scriptgen.validator import validate_script
-from app.services.submission.bundle import build_submission_zip
+from app.services.docgen.questionnaire import build_questionnaire_doc
 from app.services.submission.materializer import (
     assert_submission_allowed,
     materialize_project,
@@ -48,6 +48,7 @@ from app.services.wizards.orchestrator import (
     run_quality_check,
     split_full_text_into_sections,
 )
+from app.services.wizards.questionnaire_draft import merge_project_section_data
 from app.services.wizards.section_migration import migrate_current_step, migrate_section_data
 from app.services.wizards.text_import import should_use_chunked_import
 
@@ -245,7 +246,7 @@ async def create_project(
 
     template_result = await db.execute(
         select(ProjectSectionTemplate)
-        .where(ProjectSectionTemplate.is_active == True)
+        .where(ProjectSectionTemplate.is_active.is_(True))
         .limit(1)
     )
     template = template_result.scalar_one_or_none()
@@ -313,12 +314,17 @@ async def update_project(
     session = result.scalar_one_or_none()
     if not session:
         raise HTTPException(status_code=404, detail="Sessão não encontrada")
+    section_data = None
+    if body.section_data is not None:
+        section_data = await merge_project_section_data(
+            db, json.loads(session.section_data or "{}"), body.section_data
+        )
     if body.title is not None:
         session.title = body.title
     if body.current_step is not None:
         session.current_step = body.current_step
-    if body.section_data is not None:
-        session.section_data = json.dumps(body.section_data)
+    if section_data is not None:
+        session.section_data = json.dumps(section_data, ensure_ascii=False)
     session.updated_at = datetime.now(timezone.utc)
     await db.commit()
     result = await db.execute(
@@ -347,12 +353,17 @@ async def save_draft(
     session = result.scalar_one_or_none()
     if not session:
         raise HTTPException(status_code=404, detail="Sessão não encontrada")
+    section_data = None
+    if body.section_data is not None:
+        section_data = await merge_project_section_data(
+            db, json.loads(session.section_data or "{}"), body.section_data
+        )
     if body.title is not None:
         session.title = body.title
     if body.current_step is not None:
         session.current_step = body.current_step
-    if body.section_data is not None:
-        session.section_data = json.dumps(body.section_data)
+    if section_data is not None:
+        session.section_data = json.dumps(section_data, ensure_ascii=False)
     session.updated_at = datetime.now(timezone.utc)
     await log_audit(
         db,
@@ -699,11 +710,12 @@ async def export_project(
 
 
 @router.post("/{session_id}/submit-for-review", response_class=FileResponse, responses={
-    200: {"description": "DOCX submetido; DOCX e ZIP preservados na versão", "content": {
+    200: {"description": "Projeto DOCX submetido; projeto, script e formulário preenchido (quando vinculado) preservados como documentos separados da versão", "content": {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {"schema": {"type": "string", "format": "binary"}}
     }},
     400: {"description": "Engenharia de dados ou script ausente ou inválido"},
-    409: {"description": "Reenvio sem solicitação vigente, versão antiga ou solicitação já atendida"},
+    409: {"description": "Reenvio sem solicitação vigente, versão antiga, solicitação já atendida ou questionário não publicado"},
+    422: {"description": "Respostas do formulário incompatíveis com a definição vinculada"},
     503: {"description": "Diretório de exports indisponível; submissão não registrada"},
     404: {"description": "Sessão não encontrada ou sem propriedade"},
 })
@@ -747,6 +759,10 @@ async def submit_for_review(
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     section_data = migrate_section_data(json.loads(project.section_data or "{}"))
+    questionnaire_record = None
+    if "_questionnaire" in section_data:
+        section_data = await merge_project_section_data(db, section_data, {"_questionnaire": section_data["_questionnaire"]})
+        questionnaire_record = await db.get(Questionnaire, section_data["_questionnaire"]["questionnaire_id"])
     doc = build_project_doc(
         title=project.title,
         section_data=section_data,
@@ -756,37 +772,39 @@ async def submit_for_review(
     )
     doc_buffer = BytesIO()
     doc.save(doc_buffer)
-    docx_bytes = doc_buffer.getvalue()
     submission_id = uuid4().hex
     docx_filename = f"project_{project.id}_submission_{submission_id}.docx"
-    zip_filename = f"submissao_projeto_{project.id}_{submission_id}.zip"
     docx_path = os.path.join(exports_dir, docx_filename)
-    zip_path = os.path.join(exports_dir, zip_filename)
-    zip_bytes = build_submission_zip(
-        project_title=project.title,
-        project_id=project.id,
-        cleaning_session_id=cleaning.id,
-        user_email=current_user.email,
-        docx_bytes=docx_bytes,
-        script_content=cleaning.script_content,
-        model_used=cleaning.llm_model_used or settings.llm_model,
-    )
+    # Each tuple becomes one immutable file and one project document, in the same transaction.
+    files = [(docx_path, doc_buffer.getvalue(), "projeto.docx", "project_docx", None)]
+    script_path = os.path.join(exports_dir, f"project_{project.id}_script_{submission_id}.py")
+    files.append((script_path, cleaning.script_content.encode("utf-8"), "data_clean.py", "data_clean_script", None))
+    if questionnaire_record is not None:
+        form = build_questionnaire_doc(
+            definition=questionnaire_record.definition_json,
+            draft=section_data["_questionnaire"],
+            project_title=project.title,
+            user_email=current_user.email,
+        )
+        form_buffer = BytesIO()
+        form.save(form_buffer)
+        form_path = os.path.join(exports_dir, f"project_{project.id}_questionnaire_{submission_id}.docx")
+        files.append((form_path, form_buffer.getvalue(), "formulario_preenchido.docx", "filled_questionnaire", questionnaire_record.id))
     written_paths = []
     try:
-        for path, content in ((docx_path, docx_bytes), (zip_path, zip_bytes)):
+        artifacts = []
+        for path, content, filename, kind, questionnaire_id in files:
             with open(path, "xb") as output:
                 written_paths.append(path)
                 output.write(content)
-        docx_artifact = ExportArtifact(
-            session_id=project.id, filename=docx_filename, file_path=docx_path, artifact_type="project_docx"
-        )
-        bundle_artifact = ExportArtifact(
-            session_id=project.id, filename=zip_filename, file_path=zip_path, artifact_type="submission_bundle"
-        )
-        db.add_all([docx_artifact, bundle_artifact])
+            artifacts.append(ExportArtifact(
+                session_id=project.id, filename=filename, file_path=path,
+                artifact_type=kind, questionnaire_id=questionnaire_id,
+            ))
+        db.add_all(artifacts)
         await materialize_project(
             db_session=db, session=project, user_id=current_user.id,
-            docx_artifact=docx_artifact, bundle_artifact=bundle_artifact,
+            docx_artifact=artifacts[0], additional_artifacts=artifacts[1:],
         )
         cleaning.current_step = "export"
         project.updated_at = datetime.now(timezone.utc)
@@ -797,7 +815,7 @@ async def submit_for_review(
             details=json.dumps({
                 "version_number": current_version.version_number + 1 if current_version else 1,
                 "revision_evaluation_id": revision_request.id if revision_request else None,
-                "docx_filename": docx_filename, "bundle_filename": zip_filename,
+                "document_filenames": [artifact.filename for artifact in artifacts],
             }),
             ip_address=request.client.host if request.client else "",
         )

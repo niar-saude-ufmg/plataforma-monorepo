@@ -37,9 +37,9 @@ def database():
 def test_first_submission_creates_version_one_and_both_documents():
     db = database()
     artifacts = [ExportArtifact(session_id=42, artifact_type=kind, filename=kind, file_path=kind)
-                 for kind in ("project_docx", "submission_bundle")]
+                 for kind in ("project_docx", "data_clean_script")]
     project = asyncio.run(materializer.materialize_project(
-        db_session=db, session=session(), user_id=7, docx_artifact=artifacts[0], bundle_artifact=artifacts[1]))
+        db_session=db, session=session(), user_id=7, docx_artifact=artifacts[0], additional_artifacts=artifacts[1:]))
     added = [call.args[0] for call in db.add.call_args_list]
     version = next(item for item in added if isinstance(item, ProjectVersion))
     documents = [item for item in added if isinstance(item, ProjectDocument)]
@@ -47,7 +47,7 @@ def test_first_submission_creates_version_one_and_both_documents():
     assert version.revision_evaluation_id is None
     assert version.project_id == project.id
     assert version.status == ProjectStatus.submitted_for_review
-    assert {doc.document_type for doc in documents} == {"project_docx", "submission_bundle"}
+    assert {doc.document_type for doc in documents} == {"project_docx", "data_clean_script"}
     assert all(doc.project_version_id == version.id and doc.delivery_number == 0 for doc in documents)
     assert db.execute.call_args_list[0].args[0]._for_update_arg is not None
     db.commit.assert_not_awaited()
@@ -115,7 +115,6 @@ def test_failed_submission_rolls_back_and_removes_files(tmp_path, failure):
         patch.object(projects_module, "_get_linked_cleaning_session", new=AsyncMock(return_value=cleaning)),
         patch.object(projects_module, "get_exports_dir", return_value=str(tmp_path)),
         patch.object(projects_module, "build_project_doc", return_value=document),
-        patch.object(projects_module, "build_submission_zip", return_value=b"zip"),
         patch.object(projects_module, "materialize_project", new=AsyncMock(side_effect=RuntimeError("persist failed") if failure == "persist" else None)),
         patch.object(projects_module, "log_audit", new=AsyncMock()),
     ):

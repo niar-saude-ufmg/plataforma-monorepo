@@ -179,3 +179,8 @@ export const getQuestionnaireReferenceOccurrences = (
   }
   return [];
 };
+
+/** Persistido no section_data da sessão; omitido no PATCH preserva o formulário salvo. */
+export type QuestionnaireWizardSectionData = Record<string, unknown> & {
+  _questionnaire?: QuestionnaireDraftAnswersInput;
+};

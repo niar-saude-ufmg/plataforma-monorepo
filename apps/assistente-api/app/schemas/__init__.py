@@ -150,7 +150,15 @@ class WizardSessionUpdate(BaseModel):
     current_step: Optional[str] = None
     dataset_id: Optional[int] = None
     linked_project_id: Optional[int] = None
-    section_data: Optional[dict[str, Any]] = None
+    section_data: Optional[dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "Atualiza as chaves enviadas e preserva as omitidas. _questionnaire contém "
+            "questionnaire_id e sections e, quando enviado, substitui o conjunto de respostas "
+            "do formulário. Aceita rascunho incompleto. O ID da versão vinculada não pode mudar."
+        ),
+        examples=[{"background": "Contexto do estudo", "_questionnaire": {"questionnaire_id": 12, "sections": {}}}],
+    )
     script_content: Optional[str] = None
 
 

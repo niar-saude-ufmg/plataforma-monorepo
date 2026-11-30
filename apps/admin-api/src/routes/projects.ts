@@ -141,3 +141,39 @@ projectsRouter.get(
   restrictTo("researcher", "admin", "committee"),
   projectsController.download
 );
+
+/**
+ * @swagger
+ * /admin/projects/{projectId}/documents/download-zip:
+ *   get:
+ *     summary: Baixa os documentos selecionados em ZIP sem persistir um novo artefato
+ *     description: Todos os IDs devem pertencer ao projeto e estar disponíveis para o perfil. Os arquivos são organizados por versão e entrega; nenhum documento não selecionado é incluído.
+ *     tags: [Projects]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema: { type: integer, minimum: 1 }
+ *       - in: query
+ *         name: document_ids
+ *         required: true
+ *         description: IDs únicos separados por vírgula, de 1 a 100 documentos.
+ *         schema: { type: string, example: '101,102,103' }
+ *     responses:
+ *       200:
+ *         description: ZIP gerado sob demanda com os documentos solicitados
+ *         content:
+ *           application/zip:
+ *             schema: { type: string, format: binary }
+ *       400: { description: IDs ausentes, inválidos ou repetidos }
+ *       401: { description: Não autenticado }
+ *       403: { description: Documento fora do escopo do perfil }
+ *       404: { description: Projeto, documento ou arquivo não encontrado }
+ */
+projectsRouter.get(
+  "/:projectId/documents/download-zip",
+  authenticate,
+  restrictTo("researcher", "admin", "committee"),
+  projectsController.downloadArchive
+);

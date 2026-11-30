@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
@@ -39,12 +40,15 @@ def build_characterization_snapshot(session: WizardSession) -> dict:
                 "value": None,
             }
 
-    return {
+    snapshot = {
         "schema_version": 1,
         "title": session.title,
         "sections": sections,
         "llm_model_used": session.llm_model_used,
     }
+    if "_questionnaire" in section_data:
+        snapshot["questionnaire"] = deepcopy(section_data["_questionnaire"])
+    return snapshot
 
 
 async def submission_state(
@@ -114,7 +118,7 @@ async def materialize_project(
     session: WizardSession,
     user_id: int,
     docx_artifact: ExportArtifact,
-    bundle_artifact: ExportArtifact | None = None,
+    additional_artifacts: list[ExportArtifact] | None = None,
 ) -> Project:
     # A sessão serializa a primeira submissão, quando o projeto ainda não existe.
     await db_session.execute(
@@ -131,26 +135,29 @@ async def materialize_project(
         project.updated_at = submitted_at
 
     status = ProjectStatus.resubmitted_for_review if latest else ProjectStatus.submitted_for_review
+    snapshot = build_characterization_snapshot(session)
+    questionnaire_id = snapshot.get("questionnaire", {}).get("questionnaire_id")
     version = ProjectVersion(
         project_id=project.id,
         version_number=latest.version_number + 1 if latest else 1,
         source_wizard_session_id=session.id,
         project_section_template_id=session.project_section_template_id,
         revision_evaluation_id=evaluation.id if evaluation else None,
-        questionnaire_id=latest.questionnaire_id if latest else None,
-        characterization_snapshot=build_characterization_snapshot(session),
+        questionnaire_id=questionnaire_id if questionnaire_id is not None else latest.questionnaire_id if latest else None,
+        characterization_snapshot=snapshot,
         status=status,
         submitted_at=submitted_at,
     )
     db_session.add(version)
     await db_session.flush()
-    for artifact in (docx_artifact, bundle_artifact):
+    for artifact in (docx_artifact, *(additional_artifacts or [])):
         if artifact is not None:
             db_session.add(ProjectDocument(
                 project_version_id=version.id,
                 delivery_number=0,
                 source_export_artifact=artifact,
                 document_type=artifact.artifact_type,
+                questionnaire_id=artifact.questionnaire_id,
                 storage_path=artifact.file_path,
                 original_filename=artifact.filename,
             ))

@@ -10,7 +10,7 @@ import type {
   ProjectResponse
 } from "../schemas/project-schema.js";
 
-const AVAILABLE_DOCUMENT_TYPES = ["project_docx", "submission_bundle", "report", "report_artifact", "filled_questionnaire"];
+const AVAILABLE_DOCUMENT_TYPES = ["project_docx", "submission_bundle", "report", "report_artifact", "filled_questionnaire", "data_clean_script"];
 
 const toProjectResponse = (project: ProjectRecord, currentUser: AuthenticatedUser): ProjectResponse => {
   const latestVersion = project.versions.at(-1);
@@ -149,6 +149,30 @@ export const projectsService = {
     );
     if (!project) throw new AppError("Projeto não encontrado", 404);
     return toProjectResponse(project, currentUser);
+  },
+
+  getDocumentsArchive: async (projectId: number, documentIds: number[], currentUser: AuthenticatedUser) => {
+    const project = await projectsRepository.findById(projectId, currentUser.role === "researcher" ? currentUser.id : undefined);
+    if (!project) throw new AppError("Projeto não encontrado", 404);
+    const available = new Map(project.versions.flatMap((version) => version.documents.map((document) =>
+      [document.id, { document, versionNumber: version.versionNumber }] as const
+    )));
+    const selected = documentIds.map((id) => {
+      const item = available.get(id);
+      if (!item) throw new AppError("Documento não encontrado neste projeto", 404);
+      if (currentUser.role !== "admin" && !AVAILABLE_DOCUMENT_TYPES.includes(item.document.documentType)) {
+        throw new AppError("Este tipo de documento não está disponível para o perfil autenticado", 403);
+      }
+      return item;
+    });
+    const documents = await Promise.all(selected.map(async ({ document, versionNumber }) => {
+      const name = basename(document.originalFilename.replace(/\\/g, "/")).replace(/[\x00-\x1f\x7f]/g, "") || "documento";
+      return {
+        filePath: await resolveProjectDocumentPath(document.storagePath),
+        entryName: `versao-${versionNumber}/entrega-${document.deliveryNumber ?? 0}/documento-${document.id}-${name}`
+      };
+    }));
+    return { documents, filename: `projeto-${project.id}-documentos.zip` };
   },
 
   getDocumentDownload: async (projectId: number, documentId: number, currentUser: AuthenticatedUser) => {
