@@ -23,6 +23,27 @@ Campo multiline outlined para textos longos.
 ### Disabled
 <Description of={Stories.Disabled} />
 <Canvas of={Stories.Disabled} />
+### Código
+
+<Description of={Stories.Code} />
+<Canvas of={Stories.Code} />
+
+Use `mode="code"` para aplicar a tipografia monoespaçada, preservando espaços e quebras de linha. O modo padrão é `text`. O rótulo e a mensagem auxiliar mantêm a tipografia dos demais campos.
+
+O modo código desativa correção ortográfica, autocorreção e capitalização automática. Não executa código, não adiciona destaque de sintaxe e não captura Tab para indentar: Tab continua movendo o foco normalmente.
+
+A aplicação deve carregar a fonte **IBM Plex Mono**. O token `fontFamilyCode` inclui fontes monoespaçadas alternativas; o Storybook carrega a fonte para demonstrar o resultado. O estilo semântico `typographyStyle("code")` usa 12 px com entrelinha de 18 px.
+
+`value`, `defaultValue`, `onChange`, `inputRef`, `minRows`, `rows`, `fullWidth`, `error` e `disabled` seguem a API do TextField. Para somente leitura, use:
+
+<Source dark language="tsx" code={`<Textarea
+  mode="code"
+  label="hello.py"
+  value={script}
+  slotProps={{ htmlInput: { readOnly: true } }}
+  fullWidth
+/>`} />
+
 ### Exemplo de aplicação
 <Source
   dark
@@ -33,5 +54,8 @@ export function DescriptionField() {
     return <Textarea label="Descrição do projeto" />;
 }`}
 />
-### Acessibilidade - Use um label visível associado ao campo. - Preserve
-mensagens de erro junto ao campo.
+### Acessibilidade
+
+- Use um label visível associado ao campo e preserve mensagens de erro junto a ele.
+- Somente leitura permite foco, seleção e cópia; desabilitado impede interação.
+- O modo código mantém a navegação padrão por teclado, sem prender o foco na indentação.

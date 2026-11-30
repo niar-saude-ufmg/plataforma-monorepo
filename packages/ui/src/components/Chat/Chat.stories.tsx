@@ -1,6 +1,7 @@
 import Box from "@mui/material/Box";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef } from "react";
+import { expect, userEvent, within } from "storybook/test";
 
 import { niar } from "../../tokens";
 import { Chat, type ChatMessage, type ChatProps } from "./Chat";
@@ -84,4 +85,51 @@ export const Floating: Story = {
     description: { story: "Chat ancorado no canto inferior direito. Minimize, maximize e restaure usando os botões do cabeçalho: o histórico e o rascunho são preservados. A maximização ocupa a área disponível da janela." },
     source: { code: '<Chat variant="floating" title="Assistente consultivo" messages={messages} onSend={sendMessage} onMinimize={handleMinimize} onMaximize={handleMaximize} onRestore={handleRestore} />' },
   } },
+};
+
+function ErrorExample(props: ChatProps) {
+  const failedOnce = useRef(false);
+  return <Chat {...props} onSend={async (content) => {
+    if (!failedOnce.current) {
+      failedOnce.current = true;
+      throw new Error("Falha de conexão. Tente novamente.");
+    }
+    return props.onSend(content);
+  }} />;
+}
+
+export const ErrorState: Story = {
+  name: "Erro",
+  args: { variant: "fixed" },
+  render: (args) => <ErrorExample {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole("textbox", { name: "Mensagem" }), "Como posso detalhar os objetivos do projeto?");
+    await userEvent.click(canvas.getByRole("button", { name: "Enviar mensagem" }));
+    await expect(await canvas.findByRole("button", { name: "Tentar novamente" })).toBeVisible();
+    await expect(canvas.getByRole("textbox", { name: "Mensagem" })).toHaveValue("Como posso detalhar os objetivos do projeto?");
+  },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: { story: "O exemplo envia uma mensagem automaticamente e simula falha na primeira tentativa. O chat exibe o erro e preserva o texto. Clique em Tentar novamente para receber a resposta simulada, sem acessar uma API real. Recarregue a story para repetir o cenário." },
+      source: { code: `function ErrorExample() {
+  const failedOnce = useRef(false);
+
+  async function sendMessage(content: string): Promise<ChatMessage> {
+    if (!failedOnce.current) {
+      failedOnce.current = true;
+      throw new Error("Falha de conexão. Tente novamente.");
+    }
+    return {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content: "Podemos desenvolver essa ideia: " + content,
+    };
+  }
+
+  return <Chat messages={messages} onSend={sendMessage} />;
+}` },
+    },
+  },
 };

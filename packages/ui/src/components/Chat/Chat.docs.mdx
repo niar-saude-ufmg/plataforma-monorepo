@@ -143,6 +143,9 @@ A aplicação seleciona as mensagens por conversa e seção antes de passá-las 
 
 ### Falhas de envio
 
+<Description of={Stories.ErrorState} />
+<Canvas of={Stories.ErrorState} />
+
 Quando `onSend` rejeita a Promise, o chat exibe uma mensagem de falha e a ação **Tentar novamente**. O texto enviado retorna ao campo caso o usuário ainda não tenha iniciado outro rascunho. `onError` permite registrar a falha na aplicação. No Playground, envie **erro** para testar esse estado.
 
 ### Acessibilidade

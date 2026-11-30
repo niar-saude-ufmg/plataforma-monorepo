@@ -59,6 +59,16 @@
         "letterSpacing": "{letterSpacing.none}"
       },
       "type": "typography"
+    },
+    "code": {
+      "value": {
+        "fontFamily": "{fontFamilyCode}",
+        "fontSize": "{fontSize.caption}",
+        "fontWeight": "{fontWeight.regular}",
+        "lineHeight": "{lineHeight.code}",
+        "letterSpacing": "{letterSpacing.none}"
+      },
+      "type": "typography"
     }
   }
 }
