@@ -18,7 +18,7 @@ export function projectPresentation(project: WizardSession) {
   return {
     label, color: statusColors[status as ProjectStatus] ?? 'default',
     version: submission ? String(submission.version_number) : '—',
-    action: !submission ? 'Continuar' : editable ? 'Editar' : 'Acompanhar na Plataforma',
+    action: !submission ? 'Continuar' : editable ? 'Editar' : 'Acompanhar',
     editable: !submission || editable,
   };
 }

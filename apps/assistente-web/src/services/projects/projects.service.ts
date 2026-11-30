@@ -1,3 +1,4 @@
+import type { ProjectQuestionnaireResponse } from '@niar/contracts';
 import type { AssistantMessage, WizardSession } from '../../types/assistant.types';
 import { request, requestFile } from '../http';
 
@@ -40,3 +41,6 @@ export const getProjectCleaningRequest = (projectId: number) =>
   request<WizardSession>(`/projects/${projectId}/cleaning`);
 export const createProjectCleaningRequest = (projectId: number) =>
   request<WizardSession>(`/projects/${projectId}/cleaning`, { method: 'POST' });
+
+export const getActiveProjectQuestionnaireRequest = () =>
+  request<ProjectQuestionnaireResponse | null>('/projects/questionnaire/active');

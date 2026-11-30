@@ -11,6 +11,11 @@ import type { ProjectSubmission, WizardSession } from '../types/assistant.types'
 const auth = vi.hoisted(() => ({ user: { id: 1, role: 'researcher', full_name: 'Pesquisador' } as { id: number; role: string; full_name: string } | null, loading: false, logout: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
 
+function activeForm() {
+  return { id: 12, key: 'entrada', version: 2, title: 'Formulário de entrada',
+    is_active: true, use_in_project: true, published_at: '2026-11-30T10:00:00Z',
+    definition_json: { key: 'entrada', version: 2, title: 'Formulário de entrada', sections: [] } };
+}
 function session(id: number, submission?: ProjectSubmission): WizardSession {
   return { id, wizard_type: 'project_doc', current_step: 'review', title: `Projeto ${id}`,
     dataset_id: null, linked_project_id: null, section_data: {}, script_content: '',
@@ -53,11 +58,12 @@ describe('Nova área do assistente', () => {
     expect(screen.getByLabelText('Destino')).toHaveTextContent('/login');
   });
   it('abre o esqueleto, permite avançar, voltar e selecionar etapas sem sair para o editor antigo', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(activeForm())));
     setup();
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar projeto' }));
     expect(screen.getByRole('heading', { name: 'Novo projeto' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Início' })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Esta etapa está em desenvolvimento.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta etapa está em desenvolvimento.');
     await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
     expect(screen.getByRole('heading', { name: 'Formulário FIAR' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
@@ -67,6 +73,45 @@ describe('Nova área do assistente', () => {
     expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(screen.getByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
+  });
+  it.each([
+    ['inexistente', null],
+    ['inativo', { ...activeForm(), is_active: false }],
+    ['fora do fluxo do projeto', { ...activeForm(), use_in_project: false }],
+    ['não publicado', { ...activeForm(), published_at: null }],
+  ])('omite o formulário %s e avança diretamente para o projeto', async (_label, form) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(form)));
+    setup('/assistente/novo/projetos/novo');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
+    const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
+    expect(within(stepper).getAllByRole('tab')).toHaveLength(4);
+    expect(within(stepper).queryByRole('tab', { name: /Formulário FIAR/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    expect(screen.getByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
+  });
+  it('aguarda a consulta antes de liberar navegação e incluir o formulário', async () => {
+    let finish: (response: Response) => void = () => {};
+    const fetcher = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    vi.stubGlobal('fetch', fetcher);
+    setup('/assistente/novo/projetos/novo');
+    expect(screen.getByRole('status')).toHaveTextContent('Consultando o formulário');
+    expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
+    finish(Response.json(activeForm()));
+    const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
+    expect(await within(stepper).findByRole('tab', { name: /Formulário FIAR/ })).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/projects/questionnaire/active'), expect.objectContaining({ headers: expect.anything() }));
+  });
+  it('bloqueia avanço em erro de configuração e permite tentar novamente', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ detail: 'Não foi possível consultar o formulário' }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json(null)));
+    setup('/assistente/novo/projetos/novo');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível consultar o formulário');
+    expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    expect(screen.getByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
   });
   it('integra o slice e diferencia rascunhos, submetidos, revisão permitida e bloqueada', async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json([
@@ -82,7 +127,7 @@ describe('Nova área do assistente', () => {
     expect(within(rows[0]).getByText('—')).toBeInTheDocument();
     expect(within(rows[0]).getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
     expect(within(rows[1]).getByText('2')).toBeInTheDocument();
-    expect(within(rows[1]).getByRole('link', { name: 'Acompanhar na Plataforma' })).toHaveAttribute('href', '/admin/pesquisador/projetos');
+    expect(within(rows[1]).getByRole('link', { name: 'Acompanhar' })).toHaveAttribute('href', '/admin/pesquisador/projetos');
     expect(within(rows[2]).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
     expect(within(rows[3]).queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
     expect(within(rows[4]).getByText('Relatório em avaliação')).toBeInTheDocument();

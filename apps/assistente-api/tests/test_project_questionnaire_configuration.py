@@ -102,3 +102,30 @@ async def test_client_cannot_enable_the_form_or_attach_it_to_a_session_created_w
         with pytest.raises(HTTPException):
             await merge_project_section_data(db, {"_project_form_enabled": False}, incoming)
     assert await merge_project_section_data(db, {"_project_form_enabled": False}, {"_project_form_enabled": False, "background": "Texto"}) == {"_project_form_enabled": False, "background": "Texto"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("configured", [False, True])
+async def test_preview_active_form_without_creating_a_session(configured):
+    db = MagicMock()
+    form = record() if configured else None
+    db.execute = AsyncMock(return_value=result(items=[form] if form else []))
+    response = await projects.get_active_questionnaire(SimpleNamespace(id=7), db)
+    if configured:
+        assert response.id == 12
+        assert response.is_active is True
+        assert response.use_in_project is True
+        assert response.published_at is not None
+    else:
+        assert response is None
+    db.add.assert_not_called()
+    db.commit.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_preview_does_not_hide_ambiguous_form_configuration():
+    db = MagicMock()
+    db.execute = AsyncMock(return_value=result(items=[record(), record()]))
+    with pytest.raises(HTTPException) as error:
+        await projects.get_active_questionnaire(SimpleNamespace(id=7), db)
+    assert error.value.status_code == 409

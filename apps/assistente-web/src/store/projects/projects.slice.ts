@@ -1,3 +1,4 @@
+import type { ProjectQuestionnaireResponse } from '@niar/contracts';
 import { createSlice, isAnyOf, type PayloadAction } from '@reduxjs/toolkit';
 import type { WizardSession } from '../../types/assistant.types';
 import type { ApiError, OperationState } from '../../types/api.types';
@@ -9,6 +10,7 @@ import {
   getProject,
   getProjectCleaning,
   getProjects,
+  getActiveProjectQuestionnaire,
   importProjectDocx,
   importProjectText,
   runProjectQualityCheck,
@@ -32,11 +34,11 @@ const sessionActions = [
 const operationThunks = [
   createProject, getProject, updateProject, saveProjectDraft, importProjectText, importProjectDocx,
   sendProjectChat, sendAdvisoryChat, extractProjectSection, runProjectQualityCheck,
-  getProjectCleaning, createProjectCleaning, exportProject, submitProjectForReview,
+  getProjectCleaning, createProjectCleaning, exportProject, submitProjectForReview, getActiveProjectQuestionnaire,
 ] as const;
 
 export const PROJECT_OPERATION_KEYS = [
-  'create', 'load', 'save', 'import', 'chat', 'extract', 'quality', 'cleaning', 'download',
+  'create', 'load', 'save', 'import', 'chat', 'extract', 'quality', 'cleaning', 'download', 'questionnaire',
 ] as const;
 export type ProjectOperationKey = (typeof PROJECT_OPERATION_KEYS)[number];
 export type ProjectOperations = Record<ProjectOperationKey, OperationState>;
@@ -46,6 +48,7 @@ const createProjectOperations = (): ProjectOperations => Object.fromEntries(
 ) as ProjectOperations;
 
 const operationByActionType: Record<string, ProjectOperationKey> = {
+  [getActiveProjectQuestionnaire.pending.type]: 'questionnaire', [getActiveProjectQuestionnaire.fulfilled.type]: 'questionnaire', [getActiveProjectQuestionnaire.rejected.type]: 'questionnaire',
   [createProject.pending.type]: 'create', [createProject.fulfilled.type]: 'create', [createProject.rejected.type]: 'create',
   [getProject.pending.type]: 'load', [getProject.fulfilled.type]: 'load', [getProject.rejected.type]: 'load',
   [updateProject.pending.type]: 'save', [updateProject.fulfilled.type]: 'save', [updateProject.rejected.type]: 'save',
@@ -65,13 +68,14 @@ const operationByActionType: Record<string, ProjectOperationKey> = {
 export type ProjectsState = {
   items: WizardSession[];
   selected: WizardSession | null;
+  activeQuestionnaire: ProjectQuestionnaireResponse | null;
   linkedCleaning: WizardSession | null;
   list: ReturnType<typeof idleOperation>;
   operations: ProjectOperations;
 };
 
 const initialState: ProjectsState = {
-  items: [], selected: null, linkedCleaning: null, list: idleOperation(), operations: createProjectOperations(),
+  items: [], activeQuestionnaire: null, selected: null, linkedCleaning: null, list: idleOperation(), operations: createProjectOperations(),
 };
 
 const projectsSlice = createSlice({
@@ -86,6 +90,8 @@ const projectsSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
+    builder.addCase(getActiveProjectQuestionnaire.pending, (state) => { state.activeQuestionnaire = null; });
+    builder.addCase(getActiveProjectQuestionnaire.fulfilled, (state, action) => { state.activeQuestionnaire = action.payload; });
     builder.addCase(getProjects.pending, (state) => { state.list = { status: 'pending', error: null, operation: 'list' }; });
     builder.addCase(getProjects.fulfilled, (state, action) => {
       state.items = action.payload;

@@ -56,6 +56,17 @@ from app.services.wizards.text_import import should_use_chunked_import
 router = APIRouter(prefix="/projects", tags=["projects"])
 
 
+def _questionnaire_out(questionnaire: Questionnaire) -> ProjectQuestionnaireOut:
+    return ProjectQuestionnaireOut(
+        id=questionnaire.id, key=questionnaire.questionnaire_key,
+        version=questionnaire.version, title=questionnaire.title,
+        definition_json=questionnaire.definition_json,
+        use_in_project=questionnaire.definition_json.get("use_in_project", False),
+        is_active=questionnaire.is_active,
+        published_at=questionnaire.published_at.isoformat(),
+    )
+
+
 def _apply_session_migration(session: WizardSession) -> bool:
     changed = False
     section_data = json.loads(session.section_data or "{}")
@@ -237,6 +248,16 @@ async def list_projects(
     ]
 
 
+@router.get("/questionnaire/active", response_model=Optional[ProjectQuestionnaireOut],
+    summary="Retorna o formulário ativo e publicado configurado para novos projetos")
+async def get_active_questionnaire(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    questionnaire = await get_active_project_questionnaire(db)
+    return _questionnaire_out(questionnaire) if questionnaire is not None else None
+
+
 @router.post("", response_model=WizardSessionOut, status_code=201)
 async def create_project(
     body: WizardSessionCreate,
@@ -317,14 +338,7 @@ async def get_project_questionnaire(
     questionnaire = await db.get(Questionnaire, draft["questionnaire_id"])
     if questionnaire is None or questionnaire.published_at is None:
         raise HTTPException(status_code=404, detail="Formulário vinculado não encontrado")
-    return ProjectQuestionnaireOut(
-        id=questionnaire.id, key=questionnaire.questionnaire_key,
-        version=questionnaire.version, title=questionnaire.title,
-        definition_json=questionnaire.definition_json,
-        use_in_project=questionnaire.definition_json.get("use_in_project", False),
-        is_active=questionnaire.is_active,
-        published_at=questionnaire.published_at.isoformat(),
-    )
+    return _questionnaire_out(questionnaire)
 
 
 @router.patch("/{session_id}", response_model=WizardSessionOut)

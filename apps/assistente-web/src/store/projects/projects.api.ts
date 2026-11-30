@@ -5,6 +5,7 @@ import {
   extractSectionRequest,
   getProjectCleaningRequest,
   getProjectRequest,
+  getActiveProjectQuestionnaireRequest,
   importDocxRequest,
   importFullTextRequest,
   listProjectsRequest,
@@ -75,3 +76,7 @@ export const submitProjectForReview = createApiThunk('projects/submitForReview',
   downloadFile(file);
   return { filename: file.filename };
 }, 'Falha na submissão');
+
+export const getActiveProjectQuestionnaire = createApiThunk(
+  'projects/activeQuestionnaire', getActiveProjectQuestionnaireRequest, 'Falha ao consultar o formulário do projeto',
+);
