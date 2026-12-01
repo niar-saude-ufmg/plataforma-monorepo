@@ -60,9 +60,3 @@ jobs:
 
       - name: Run tests
         run: pnpm test --env-mode=loose
-
-      - name: Test assistant API
-        working-directory: apps/assistente-api
-        run: |
-          .venv/bin/python -m pip install -r requirements-dev.txt
-          .venv/bin/python -m pytest -q

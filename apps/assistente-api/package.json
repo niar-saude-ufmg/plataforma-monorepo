@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node ../../scripts/infra.mjs assistente-api:dev",
     "build": "node ../../scripts/infra.mjs assistente-api:check",
-    "check": "node ../../scripts/infra.mjs assistente-api:check"
+    "check": "node ../../scripts/infra.mjs assistente-api:check",
+    "test": "node ../../scripts/infra.mjs assistente-api:test"
   }
 }

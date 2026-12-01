@@ -51,6 +51,9 @@ integration("filtros e paginação de projetos no PostgreSQL", () => {
   afterAll(async () => {
     try {
       if (owner) {
+        // Remove versions in one bulk statement instead of relying on parent
+        // deletion to cascade across the 33,000-project fixture.
+        await prisma.projectVersion.deleteMany({ where: { project: { ownerUserId: owner } } });
         await prisma.project.deleteMany({ where: { ownerUserId: owner } });
         await prisma.wizardSession.deleteMany({ where: { userId: owner } });
         await prisma.user.delete({ where: { id: owner } });

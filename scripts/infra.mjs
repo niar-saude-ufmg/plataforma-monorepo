@@ -29,8 +29,8 @@ function usage() {
 
 Comandos:
   setup
-  assistente-api:dev | assistente-api:check
-  rag-api:dev | rag-api:check
+  assistente-api:dev | assistente-api:check | assistente-api:test
+  rag-api:dev | rag-api:check | rag-api:test
   db:up | db:down | db:logs | db:apply:sql
   prisma:generate | prisma:db:pull
   prod:build | prod:up | prod:down | prod:logs | prod:deploy`);
@@ -349,8 +349,9 @@ async function main() {
       checkPythonApp(command.replace(/:check$/, ""));
       return;
 
+    case "assistente-api:test":
     case "rag-api:test":
-      await runPythonAppTests("rag-api");
+      await runPythonAppTests(command.replace(/:test$/, ""));
       return;
 
     case "db:up":

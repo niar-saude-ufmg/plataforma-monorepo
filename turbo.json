@@ -61,6 +61,12 @@
       "outputs": [
         "storybook-static/**"
       ]
+    },
+    "@niar/shared#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
     }
   }
 }
