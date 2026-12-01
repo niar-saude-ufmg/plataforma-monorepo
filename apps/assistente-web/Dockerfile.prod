@@ -9,6 +9,7 @@ COPY packages ./packages
 COPY scripts ./scripts
 
 RUN corepack enable && pnpm install --frozen-lockfile
+RUN pnpm --filter @niar/ui build
 
 ARG VITE_API_URL=/api/assistente
 ARG VITE_REMOTE_BASE=/remotes/assistente/
