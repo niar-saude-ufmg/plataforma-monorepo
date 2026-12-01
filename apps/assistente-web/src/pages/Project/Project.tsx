@@ -3,12 +3,16 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { reconcileQuestionnaireAnswers } from '@niar/shared';
 import type { ProjectQuestionnaireResponse, QuestionnaireDraftAnswersInput } from '@niar/contracts';
-import { Alert, Button, Card, Input, PageIntro, Stepper } from '@niar/ui';
+import { Alert, Button, Card, PageIntro, Stepper } from '@niar/ui';
+import { ProjectStart } from '../../components/ProjectStart';
+import { ProjectWriting } from '../../components/ProjectWriting';
+import { ProjectReview } from '../../components/ProjectReview';
+import { DataEngineering } from '../../components/DataEngineering';
 import { StepNavigation } from '../../components/StepNavigation';
 import { ProjectQuestionnaire } from '../../components/ProjectQuestionnaire';
 import { newAssistantRoute } from '../../routes/assistant-routes';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { createProject, getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire, saveProjectDraft } from '../../store/projects/projects.api';
+import { getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire } from '../../store/projects/projects.api';
 import { selectActiveProjectQuestionnaire, selectProjectQuestionnaireOperation } from '../../store/projects/projects.selectors';
 import type { WizardSession } from '../../types/assistant.types';
 import { toApiError } from '../../services/http';
@@ -31,10 +35,9 @@ export function Project() {
   const [boundForm, setBoundForm] = useState<ProjectQuestionnaireResponse | null>(null);
   const [answers, setAnswers] = useState<QuestionnaireDraftAnswersInput | null>(null);
   const [title, setTitle] = useState('');
-  const [titleError, setTitleError] = useState(false);
   const [activeKey, setActiveKey] = useState<ProjectStep>('start');
   const [loadingSession, setLoadingSession] = useState(Boolean(id));
-  const [saving, setSaving] = useState(false);
+  const saving = false;
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
 
@@ -62,60 +65,47 @@ export function Project() {
     return () => { cancelled = true; };
   }, [dispatch, id, retry]);
 
-  const loading = id ? loadingSession : operation.status === 'idle' || operation.status === 'pending';
-  const ready = id ? Boolean(session) && !loadingSession : operation.status === 'succeeded';
+  const loading = Boolean(id) && loadingSession;
   const includeForm = session ? boundForm !== null : preview?.is_active === true && preview.use_in_project === true && Boolean(preview.published_at);
   const steps = PROJECT_STEPS.filter(({ key }) => key !== 'questionnaire' || includeForm);
   const activeStep = Math.max(0, steps.findIndex(({ key }) => key === activeKey));
   const currentStep = steps[activeStep];
-  const readOnly = session?.submission != null && session.submission.revision_request == null;
+  const readOnly = false;
   const formError = !id && operation.status === 'failed' ? operation.error?.message : undefined;
 
-  const persist = async (next: ProjectStep, sectionId?: string, itemId?: string) => {
-    if (!session || readOnly) return;
+  const updateLocalDraft = async (next: ProjectStep, sectionId?: string, itemId?: string) => {
     const draft = boundForm && answers ? reconcileQuestionnaireAnswers(boundForm.definition_json, answers) : null;
-    try {
-      setSaving(true);
-      const saved = await dispatch(saveProjectDraft({ id: session.id, data: {
-        title: title.trim(), section_data: {
-          _assistant_step: next,
-          ...(sectionId ? { _questionnaire_current_section: sectionId, _questionnaire_current_item: itemId ?? null } : {}),
-          ...(draft ? { _questionnaire: draft } : {}),
-        },
-      } })).unwrap();
-      setSession(saved); if (draft) setAnswers(draft);
-    } catch (cause) { throw new Error(toApiError(cause, 'Não foi possível salvar o rascunho.').message); }
-    finally { setSaving(false); }
+    if (draft) setAnswers(draft);
+    setSession((current) => current ? { ...current, title, section_data: {
+      ...current.section_data,
+      _assistant_step: next,
+      ...(sectionId ? { _questionnaire_current_section: sectionId, _questionnaire_current_item: itemId ?? null } : {}),
+      ...(draft ? { _questionnaire: draft } : {}),
+    } } : null);
   };
 
   const goTo = async (next: ProjectStep) => {
-    if (saving || !ready) return;
+    if (loading) return;
     setError('');
-    if (!session && next !== 'start') {
-      if (!title.trim()) { setTitleError(true); return; }
-      setSaving(true);
-      let created: WizardSession | null = null;
-      try {
-        created = await dispatch(createProject(title.trim())).unwrap();
-        const target = created.section_data._project_form_enabled === true ? 'questionnaire' : 'project';
-        await dispatch(saveProjectDraft({ id: created.id, data: { section_data: { _assistant_step: target } } })).unwrap();
-        navigate(newAssistantRoute(`/projetos/${created.id}`), { replace: true });
-      } catch (cause) {
-        if (created) navigate(newAssistantRoute(`/projetos/${created.id}`), { replace: true });
-        else setError(toApiError(cause, 'Não foi possível criar o projeto.').message);
-      } finally { setSaving(false); }
+    if (!session) {
+      if (includeForm && preview && !boundForm) {
+        setBoundForm(preview);
+        setAnswers({ questionnaire_id: preview.id, sections: {} });
+      }
+      setActiveKey(next);
       return;
     }
-    try { await persist(next); setActiveKey(next); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
+    try { await updateLocalDraft(next); setActiveKey(next); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
   };
 
   return <div className="assistant-next-page assistant-next-page--project">
     <PageIntro title={currentStep.key === 'questionnaire' ? 'Formulário FIAR' : session ? title || 'Projeto' : 'Novo projeto'} description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
     <div className="assistant-next-project-stepper">
       <Stepper variant="clickable" aria-label="Etapas do projeto" activeStep={activeStep}
-        steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: !ready || saving }))}
+        steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: loading }))}
         onStepChange={(index) => { void goTo(steps[index].key); }} />
     </div>
+    {!loading && <Alert severity="info" role="status">Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.</Alert>}
     {(error || formError) && <Alert severity="error" action={formError || (id && !session) ? <Button size="small" onClick={() => setRetry((value) => value + 1)}>Tentar novamente</Button> : undefined}>{error || formError}</Alert>}
     <Card variant="outlined" className="assistant-next-project-card">
       <div id="assistant-next-project-step" aria-busy={loading || saving}>
@@ -124,22 +114,23 @@ export function Project() {
             ? <ProjectQuestionnaire key={`${session?.id}-${boundForm.id}`} questionnaire={boundForm} answers={answers} saving={saving} readOnly={readOnly}
                 initialSectionId={typeof session?.section_data._questionnaire_current_section === 'string' ? session.section_data._questionnaire_current_section : undefined}
                 initialItemId={typeof session?.section_data._questionnaire_current_item === 'string' ? session.section_data._questionnaire_current_item : undefined}
-                onChange={setAnswers} onSave={(sectionId, itemId) => persist('questionnaire', sectionId, itemId)}
-                onExit={async (sectionId, itemId) => { await persist('questionnaire', sectionId, itemId); navigate(newAssistantRoute('/projetos')); }}
-                onBack={async () => { await persist('start'); setActiveKey('start'); }}
-                onContinue={async () => { await persist('project'); setActiveKey('project'); }} />
+                onChange={setAnswers} onSave={(sectionId, itemId) => updateLocalDraft('questionnaire', sectionId, itemId)}
+                onExit={async (sectionId, itemId) => { await updateLocalDraft('questionnaire', sectionId, itemId); navigate(newAssistantRoute('/projetos')); }}
+                onBack={async () => { await updateLocalDraft('start'); setActiveKey('start'); }}
+                onContinue={async () => { await updateLocalDraft('project'); setActiveKey('project'); }} />
             : <div className="assistant-next-project-placeholder">
-                <PageIntro title={currentStep.label} aria-level={2} />
-                {currentStep.key === 'start' ? <Input label="Título do projeto" fullWidth required disabled={readOnly || saving}
-                  value={title} error={titleError} helperText={titleError ? 'Informe o título do projeto.' : undefined}
-                  onChange={(event) => { setTitle(event.target.value); setTitleError(false); }} />
-                  : <Alert severity="info">Esta etapa está em desenvolvimento.</Alert>}
+                {currentStep.key === 'start' && <ProjectStart title={title} disabled={readOnly || saving}
+                  onTitleChange={setTitle} />}
+                {currentStep.key === 'questionnaire' && <Alert severity="info">Esta etapa está em desenvolvimento.</Alert>}
+                {currentStep.key === 'project' && <ProjectWriting />}
+                {currentStep.key === 'review' && <ProjectReview disabled={saving} onReviewQuestionnaire={includeForm ? () => { void goTo('questionnaire'); } : undefined} />}
+                {currentStep.key === 'data_engineering' && <DataEngineering />}
               </div>}
       </div>
     </Card>
-    {currentStep.key !== 'questionnaire' && <StepNavigation disabled={saving} nextDisabled={!ready || activeStep === steps.length - 1 || readOnly}
+    {currentStep.key !== 'questionnaire' && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
       onBack={() => activeStep === 0 ? navigate(newAssistantRoute('/projetos')) : void goTo(steps[activeStep - 1].key)}
-      onSaveAndExit={session && !readOnly ? () => { void (async () => { try { await persist(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}
+      onSaveAndExit={session && !readOnly ? () => { void (async () => { try { await updateLocalDraft(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}
       onNext={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} />}
 
   </div>;

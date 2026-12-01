@@ -35,7 +35,7 @@ export function AdminLayout() {
       actions={
         <>
           {user.role === "researcher" && (
-            <Button variant="outlined" color="secondary" size="small" href={APP_ROUTES.assistant}>
+            <Button variant="outlined" color="secondary" size="small" href={`${APP_ROUTES.assistant}/novo`}>
               Assistente
             </Button>
           )}

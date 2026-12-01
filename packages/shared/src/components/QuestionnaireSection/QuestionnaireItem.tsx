@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { QuestionnaireAnswerValue, QuestionnaireGroupAnswers, QuestionnaireGroupField, QuestionnaireItem as Item, QuestionnaireSimpleAnswer, QuestionnaireTableRow } from '@niar/contracts';
 import { QuestionnaireTable } from './QuestionnaireTable';
 import { QuestionnaireInformation } from './QuestionnaireInformation';
-import { QUESTIONNAIRE_FIELD_COMPONENTS } from './questionnaire-fields';
+import { QUESTIONNAIRE_FIELD_COMPONENTS } from './QuestionnaireFields';
 
 export type QuestionnaireItemProps = { item: Item; value?: QuestionnaireAnswerValue; showHeading?: boolean; showInformation?: boolean; readOnly?: boolean; onChange?: (value: QuestionnaireAnswerValue) => void };
 const groupField = (field: QuestionnaireGroupField): Item => ({ ...field, required: field.required ?? false });

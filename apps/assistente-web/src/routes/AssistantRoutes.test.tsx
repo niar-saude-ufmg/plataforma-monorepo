@@ -88,6 +88,8 @@ describe('Nova área do assistente', () => {
     expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Revisar formulário' }));
+    expect(await screen.findByRole('heading', { name: 'Formulário de entrada' })).toBeInTheDocument();
   });
   it.each([
     ['inexistente', null],
@@ -104,26 +106,44 @@ describe('Nova área do assistente', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
     await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: /Revisão/ }));
+    expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revisar formulário' })).not.toBeInTheDocument();
   });
-  it('aguarda a consulta antes de liberar navegação e incluir o formulário', async () => {
+  it('navega no esqueleto sem criar rascunho ou exigir modelo de seções ativo', async () => {
+    const fetcher = vi.fn().mockImplementation(() => Promise.resolve(Response.json(null)));
+    vi.stubGlobal('fetch', fetcher);
+    setup('/assistente/novo/projetos/novo');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
+    expect(screen.getByText('Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
+    const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
+    for (const label of ['Revisão', 'Engenharia de dados']) {
+      await userEvent.click(within(stepper).getByRole('tab', { name: new RegExp(label) }));
+      expect(await screen.findByRole('heading', { name: label })).toBeInTheDocument();
+    }
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/questionnaire/active'), expect.objectContaining({ headers: expect.anything() }));
+  });
+  it('consulta o formulário sem bloquear a navegação do esqueleto', async () => {
     let finish: (response: Response) => void = () => {};
     const fetcher = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; }));
     vi.stubGlobal('fetch', fetcher);
     setup('/assistente/novo/projetos/novo');
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando o projeto');
-    expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled();
     finish(Response.json(activeForm()));
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
     expect(await within(stepper).findByRole('tab', { name: /Formulário FIAR/ })).toBeInTheDocument();
     expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/projects/questionnaire/active'), expect.objectContaining({ headers: expect.anything() }));
   });
-  it('bloqueia avanço em erro de configuração e permite tentar novamente', async () => {
+  it('informa erro de consulta sem bloquear navegação e permite tentar novamente', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(Response.json({ detail: 'Não foi possível consultar o formulário' }, { status: 503 }))
       .mockResolvedValueOnce(Response.json(null)));
     setup('/assistente/novo/projetos/novo');
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível consultar o formulário');
-    expect(screen.getByRole('button', { name: 'Próximo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
     expect(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).queryByRole('tab', { name: /Formulário FIAR/ })).not.toBeInTheDocument();

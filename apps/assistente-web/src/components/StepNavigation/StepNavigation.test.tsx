@@ -20,3 +20,12 @@ it('omite salvar e sair na última etapa e bloqueia ações durante o salvamento
   expect(screen.getByRole('button', { name: 'Salvar e continuar' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Voltar' })).toBeDisabled();
 });
+
+it('permite sair sem salvar e personaliza o retorno ao script', async () => {
+  const onExit = vi.fn();
+  render(<NiarProvider><StepNavigation onBack={vi.fn()} onNext={vi.fn()} onExit={onExit} backLabel="Voltar ao script" nextLabel="Enviar para avaliação" /></NiarProvider>);
+  expect(screen.getByRole('button', { name: 'Voltar ao script' })).toBeEnabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Sair' }));
+  expect(onExit).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: 'Salvar e sair' })).not.toBeInTheDocument();
+});

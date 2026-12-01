@@ -2,3 +2,6 @@
 .project-questionnaire > .MuiBox-root [role="heading"] { color: var(--niar-colors-brand-descriptive); }
 .project-questionnaire > .MuiBox-root p { color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-caption); }
 .project-questionnaire__fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+.project-questionnaire__navigation-title { margin: 0; color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-body); font-weight: var(--niar-font-weight-medium); }
+.project-questionnaire__current { margin: var(--niar-spacing-2xs) 0 var(--niar-spacing-xs); color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-caption); }

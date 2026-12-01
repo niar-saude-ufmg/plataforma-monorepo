@@ -7,4 +7,4 @@ export type { ConfirmationDialogProps } from './components/ConfirmationDialog/Co
 export { QuestionnaireSection, reconcileQuestionnaireAnswers } from './components/QuestionnaireSection/QuestionnaireSection';
 export type { QuestionnaireSectionProps } from './components/QuestionnaireSection/QuestionnaireSection';
 export { QuestionnaireInformation } from './components/QuestionnaireSection/QuestionnaireInformation';
-export { QUESTIONNAIRE_FIELD_COMPONENTS } from './components/QuestionnaireSection/questionnaire-fields';
+export { QUESTIONNAIRE_FIELD_COMPONENTS } from './components/QuestionnaireSection/QuestionnaireFields';
