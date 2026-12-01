@@ -105,6 +105,8 @@ export default {
     focus: "2px",
   },
   fontFamily: "'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  fontFamilyCode:
+    "'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace",
   fontWeight: {
     regular: 400,
     medium: 500,
@@ -122,6 +124,7 @@ export default {
     tight: 1.2,
     normal: 1.5,
     relaxed: 1.6,
+    code: "18px",
   },
   letterSpacing: {
     none: "0px",

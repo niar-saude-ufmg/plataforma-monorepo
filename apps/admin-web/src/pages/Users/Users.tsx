@@ -48,7 +48,7 @@ import {
   type UserFilterKey,
   type UserActionId,
 } from './Users.roles';
-import { ConfirmationDialog } from '../../components/ConfirmationDialog';
+import { ConfirmationDialog } from '@niar/shared';
 import { UserDetailsDialog } from '../../components/UserDetailsDialog';
 import './Users.scss';
 

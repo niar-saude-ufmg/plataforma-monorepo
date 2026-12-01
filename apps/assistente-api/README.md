@@ -52,3 +52,16 @@ Ou seja:
 - ele continua usando sua stack atual;
 - o banco continua compartilhado por referência com a camada SQL central da plataforma;
 - as tabelas já existentes do assistente não devem ser alteradas pela camada nova da plataforma.
+
+## Chave do Gemini do assistente
+
+Configure `ASSISTANT_GOOGLE_API_KEY` no `.env` da raiz do monorepo. Essa variável
+pertence ao assistente; as variáveis `GOOGLE_API_KEY` e `GOOGLE_GENAI_API_KEY` do RAG
+continuam independentes. O gateway adapta a chave aos nomes esperados pelo SDK
+no processo do assistente. A entrada de configuração é somente
+`ASSISTANT_GOOGLE_API_KEY`.
+
+Defina o modelo remoto com `ASSISTANT_LLM_MODEL`; o nome antigo `LLM_MODEL`
+não é usado como entrada de configuração.
+
+Depois de alterar o `.env`, reinicie o backend. Nunca versione o valor da chave.

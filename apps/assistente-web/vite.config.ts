@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
         exposes: {
           "./App": "./src/RemoteApp.tsx",
         },
-        shared: ["react", "react-dom", "react-router-dom"],
+        shared: ["react", "react-dom", "react-router-dom", "react-redux"],
       }),
     ],
     server: {
@@ -46,7 +46,9 @@ export default defineConfig(({ mode }) => {
     test: {
       globals: true,
       environment: "jsdom",
-      setupFiles: "./src/test-setup.ts"
+      setupFiles: "./src/test-setup.ts",
+      minWorkers: 2,
+      maxWorkers: 2
     }
   };
 });

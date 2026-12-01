@@ -4,6 +4,8 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.models import UserAccountStatus
+
 
 class Token(BaseModel):
     access_token: str
@@ -148,7 +150,15 @@ class WizardSessionUpdate(BaseModel):
     current_step: Optional[str] = None
     dataset_id: Optional[int] = None
     linked_project_id: Optional[int] = None
-    section_data: Optional[dict[str, Any]] = None
+    section_data: Optional[dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "Atualiza as chaves enviadas e preserva as omitidas. _questionnaire contém "
+            "questionnaire_id e sections e, quando enviado, substitui o conjunto de respostas "
+            "do formulário. Aceita rascunho incompleto. O ID da versão vinculada não pode mudar."
+        ),
+        examples=[{"background": "Contexto do estudo", "_questionnaire": {"questionnaire_id": 12, "sections": {}}}],
+    )
     script_content: Optional[str] = None
 
 
@@ -196,7 +206,40 @@ class CleaningVersionOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class SectionTemplateMetaOut(BaseModel):
+    id: int
+    template_key: str
+    version: int
+    sections: list[SectionMetaOut]
+
+
+class SectionMetaOut(BaseModel):
+    key: str
+    label: str
+    guidance: list[str]
+    required: bool
+    # prompt omitido intencionalmente
+    #
+
+
+class ProjectRevisionRequestOut(BaseModel):
+    evaluation_id: int
+    justification: Optional[str]
+    requested_at: Optional[str]
+
+
+class ProjectSubmissionOut(BaseModel):
+    project_id: int
+    project_version_id: int
+    version_number: int
+    source_wizard_session_id: int
+    status: str
+    snapshot: dict[str, Any]
+    revision_request: Optional[ProjectRevisionRequestOut] = None
+
+
 class WizardSessionOut(BaseModel):
+    submission: Optional[ProjectSubmissionOut] = None
     id: int
     wizard_type: str
     current_step: str
@@ -212,6 +255,7 @@ class WizardSessionOut(BaseModel):
     updated_at: str
     messages: list[ChatMessageOut] = []
     linked_cleaning_step: Optional[str] = None
+    section_template: Optional[SectionTemplateMetaOut] = None
 
 
 class QualityCheckItem(BaseModel):
@@ -238,3 +282,14 @@ class AuditLogOut(BaseModel):
     created_at: str
 
     model_config = {"from_attributes": True}
+
+
+class ProjectQuestionnaireOut(BaseModel):
+    id: int
+    key: str
+    version: int
+    title: str
+    definition_json: dict[str, Any]
+    use_in_project: bool
+    is_active: bool
+    published_at: Optional[str]

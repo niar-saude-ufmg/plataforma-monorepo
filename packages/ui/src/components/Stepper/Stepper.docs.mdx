@@ -23,6 +23,25 @@ Indicador de progresso por etapas, horizontal ou vertical, com labels e descriç
 ### Vertical
 <Description of={Stories.Vertical} />
 <Canvas of={Stories.Vertical} />
+### Clicável
+
+<Description of={Stories.Clickable} />
+<Canvas of={Stories.Clickable} />
+
+Use `variant="clickable"` para permitir a seleção em qualquer orientação. O padrão continua sendo `default`, apenas indicador. `activeStep` é controlado pela aplicação; `onStepChange` recebe o índice escolhido e não salva nem conclui etapas automaticamente.
+
+Estrutura de cada etapa:
+
+<Source dark language="tsx" code={`type StepOption = {
+  label: string;
+  description?: string;
+  completed?: boolean;
+  disabled?: boolean;
+  controls?: string; // ID do painel exibido pela etapa
+};`} />
+
+Na variante clicável, a ausência de `completed` significa que a etapa não foi concluída, independentemente de sua posição. `disabled` bloqueia seleção. As descrições ficam visíveis sob os títulos em ambas as orientações. As etapas também podem continuar sendo strings.
+
 ### Exemplo de aplicação
 <Source
   dark
@@ -38,5 +57,10 @@ export function ProjectSteps() {
     );
 }`}
 />
-### Acessibilidade - Mantenha a etapa ativa perceptível além da cor. - Use
-descrições curtas e relacionadas a cada etapa.
+### Acessibilidade
+
+- Identifique o conjunto com `aria-label` quando o contexto não for suficiente.
+- Na variante clicável, o MUI fornece semântica de abas e navegação por teclado. Use Tab para entrar no conjunto, setas na orientação correspondente para mover o foco e Enter/Espaço para selecionar.
+- A etapa ativa também recebe `aria-current="step"`; a conclusão não depende apenas da posição.
+- Forneça `controls` com o ID do painel real correspondente. A aplicação deve identificar o painel e mostrar o conteúdo selecionado.
+- Use descrições curtas e mantenha o foco visível. Etapas desabilitadas não recebem interação.

@@ -636,7 +636,7 @@ async def export_cleaning(
     readme = build_readme_snippet(
         session_id=session.id,
         user_email=current_user.email,
-        model_used=session.llm_model_used or settings.llm_model,
+        model_used=session.llm_model_used or settings.assistant_llm_model,
     )
     with open(readme_path, "w") as f:
         f.write(readme)

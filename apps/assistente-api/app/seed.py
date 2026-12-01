@@ -407,7 +407,7 @@ async def seed() -> None:
         defaults = {
             "max_active_datasets": str(settings.max_active_datasets),
             "institution_name": settings.institution_name,
-            "llm_model": settings.llm_model,
+            "llm_model": settings.assistant_llm_model,
             "session_retention_days": str(settings.session_retention_days),
         }
         for key, value in defaults.items():

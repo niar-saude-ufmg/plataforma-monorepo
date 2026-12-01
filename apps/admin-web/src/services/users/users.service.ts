@@ -38,7 +38,7 @@ type UserListApiResponse = {
   id: number;
   full_name: string;
   email: string;
-  role: UserRole;
+  role: UserListItem["role"];
   account_status: UserListItem['accountStatus'];
   created_at: string;
   profile: {
@@ -188,6 +188,29 @@ export async function getUsersRequest(
     items: list.items.map(toUserListItem),
     pagination: toUserListPagination(list.pagination),
   };
+}
+
+export async function getActiveCommitteeMembersRequest(
+  search?: string,
+): Promise<UserListItem[]> {
+  const members: UserListItem[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = await getUsersRequest({
+      search: search?.trim() || undefined,
+      role: 'committee',
+      accountStatus: 'active',
+      page,
+      pageSize: 100,
+    });
+    members.push(...response.items);
+    totalPages = response.pagination.totalPages;
+    page += 1;
+  } while (page <= totalPages);
+
+  return members;
 }
 
 function translateValidationMessage(field: string | undefined, message: string) {

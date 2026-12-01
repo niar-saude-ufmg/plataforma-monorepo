@@ -1,0 +1,4 @@
+.shared-confirmation-dialog-description {
+  font-family: var(--niar-font-family); font-size: var(--niar-font-size-body); font-weight: var(--niar-font-weight-regular);
+  line-height: var(--niar-line-height-normal); padding: var(--niar-spacing-md) 0;
+}

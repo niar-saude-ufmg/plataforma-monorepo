@@ -1,0 +1,18 @@
+.assistant-next {
+  font-family: var(--niar-font-family);
+  color: var(--niar-colors-neutral-charcoal);
+  font-size: var(--niar-font-size-body);
+  line-height: var(--niar-line-height-normal);
+}
+
+.assistant-next a:hover { text-decoration: none; }
+
+.assistant-next-page {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  display: grid;
+  gap: var(--niar-spacing-2xl);
+}
+
+.assistant-next button:disabled { opacity: 1; }

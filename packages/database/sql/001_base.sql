@@ -12,7 +12,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid = t.typnamespace
     WHERE t.typname = 'user_role' AND n.nspname = 'shared'
   ) THEN
-    CREATE TYPE shared.user_role AS ENUM ('researcher', 'admin', 'committee');
+    CREATE TYPE shared.user_role AS ENUM ('researcher', 'admin', 'committee', 'auditor');
   END IF;
 END $$;
 
@@ -34,6 +34,8 @@ BEGIN
 END $$;
 
 ALTER TYPE shared.user_role ADD VALUE IF NOT EXISTS 'committee';
+-- Compatibilidade de leitura; auditor não recebe acesso ao fluxo atual.
+ALTER TYPE shared.user_role ADD VALUE IF NOT EXISTS 'auditor';
 
 DO $$
 BEGIN
@@ -269,7 +271,14 @@ BEGIN
       'project_changes_requested',
       'report_approved',
       'report_rejected',
-      'report_changes_requested'
+      'report_changes_requested',
+      'sent_to_committee',
+      'approved_by_committee',
+      'rejected_by_committee',
+      'needs_changes_by_committee',
+      'needs_changes',
+      'approved',
+      'rejected'
     );
   END IF;
 END $$;
@@ -293,6 +302,15 @@ ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'project_changes_requ
 ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'report_approved';
 ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'report_rejected';
 ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'report_changes_requested';
+
+-- Mantém os pareceres históricos legíveis, sem alterar as decisões originais.
+ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'sent_to_committee';
+ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'approved_by_committee';
+ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'rejected_by_committee';
+ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'needs_changes_by_committee';
+ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'needs_changes';
+ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'approved';
+ALTER TYPE admin.evaluation_status ADD VALUE IF NOT EXISTS 'rejected';
 
 CREATE TABLE IF NOT EXISTS admin.projects (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -323,6 +341,165 @@ CREATE INDEX IF NOT EXISTS idx_admin_questionnaires_active
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_admin_questionnaires_active_key
   ON admin.questionnaires (questionnaire_key) WHERE is_active;
+
+-- Uma única versão ativa pode fornecer a etapa de formulário do projeto.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_admin_questionnaires_active_project_form
+  ON admin.questionnaires ((TRUE))
+  WHERE is_active AND definition_json @> '{"use_in_project": true}'::jsonb;
+
+CREATE TABLE IF NOT EXISTS admin.project_section_templates (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  template_key VARCHAR(100) NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  version INTEGER NOT NULL CHECK (version > 0),
+  definition_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  is_active BOOLEAN NOT NULL DEFAULT FALSE,
+  published_at TIMESTAMPTZ NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_admin_project_section_templates_key_version
+    UNIQUE (template_key, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_project_section_templates_active
+  ON admin.project_section_templates (is_active);
+
+DROP INDEX IF EXISTS admin.uq_admin_project_section_templates_active_key;
+
+-- Deve existir somente uma versão ativa em toda a plataforma, sem relação com template_key.
+WITH active_templates AS (
+  SELECT id,
+         ROW_NUMBER() OVER (
+           ORDER BY published_at DESC NULLS LAST, id DESC
+         ) AS position
+  FROM admin.project_section_templates
+  WHERE is_active
+)
+UPDATE admin.project_section_templates AS template
+SET is_active = FALSE,
+    updated_at = NOW()
+FROM active_templates
+WHERE template.id = active_templates.id
+  AND active_templates.position > 1;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_admin_project_section_templates_single_active
+  ON admin.project_section_templates ((is_active)) WHERE is_active;
+
+-- Seed: primeiro template
+
+INSERT INTO admin.project_section_templates
+  (template_key, name, version, definition_json, is_active, published_at)
+SELECT
+  'project_doc_sections', 'Secoes do projeto escrito', 1,
+  $seed${
+  "schema_version": 1,
+  "sections": [
+    {
+      "key": "background",
+      "label": "Contexto",
+      "guidance": [
+        "Contexto clínico/científico e por que este estudo é relevante."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "research_questions",
+      "label": "Perguntas de Pesquisa / Hipóteses",
+      "guidance": [
+        "Perguntas ou hipóteses específicas e testáveis."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "objectives",
+      "label": "Objetivos",
+      "guidance": [
+        "Objetivos primários e secundários alinhados às perguntas."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "data_sources",
+      "label": "Fontes de Dados",
+      "guidance": [
+        "Conjuntos de dados, tabelas, vínculos, periodicidade de atualização, acesso e governança."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "study_population",
+      "label": "População do Estudo",
+      "guidance": [
+        "Critérios de inclusão/exclusão, definição da coorte e datas de índice."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "variables_endpoints",
+      "label": "Variáveis e Desfechos",
+      "guidance": [
+        "Preditoras, desfechos, covariáveis, campos derivados e definições de endpoints. Seja explícito sobre tipos, codificação e expectativas para dados ausentes."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "methods_analysis",
+      "label": "Métodos, Plano e Fluxo de Análise",
+      "guidance": [
+        "Métodos estatísticos/ML, famílias de modelos, estratégia de validação, análises de sensibilidade, reprodutibilidade e como a análise será executada na prática (entradas, etapas, parâmetros e saídas)."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "responsible_ai",
+      "label": "IA Responsável: Viés, Justiça e Explicabilidade",
+      "guidance": [
+        "Riscos de viés nos dados e no modelo, estratégias de equidade e justiça (subgrupos, métricas justas), exigências de explicabilidade e interpretabilidade, e planos de mitigação."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "expected_artifacts",
+      "label": "Artefatos e Entregáveis Esperados",
+      "guidance": [
+        "Entregáveis concretos que a análise deve produzir: tabelas resumo, gráficos, modelos ajustados, saídas de pontuação, formatos de exportação (CSV, PDF) e relatórios. Nomeie cada artefato e qual decisão ele apoia."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "risks_limitations",
+      "label": "Riscos e Limitações",
+      "guidance": [
+        "Riscos científicos, de qualidade de dados e operacionais."
+      ],
+      "prompt": "",
+      "required": true
+    },
+    {
+      "key": "references",
+      "label": "Referências",
+      "guidance": [
+        "Trabalhos anteriores, protocolos e literatura relevante."
+      ],
+      "prompt": "",
+      "required": true
+    }
+  ]
+}$seed$::jsonb,
+  TRUE, NOW()
+WHERE NOT EXISTS (
+  SELECT 1 FROM admin.project_section_templates
+  WHERE template_key = 'project_doc_sections'
+);
 
 CREATE TABLE IF NOT EXISTS admin.project_versions (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -397,6 +574,51 @@ CREATE TABLE IF NOT EXISTS admin.evaluations (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE assistant.wizard_sessions
+  ADD COLUMN IF NOT EXISTS project_section_template_id INTEGER;
+ALTER TABLE admin.project_versions
+  ADD COLUMN IF NOT EXISTS project_section_template_id INTEGER;
+
+CREATE INDEX IF NOT EXISTS idx_assistant_wizard_sessions_section_template_id
+  ON assistant.wizard_sessions (project_section_template_id);
+CREATE INDEX IF NOT EXISTS idx_admin_project_versions_section_template_id
+  ON admin.project_versions (project_section_template_id);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                 WHERE conname = 'fk_assistant_wizard_sessions_section_template') THEN
+    ALTER TABLE assistant.wizard_sessions
+      ADD CONSTRAINT fk_assistant_wizard_sessions_section_template
+      FOREIGN KEY (project_section_template_id)
+      REFERENCES admin.project_section_templates(id) ON DELETE RESTRICT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                 WHERE conname = 'fk_admin_project_versions_section_template') THEN
+    ALTER TABLE admin.project_versions
+      ADD CONSTRAINT fk_admin_project_versions_section_template
+      FOREIGN KEY (project_section_template_id)
+      REFERENCES admin.project_section_templates(id) ON DELETE RESTRICT;
+  END IF;
+END $$;
+
+-- Backfill: sessões de escrita existentes passam a apontar para o modelo inicial.
+UPDATE assistant.wizard_sessions s
+SET project_section_template_id = t.id
+FROM admin.project_section_templates t
+WHERE t.template_key = 'project_doc_sections'
+  AND t.version = 1
+  AND s.wizard_type = 'project_doc'
+  AND s.project_section_template_id IS NULL;
+
+-- Versões submetidas herdam o modelo da sessão de origem.
+UPDATE admin.project_versions v
+SET project_section_template_id = s.project_section_template_id
+FROM assistant.wizard_sessions s
+WHERE v.source_wizard_session_id = s.id
+  AND s.project_section_template_id IS NOT NULL
+  AND v.project_section_template_id IS NULL;
 
 ALTER TABLE admin.evaluations
   ADD COLUMN IF NOT EXISTS assigned_to_user_id INTEGER NULL
@@ -683,6 +905,90 @@ ALTER TABLE shared.project_status_history
 ALTER TABLE shared.project_status_history
   DROP COLUMN IF EXISTS committee_evaluation_id;
 DROP TABLE IF EXISTS admin.committee_evaluations;
-DROP TYPE IF EXISTS admin.committee_evaluation_result;
+-- Instalações antigas podem ainda ter tabelas no schema assistant dependentes
+-- deste tipo. Mantemos o tipo órfão para reaplicar o SQL sem apagar histórico.
+
+-- Delivery 0 is the written submission; report deliveries start at 1.
+-- Evaluation rounds append decisions without replacing previous opinions.
+ALTER TABLE admin.evaluations
+  ADD COLUMN IF NOT EXISTS round_number INTEGER,
+  ADD COLUMN IF NOT EXISTS delivery_number INTEGER NOT NULL DEFAULT 0 CHECK (delivery_number >= 0),
+  ADD COLUMN IF NOT EXISTS committee_member_user_id INTEGER REFERENCES shared.users(id) ON DELETE SET NULL;
+
+WITH numbered AS (
+  SELECT id, ROW_NUMBER() OVER (PARTITION BY project_version_id ORDER BY id) AS number
+  FROM admin.evaluations
+)
+UPDATE admin.evaluations e SET round_number = n.number
+FROM numbered n WHERE e.id = n.id AND e.round_number IS NULL;
+ALTER TABLE admin.evaluations ALTER COLUMN round_number SET DEFAULT 1;
+ALTER TABLE admin.evaluations ALTER COLUMN round_number SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_admin_evaluations_version_round
+  ON admin.evaluations(project_version_id, round_number);
+
+-- Recover the committee member retained by the legacy handoff when possible.
+UPDATE admin.evaluations e SET committee_member_user_id = COALESCE(
+  (SELECT id FROM shared.users WHERE id = e.assigned_to_user_id AND role::text = 'committee'),
+  (SELECT id FROM shared.users WHERE id = e.evaluated_by_user_id AND role::text = 'committee'),
+  (SELECT id FROM shared.users WHERE id = e.assigned_by_user_id AND role::text = 'committee')
+) WHERE e.committee_member_user_id IS NULL;
+
+ALTER TABLE admin.project_versions
+  ADD COLUMN IF NOT EXISTS revision_evaluation_id INTEGER REFERENCES admin.evaluations(id) ON DELETE RESTRICT;
+CREATE UNIQUE INDEX IF NOT EXISTS project_versions_revision_evaluation_id_key
+  ON admin.project_versions(revision_evaluation_id);
+
+ALTER TABLE admin.project_documents
+  ADD COLUMN IF NOT EXISTS delivery_number INTEGER NOT NULL DEFAULT 0 CHECK (delivery_number >= 0),
+  ADD COLUMN IF NOT EXISTS questionnaire_id INTEGER REFERENCES admin.questionnaires(id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS idx_admin_project_documents_delivery
+  ON admin.project_documents(project_version_id, delivery_number);
+
+ALTER TABLE assistant.export_artifacts
+  ADD COLUMN IF NOT EXISTS questionnaire_id INTEGER REFERENCES admin.questionnaires(id) ON DELETE RESTRICT;
+
+-- Avaliações pós-sala segura anteriores à numeração pertencem à entrega de relatório.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'admin' AND table_name = 'evaluations' AND column_name = 'evaluation_context'
+  ) THEN
+    UPDATE admin.evaluations
+    SET delivery_number = 1
+    WHERE evaluation_context::text = 'post_safe_room' AND delivery_number = 0;
+
+    UPDATE admin.project_documents d
+    SET delivery_number = 1
+    WHERE d.delivery_number = 0
+      AND d.document_type IN ('report', 'report_artifact', 'filled_questionnaire')
+      AND EXISTS (
+        SELECT 1 FROM admin.evaluations e
+        WHERE e.project_version_id = d.project_version_id AND e.evaluation_context::text = 'post_safe_room'
+      );
+
+    UPDATE admin.project_versions v
+    SET status = 'report_under_review'
+    WHERE v.status::text = 'under_review' AND EXISTS (
+      SELECT 1 FROM admin.evaluations e
+      WHERE e.project_version_id = v.id AND e.evaluation_context::text = 'post_safe_room'
+        AND e.status::text = 'to_review' AND NOT EXISTS (
+          SELECT 1 FROM admin.evaluations newer
+          WHERE newer.project_version_id = v.id AND newer.round_number > e.round_number
+        )
+    );
+
+    UPDATE admin.project_versions v
+    SET status = 'safe_room_reuse_requested'
+    WHERE v.status::text IN ('needs_changes', 'under_review') AND EXISTS (
+      SELECT 1 FROM admin.evaluations e
+      WHERE e.project_version_id = v.id AND e.evaluation_context::text = 'post_safe_room'
+        AND e.status::text IN ('needs_changes', 'needs_changes_by_committee') AND NOT EXISTS (
+          SELECT 1 FROM admin.evaluations newer
+          WHERE newer.project_version_id = v.id AND newer.round_number > e.round_number
+        )
+    );
+  END IF;
+END $$;
 
 COMMIT;

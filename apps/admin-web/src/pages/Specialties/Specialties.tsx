@@ -10,7 +10,7 @@ import {
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApiError } from '../../hooks/use-api-error/use-api-error';
-import { ConfirmationDialog } from '../../components/ConfirmationDialog';
+import { ConfirmationDialog } from '@niar/shared';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchSpecialties, updateSpecialtyStatus } from '../../store/specialties/specialties.api';
 import {

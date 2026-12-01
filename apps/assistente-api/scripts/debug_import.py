@@ -30,20 +30,19 @@ async def main() -> None:
     settings = get_settings()
 
     print("=== Config ===")
-    print(f"LLM_MODEL: {settings.llm_model}")
-    print(f"GEMINI_API_KEY set: {bool(settings.gemini_api_key)}")
-    print(f"Key prefix: {settings.gemini_api_key[:8]}..." if settings.gemini_api_key else "Key prefix: (none)")
+    print(f"ASSISTANT_LLM_MODEL: {settings.assistant_llm_model}")
+    print(f"ASSISTANT_GOOGLE_API_KEY set: {bool(settings.assistant_google_api_key)}")
 
-    if settings.gemini_api_key:
-        os.environ["GEMINI_API_KEY"] = settings.gemini_api_key
-        os.environ["GOOGLE_API_KEY"] = settings.gemini_api_key
+    if settings.assistant_google_api_key:
+        os.environ["GEMINI_API_KEY"] = settings.assistant_google_api_key
+        os.environ["GOOGLE_API_KEY"] = settings.assistant_google_api_key
 
     print("\n=== Direct LiteLLM call ===")
     try:
         from litellm import acompletion
 
         response = await acompletion(
-            model=settings.llm_model,
+            model=settings.assistant_llm_model,
             messages=[{"role": "user", "content": "Reply with exactly: OK"}],
             max_tokens=50,
         )

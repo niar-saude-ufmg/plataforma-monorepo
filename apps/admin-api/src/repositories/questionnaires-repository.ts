@@ -4,6 +4,7 @@ import { AppError } from "../errors/app-error.js";
 import { questionnaireDefinitionSchema } from "../schemas/questionnaire-schema.js";
 
 export type QuestionnaireListFilter = {
+  useInProject?: boolean;
   key?: string;
   isActive?: boolean;
   page: number;
@@ -45,7 +46,15 @@ const findOrFail = async (client: Prisma.TransactionClient, id: number) => {
 
 export const questionnairesRepository = {
   findAll: async (filter: QuestionnaireListFilter) => {
-    const where = { questionnaireKey: filter.key, isActive: filter.isActive };
+    const where = {
+      questionnaireKey: filter.key, isActive: filter.isActive,
+      ...(filter.useInProject === undefined ? {} : filter.useInProject
+        ? { definitionJson: { path: ["use_in_project"], equals: true } }
+        : { OR: [
+          { definitionJson: { path: ["use_in_project"], equals: false } },
+          { definitionJson: { path: ["use_in_project"], equals: Prisma.DbNull } }
+        ] })
+    };
     const [items, total] = await prisma.$transaction([
       prisma.questionnaire.findMany({
         where,
@@ -86,11 +95,17 @@ export const questionnairesRepository = {
     if (current.publishedAt || current.isActive) {
       throw new AppError("Uma versão já publicada não pode ser editada. Crie uma nova versão.", 409);
     }
+    const previousDefinition = questionnaireDefinitionSchema.parse(current.definitionJson);
+    const previousInformation = previousDefinition.information;
+    const useInProject = input.use_in_project ?? previousDefinition.use_in_project;
+    const information = input.information === undefined ? previousInformation : input.information;
     const definition: QuestionnaireDefinition = {
       key: current.questionnaireKey,
       version: current.version,
       title: current.title,
-      sections: input.sections
+      sections: input.sections,
+      ...(useInProject === undefined ? {} : { use_in_project: useInProject }),
+      ...(information ? { information } : {})
     };
     return client.questionnaire.update({
       where: { id },
@@ -108,6 +123,16 @@ export const questionnairesRepository = {
     const definition = questionnaireDefinitionSchema.parse(current.definitionJson);
     if (definition.key !== current.questionnaireKey || definition.version !== current.version || definition.title !== current.title) {
       throw new AppError("A definição do questionário não corresponde à sua identificação", 409);
+    }
+    if (definition.use_in_project) {
+      const other = await client.questionnaire.findFirst({
+        where: {
+          isActive: true,
+          questionnaireKey: { not: current.questionnaireKey },
+          definitionJson: { path: ["use_in_project"], equals: true }
+        }
+      });
+      if (other) throw new AppError("Já existe outro artefato ativo usado no processo do projeto", 409);
     }
     await client.questionnaire.updateMany({
       where: { questionnaireKey: current.questionnaireKey, isActive: true, id: { not: id } },

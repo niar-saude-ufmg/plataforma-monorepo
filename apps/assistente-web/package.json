@@ -13,8 +13,13 @@
   "dependencies": {
     "@niar/auth": "workspace:*",
     "@niar/config": "workspace:*",
+    "@niar/contracts": "workspace:*",
+    "@niar/shared": "workspace:*",
+    "@niar/ui": "workspace:*",
+    "@reduxjs/toolkit": "^2.13.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-redux": "^9.3.0",
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
@@ -26,6 +31,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^25.0.1",
+    "sass": "^1.105.1",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "vitest": "^2.1.9"

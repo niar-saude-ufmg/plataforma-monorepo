@@ -1,6 +1,6 @@
 import { formatQuestionnaireVersion, QUESTIONNAIRE_CHOICE_TYPES, QUESTIONNAIRE_INFORMATION_SEVERITIES, QUESTIONNAIRE_QUESTION_TYPES } from "@niar/contracts";
 import { createQuestionnaireSchema, questionnaireDefinitionSchema, updateQuestionnaireSchema } from "../src/schemas/questionnaire-schema.js";
-import { questionnaireInput, questionnaireWithGroupInput } from "./fixtures/questionnaires.js";
+import { questionnaireInput, questionnaireWithGroupInput, repeatableQuestionnaireInput } from "./fixtures/questionnaires.js";
 
 const withQuestion = (question: unknown) => ({
   ...questionnaireInput,
@@ -19,6 +19,44 @@ describe("contrato do questionário", () => {
     expect(createQuestionnaireSchema.parse(questionnaireWithGroupInput)).toEqual(questionnaireWithGroupInput);
     expect(updateQuestionnaireSchema.parse({ sections: questionnaireWithGroupInput.sections })).toEqual({ sections: questionnaireWithGroupInput.sections });
     expect(questionnaireDefinitionSchema.parse({ ...questionnaireWithGroupInput, version: 2 })).toEqual({ ...questionnaireWithGroupInput, version: 2 });
+  });
+
+  it("aceita informação geral, título opcional e seção repetível sem duplicar a definição", () => {
+    const input = repeatableQuestionnaireInput;
+    expect(createQuestionnaireSchema.parse(input)).toEqual(input);
+    expect(questionnaireDefinitionSchema.parse({ ...input, version: 1 })).toEqual({ ...input, version: 1 });
+    expect(updateQuestionnaireSchema.parse({ sections: input.sections, information: input.information })).toEqual({ sections: input.sections, information: input.information });
+  });
+
+  it("não altera definições anteriores nem presume repetição em seções sem a propriedade", () => {
+    const parsed = createQuestionnaireSchema.parse(questionnaireInput);
+    expect(parsed.sections[0]).not.toHaveProperty("repeatable");
+    expect(parsed).not.toHaveProperty("information");
+    expect(createQuestionnaireSchema.safeParse({ ...questionnaireInput, sections: [{ ...questionnaireInput.sections[0], repeatable: false }] }).success).toBe(false);
+  });
+
+  it.each(["true", 1, null, {}, []])("rejeita repeatable não booleano: %j", (repeatable) => {
+    expect(createQuestionnaireSchema.safeParse({ ...questionnaireInput, sections: [{ ...questionnaireInput.sections[0], repeatable }] }).success).toBe(false);
+  });
+
+  it("permite remover informação geral com null apenas na edição", () => {
+    expect(updateQuestionnaireSchema.parse({ sections: questionnaireInput.sections, information: null }).information).toBeNull();
+    expect(createQuestionnaireSchema.safeParse({ ...questionnaireInput, information: null }).success).toBe(false);
+  });
+
+  it("valida título opcional sem exigir título nos avisos existentes", () => {
+    const information = { title: "  Atenção  ", content: "  Confira.  ", severity: "warning" };
+    expect(createQuestionnaireSchema.parse({ ...questionnaireInput, information }).information).toEqual({ title: "Atenção", content: "Confira.", severity: "warning" });
+    for (const title of [" ", "a".repeat(256), 123]) {
+      expect(createQuestionnaireSchema.safeParse({ ...questionnaireInput, information: { ...information, title } }).success).toBe(false);
+    }
+    expect(createQuestionnaireSchema.safeParse({ ...questionnaireInput, information: { content: "Confira.", severity: "info" } }).success).toBe(true);
+  });
+
+  it("rejeita informação geral incompleta e não relaxa a unicidade de IDs em seções repetíveis", () => {
+    expect(createQuestionnaireSchema.safeParse({ ...questionnaireInput, information: { title: "Aviso" } }).success).toBe(false);
+    const section = repeatableQuestionnaireInput.sections[0];
+    expect(createQuestionnaireSchema.safeParse({ ...repeatableQuestionnaireInput, sections: [section, { ...section, id: "outra_tarefa" }] }).success).toBe(false);
   });
 
   it("rejeita IDs repetidos entre campos de grupo e questões diretas", () => {
@@ -64,8 +102,8 @@ describe("contrato do questionário", () => {
     }
   });
 
-  it.each(QUESTIONNAIRE_CHOICE_TYPES)("rejeita %s nos campos internos de um grupo", (type) => {
-    expect(createQuestionnaireSchema.safeParse(withQuestion({ ...group, fields: [{ ...question, type, options }] })).success).toBe(false);
+  it.each(QUESTIONNAIRE_CHOICE_TYPES)("aceita %s nos campos internos de um grupo", (type) => {
+    expect(createQuestionnaireSchema.safeParse(withQuestion({ ...group, fields: [{ ...question, type, options }] })).success).toBe(true);
   });
 
   it("rejeita IDs repetidos dentro de um grupo e entre grupos", () => {
@@ -151,3 +189,13 @@ describe("contrato do questionário", () => {
     expect(formatQuestionnaireVersion(10)).toBe("10.0");
   });
 });
+
+ describe("uso do artefato no processo do projeto", () => {
+  it.each([true, false])("aceita a opção booleana %s na criação e atualização", (use_in_project) => {
+    expect(createQuestionnaireSchema.parse({ ...questionnaireInput, use_in_project }).use_in_project).toBe(use_in_project);
+    expect(updateQuestionnaireSchema.parse({ sections: questionnaireInput.sections, use_in_project }).use_in_project).toBe(use_in_project);
+  });
+  it.each(["true", 1, null, {}])("rejeita opção inválida: %j", (use_in_project) => {
+    expect(createQuestionnaireSchema.safeParse({ ...questionnaireInput, use_in_project }).success).toBe(false);
+  });
+ });

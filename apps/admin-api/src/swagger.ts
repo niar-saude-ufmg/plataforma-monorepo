@@ -1,19 +1,38 @@
 import swaggerJsdoc from 'swagger-jsdoc';
-import { QUESTIONNAIRE_TEXT_TYPES, QUESTIONNAIRE_CHOICE_TYPES, QUESTIONNAIRE_INFORMATION_SEVERITIES } from '@niar/contracts';
+import { projectEvaluationStatusSchema, projectStatusSchema } from './schemas/project-schema.js';
+import { updateEvaluationSchema } from './schemas/evaluation-schema.js';
 
-const questionnaireQuestionProperties = {
-  id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$' },
-  label: { type: 'string', minLength: 1, maxLength: 1000 },
-  required: { type: 'boolean' },
-  description: { type: 'string', maxLength: 2000 },
-  information: { $ref: '#/components/schemas/QuestionnaireInformation' },
+const decisionProperties = {
+  status: { type: 'string', enum: [...updateEvaluationSchema.innerType().shape.status.options] },
+  evaluation_id: { type: 'integer', minimum: 1 },
+  justification: { type: 'string' },
+  certification_decision: { type: 'string', enum: ['granted', 'not_granted'] },
+  certification_reason: { type: 'string' },
 };
 
-const questionnaireInputProperties = {
-  key: { type: 'string', minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$' },
-  title: { type: 'string', minLength: 1, maxLength: 255 },
-  sections: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/QuestionnaireSection' } },
-};
+const decisionVariants = updateEvaluationSchema.innerType().shape.status.options.map((status) => {
+  const isReport = status.startsWith('report_');
+  const needsJustification = status.endsWith('rejected') || status.endsWith('changes_requested');
+  const required = ['status', ...(isReport ? ['evaluation_id'] : []), ...(needsJustification ? ['justification'] : [])];
+  const properties = {
+    status: { type: 'string', enum: [status] },
+    ...(needsJustification ? { justification: { type: 'string', pattern: '\\S' } } : {}),
+  };
+  if (status === 'report_approved') {
+    return {
+      required: [...required, 'certification_decision'], properties,
+      oneOf: [
+        { properties: { certification_decision: { enum: ['granted'] } } },
+        { required: ['certification_reason'], properties: {
+          certification_decision: { enum: ['not_granted'] }, certification_reason: { type: 'string', pattern: '\\S' },
+        } },
+      ],
+    };
+  }
+  return { required, properties: {
+    ...properties, certification_decision: { not: {} }, certification_reason: { type: 'string', pattern: '^\\s*$' },
+  } };
+});
 
 const options = {
   definition: {
@@ -111,7 +130,7 @@ const options = {
             id: { type: 'integer', example: 1 },
             full_name: { type: 'string', example: 'Pesquisador Teste' },
             email: { type: 'string', example: 'teste@niar.local' },
-            role: { type: 'string', enum: ['researcher', 'admin', 'committee'] },
+            role: { type: 'string', enum: ['researcher', 'admin', 'committee', 'auditor'], description: 'auditor identifica somente contas históricas' },
             created_at: { type: 'string', format: 'date-time' },
           },
         },
@@ -178,7 +197,7 @@ const options = {
             id: { type: 'integer', example: 10 },
             email: { type: 'string', format: 'email', example: 'pesquisador@exemplo.com' },
             full_name: { type: 'string', example: 'Pesquisador Teste' },
-            role: { type: 'string', enum: ['researcher', 'admin', 'committee'] },
+            role: { type: 'string', enum: ['researcher', 'admin', 'committee', 'auditor'], description: 'auditor identifica somente contas históricas' },
             account_status: {
               type: 'string',
               enum: ['pending', 'active', 'rejected', 'disabled'],
@@ -348,14 +367,44 @@ const options = {
             },
           ],
         },
+        UpdateEvaluationInput: { type: 'object', properties: decisionProperties, oneOf: decisionVariants },
+        ProjectEvaluationStatus: { type: 'string', enum: [...projectEvaluationStatusSchema.options] },
+        EvaluationStatus: { type: 'string', enum: projectEvaluationStatusSchema.options.filter((status) => status !== 'waiting') },
+        EvaluationResponse: {
+          type: 'object',
+          required: ['id', 'round_number', 'delivery_number', 'status', 'project_version'],
+          properties: {
+            id: { type: 'integer' },
+            round_number: { type: 'integer', minimum: 1, description: 'Rodada imutável de atribuição, encaminhamento ou parecer' },
+            delivery_number: { type: 'integer', minimum: 0, description: '0 identifica a submissão escrita; 1 ou mais identifica a entrega de relatório. Documentos da entrega estão no GET do projeto.' },
+            committee_member_user_id: { type: 'integer', nullable: true },
+            status: { $ref: '#/components/schemas/EvaluationStatus' },
+            certification_decision: { type: 'string', nullable: true, enum: ['granted', 'not_granted'] },
+            certification_reason: { type: 'string', nullable: true },
+            justification: { type: 'string', nullable: true },
+            project_version: {
+              type: 'object',
+              properties: {
+                id: { type: 'integer' }, project_id: { type: 'integer' }, version_number: { type: 'integer' },
+                status: { type: 'string' }, submitted_at: { type: 'string', format: 'date-time', nullable: true }, created_at: { type: 'string', format: 'date-time' }
+              }
+            },
+            project: { type: 'object', properties: { id: { type: 'integer' }, owner_user_id: { type: 'integer' }, title: { type: 'string' } } },
+            assigned_to: { type: 'object', nullable: true, additionalProperties: true },
+            assigned_by: { type: 'object', nullable: true, additionalProperties: true },
+            evaluated_by: { type: 'object', nullable: true, additionalProperties: true },
+            evaluated_at: { type: 'string', format: 'date-time', nullable: true },
+            created_at: { type: 'string', format: 'date-time' }, updated_at: { type: 'string', format: 'date-time' }
+          }
+        },
+        ProjectStatus: { type: 'string', enum: [...projectStatusSchema.options] },
         ProjectStatusResponse: {
           type: 'object',
           required: ['code', 'label', 'version_number', 'created_at', 'notes'],
           properties: {
-            code: {
-              type: 'string',
-              enum: ['submitted_to_committee', 'resubmitted_to_committee', 'under_review', 'needs_changes', 'approved', 'rejected'],
-            },
+            code: { $ref: '#/components/schemas/ProjectStatus' },
+            evaluation_id: { type: 'integer', nullable: true },
+            project_version_id: { type: 'integer' },
             label: { type: 'string', example: 'Em avaliação' },
             version_number: { type: 'integer', example: 1 },
             created_at: { type: 'string', format: 'date-time' },
@@ -368,6 +417,9 @@ const options = {
           properties: {
             id: { type: 'integer', example: 101 },
             version_number: { type: 'integer', example: 1 },
+            project_version_id: { type: 'integer' },
+            delivery_number: { type: 'integer', minimum: 0 },
+            questionnaire_id: { type: 'integer', nullable: true },
             document_type: { type: 'string', example: 'project_docx' },
             original_filename: { type: 'string', example: 'projeto-v1.docx' },
             created_at: { type: 'string', format: 'date-time' },
@@ -376,12 +428,27 @@ const options = {
         },
         ProjectResponse: {
           type: 'object',
-          required: ['id', 'title', 'updated_at', 'researcher', 'status', 'documents'],
+          required: ['id', 'project_version_id', 'title', 'updated_at', 'researcher', 'status', 'documents'],
           properties: {
             id: { type: 'integer', example: 42 },
+            project_version_id: { type: 'integer', nullable: true, example: 84 },
             title: { type: 'string', example: 'Projeto de pesquisa' },
             updated_at: { type: 'string', format: 'date-time' },
-            evaluation_status: { type: 'string', nullable: true, enum: ['project_approved', 'project_rejected', 'project_changes_requested', 'report_approved', 'report_rejected', 'report_changes_requested'], example: 'project_approved' },
+            evaluation_status: { $ref: '#/components/schemas/ProjectEvaluationStatus' },
+            current_version: {
+              type: 'object', nullable: true, properties: {
+                id: { type: 'integer' }, version_number: { type: 'integer' }, status: { type: 'string' }, revision_evaluation_id: { type: 'integer', nullable: true }
+              }
+            },
+            versions: {
+              type: 'array', items: {
+                type: 'object', properties: {
+                  id: { type: 'integer' }, version_number: { type: 'integer' }, status: { type: 'string' }, source_wizard_session_id: { type: 'integer' },
+                  revision_evaluation_id: { type: 'integer', nullable: true }, characterization_snapshot: { type: 'object', additionalProperties: true },
+                  submitted_at: { type: 'string', format: 'date-time', nullable: true }
+                }
+              }
+            },
             researcher: {
               type: 'object',
               required: ['id', 'full_name', 'email'],
@@ -410,8 +477,11 @@ const options = {
           required: ['id', 'version_number', 'status', 'justification', 'evaluated_at', 'updated_at'],
           properties: {
             id: { type: 'integer', example: 8 },
+            project_version_id: { type: 'integer' },
+            round_number: { type: 'integer', minimum: 1 },
+            delivery_number: { type: 'integer', minimum: 0 },
             version_number: { type: 'integer', example: 2 },
-            status: { type: 'string', enum: ['project_approved', 'project_rejected', 'project_changes_requested', 'report_approved', 'report_rejected', 'report_changes_requested'] },
+            status: { $ref: '#/components/schemas/EvaluationStatus' },
             justification: { type: 'string', nullable: true },
             certification_decision: { type: 'string', nullable: true, enum: ['granted', 'not_granted'] },
             certification_reason: { type: 'string', nullable: true },
@@ -479,141 +549,903 @@ const options = {
           },
         },
         QuestionnaireOption: {
-          type: 'object',
-          required: ['id', 'value'],
-          additionalProperties: false,
-          properties: {
-            id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$', example: 'base_niar' },
-            value: { type: 'string', minLength: 1, maxLength: 255, example: 'Base do NIAR' },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
           },
+          "required": [
+            "id",
+            "value"
+          ]
         },
         QuestionnaireQuestion: {
-          description: 'O id identifica a resposta; não existe answer_key. Radio representa escolha única, checkbox múltipla escolha e select uma lista suspensa.',
-          oneOf: [
+          "oneOf": [
             {
-              type: 'object',
-              required: ['id', 'type', 'label', 'required'],
-              additionalProperties: false,
-              properties: {
-                ...questionnaireQuestionProperties,
-                type: { type: 'string', enum: [...QUESTIONNAIRE_TEXT_TYPES] },
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "information": {
+                  "$ref": "#/components/schemas/QuestionnaireInformation"
+                },
+                "index": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "textarea"
+                  ]
+                }
               },
+              "required": [
+                "id",
+                "label",
+                "type",
+                "required"
+              ]
             },
             {
-              type: 'object',
-              required: ['id', 'type', 'label', 'required', 'options'],
-              additionalProperties: false,
-              properties: {
-                ...questionnaireQuestionProperties,
-                type: { type: 'string', enum: [...QUESTIONNAIRE_CHOICE_TYPES] },
-                options: { type: 'array', minItems: 2, items: { $ref: '#/components/schemas/QuestionnaireOption' } },
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "information": {
+                  "$ref": "#/components/schemas/QuestionnaireInformation"
+                },
+                "index": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "radio",
+                    "checkbox",
+                    "select"
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionnaireOption"
+                  }
+                }
               },
-            },
-          ],
+              "required": [
+                "id",
+                "label",
+                "type",
+                "options",
+                "required"
+              ]
+            }
+          ]
         },
         QuestionnaireInformation: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['content', 'severity'],
-          description: 'Informação de apoio exibida em Alert, vinculada à questão ou ao grupo. Omitir o objeto quando Adicionar informação estiver desmarcado; quando marcado, texto e tipo são obrigatórios.',
-          properties: {
-            content: { type: 'string', minLength: 1, maxLength: 20000, description: 'Texto informativo em Markdown. Renderizar sem HTML arbitrário.' },
-            severity: { type: 'string', enum: [...QUESTIONNAIRE_INFORMATION_SEVERITIES] },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "info",
+                "success",
+                "warning",
+                "error"
+              ]
+            }
           },
+          "required": [
+            "content",
+            "severity"
+          ]
+        },
+        QuestionnaireTableColumn: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "text",
+                "textarea"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "label",
+            "type"
+          ]
+        },
+        QuestionnaireTableReference: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id_column": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "value_column": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            }
+          },
+          "required": [
+            "id_column",
+            "value_column"
+          ],
+          "description": "Somente tabelas individuais podem ser disponibilizadas como referência. As colunas devem existir e ser distintas. A coluna Aplicar é acrescentada automaticamente no preenchimento; não é cadastrada em columns."
+        },
+        QuestionnaireTable: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "table"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireTableColumn"
+              }
+            },
+            "index": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "reference": {
+              "$ref": "#/components/schemas/QuestionnaireTableReference"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "columns"
+          ]
+        },
+        QuestionnaireChildQuestion: {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "information": {
+                  "$ref": "#/components/schemas/QuestionnaireInformation"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "textarea"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "information": {
+                  "$ref": "#/components/schemas/QuestionnaireInformation"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "radio",
+                    "checkbox",
+                    "select"
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionnaireOption"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "type",
+                "options"
+              ]
+            }
+          ]
+        },
+        QuestionnaireChildTable: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "table"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireTableColumn"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "columns"
+          ]
         },
         QuestionnaireGroupField: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['id', 'label', 'type'],
-          description: 'Campo interno do grupo. Texto longo marcado corresponde a textarea; desmarcado, text. Não aceita alternativas nem grupos aninhados.',
-          properties: {
-            id: { type: 'string', minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$' },
-            label: { type: 'string', minLength: 1, maxLength: 1000 },
-            type: { type: 'string', enum: [...QUESTIONNAIRE_TEXT_TYPES] },
-          },
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/QuestionnaireChildQuestion"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireChildTable"
+            }
+          ]
         },
         QuestionnaireGroup: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['id', 'type', 'fields'],
-          description: 'Grupo de campos configurados na etapa 3. Título/enunciado geral e informação de apoio são opcionais. Quantidade e ordem derivam de fields; não é um grupo repetível.',
-          properties: {
-            id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$', maxLength: 100 },
-            type: { type: 'string', enum: ['group'] },
-            title: { type: 'string', minLength: 1, maxLength: 1000 },
-            information: { $ref: '#/components/schemas/QuestionnaireInformation' },
-            fields: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/QuestionnaireGroupField' } },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "group"
+              ]
+            },
+            "index": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireGroupField"
+              }
+            }
           },
+          "required": [
+            "id",
+            "type",
+            "fields"
+          ],
+          "description": "Grupo com perguntas simples ou tabelas. Não aceita grupos aninhados. Índice e título pertencem ao grupo, não aos itens internos."
         },
         QuestionnaireItem: {
-          oneOf: [
-            { $ref: '#/components/schemas/QuestionnaireQuestion' },
-            { $ref: '#/components/schemas/QuestionnaireGroup' },
-          ],
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/QuestionnaireQuestion"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireGroup"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireTable"
+            }
+          ]
         },
         QuestionnaireSection: {
-          type: 'object',
-          required: ['id', 'title', 'questions'],
-          additionalProperties: false,
-          properties: {
-            id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$', example: 'contexto' },
-            title: { type: 'string', minLength: 1, maxLength: 255 },
-            description: { type: 'string', maxLength: 2000 },
-            questions: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/QuestionnaireItem' } },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "index": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "reference": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "table_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+                }
+              },
+              "required": [
+                "table_id"
+              ]
+            },
+            "questions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireItem"
+              }
+            }
           },
-          description: 'Questões individuais e grupos na ordem do array questions. IDs de questões, grupos e campos únicos na definição. A informação de apoio pertence à questão ou ao grupo e não é um elemento independente.',
+          "required": [
+            "id",
+            "title",
+            "questions"
+          ],
+          "description": "A referência aponta para uma tabela individual disponibilizada em seção anterior sem referência. Cada linha selecionada gera uma ocorrência; não há quantidade manual nem repeatable."
         },
         CreateQuestionnaireInput: {
-          type: 'object',
-          description: 'A API atribui automaticamente a próxima versão da mesma chave. Não envie version. Para copiar uma versão, mantenha título e chave e envie as seções copiadas.',
-          required: ['key', 'title', 'sections'],
-          additionalProperties: false,
-          properties: questionnaireInputProperties,
-          example: {
-            key: 'formulario_fiar',
-            title: 'Formulário de entrada FIAR',
-            sections: [{
-              id: 'contexto',
-              title: 'Contexto da pesquisa',
-              description: 'Informe os objetivos da pesquisa.',
-              questions: [
-                {
-                  id: 'fontes_dados', type: 'radio', label: 'Qual será a fonte dos dados?', required: true,
-                  information: { content: 'Informe se os dados são de base própria ou do NIAR.', severity: 'info' },
-                  options: [{ id: 'base_propria', value: 'Base própria' }, { id: 'base_niar', value: 'Base do NIAR' }],
-                },
-                {
-                  id: 'campos_sensiveis', type: 'group', title: 'Campos com dados sensíveis',
-                  fields: [
-                    { id: 'campo', label: 'Campo', type: 'text' },
-                    { id: 'tipo_dado_sensivel', label: 'Tipo de dado sensível', type: 'text' },
-                    { id: 'medida_protecao', label: 'Medida de proteção aplicada', type: 'textarea' },
-                  ],
-                },
-              ],
-            }],
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "use_in_project": { "type": "boolean", "description": "Usa esta definição como formulário na construção do projeto quando a versão estiver ativa. Apenas um artefato ativo pode ter esta opção." },
+
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireSection"
+              }
+            }
           },
+          "required": [
+            "key",
+            "title",
+            "sections"
+          ],
+          "example": {
+            "key": "formulario_fiar",
+            "title": "Formulário de entrada FIAR",
+            "sections": [
+              {
+                "id": "projeto",
+                "index": "Parte A",
+                "title": "Projeto",
+                "questions": [
+                  {
+                    "id": "tarefas_ia",
+                    "index": "A3",
+                    "title": "Tarefas de IA",
+                    "type": "table",
+                    "label": "Identifique as tarefas de IA.",
+                    "columns": [
+                      {
+                        "id": "codigo",
+                        "label": "ID no formulário",
+                        "type": "text"
+                      },
+                      {
+                        "id": "nome",
+                        "label": "Tarefa de IA",
+                        "type": "text"
+                      },
+                      {
+                        "id": "situacao",
+                        "label": "Situação",
+                        "type": "text"
+                      }
+                    ],
+                    "reference": {
+                      "id_column": "codigo",
+                      "value_column": "nome"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "tarefas",
+                "index": "Parte B",
+                "title": "Tarefa de IA",
+                "reference": {
+                  "table_id": "tarefas_ia"
+                },
+                "questions": [
+                  {
+                    "id": "entradas_saidas",
+                    "index": "B2",
+                    "title": "Entradas e saídas",
+                    "type": "group",
+                    "fields": [
+                      {
+                        "id": "entradas",
+                        "type": "textarea",
+                        "label": "Entradas"
+                      },
+                      {
+                        "id": "saidas",
+                        "type": "textarea",
+                        "label": "Saídas"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "description": "A API atribui a próxima versão por chave. Não envie version. Informações opcionais são exibidas como Alert."
         },
         UpdateQuestionnaireInput: {
-          type: 'object',
-          description: 'Substitui as seções de uma versão nunca publicada. Não aceita chave, título, versão ou estado de publicação.',
-          required: ['sections'],
-          additionalProperties: false,
-          properties: { sections: questionnaireInputProperties.sections },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "use_in_project": { "type": "boolean", "description": "Usa esta definição como formulário na construção do projeto quando a versão estiver ativa. Apenas um artefato ativo pode ter esta opção." },
+
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireSection"
+              }
+            },
+            "information": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "success",
+                    "warning",
+                    "error"
+                  ]
+                }
+              },
+              "required": [
+                "content",
+                "severity"
+              ],
+              "nullable": true,
+              "description": "Ausente preserva; null remove; um objeto substitui a informação geral."
+            }
+          },
+          "required": [
+            "sections"
+          ]
         },
         QuestionnaireDefinition: {
-          type: 'object',
-          required: ['key', 'version', 'title', 'sections'],
-          additionalProperties: false,
-          properties: {
-            ...questionnaireInputProperties,
-            version: { type: 'integer', minimum: 1, maximum: 2147483647, readOnly: true, example: 1, description: 'Sequencial por chave. Exibir como 1.0, 2.0 etc.; não é SemVer.' },
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "use_in_project": { "type": "boolean", "description": "Usa esta definição como formulário na construção do projeto quando a versão estiver ativa. Apenas um artefato ativo pode ter esta opção." },
+
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "information": {
+              "$ref": "#/components/schemas/QuestionnaireInformation"
+            },
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/QuestionnaireSection"
+              }
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "readOnly": true
+            }
           },
+          "required": [
+            "key",
+            "version",
+            "title",
+            "sections"
+          ]
+        },
+        QuestionnaireSimpleAnswer: {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 20000
+            },
+            {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        QuestionnaireTableRow: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "values": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 20000
+              }
+            },
+            "selected": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "values"
+          ],
+          "description": "Linha identificada por ID estável. values usa os IDs das colunas. selected somente em tabelas individuais disponibilizadas como referência."
+        },
+        QuestionnaireTableAnswer: {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/components/schemas/QuestionnaireTableRow"
+          }
+        },
+        QuestionnaireGroupAnswers: {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionnaireSimpleAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/QuestionnaireTableAnswer"
+              }
+            ]
+          }
+        },
+        QuestionnaireAnswerValue: {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/QuestionnaireSimpleAnswer"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireTableAnswer"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionnaireGroupAnswers"
+            }
+          ]
+        },
+        QuestionnaireItemAnswers: {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/QuestionnaireAnswerValue"
+          }
+        },
+        QuestionnaireSectionOccurrence: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "answers": {
+              "$ref": "#/components/schemas/QuestionnaireItemAnswers"
+            }
+          },
+          "required": [
+            "id",
+            "description",
+            "answers"
+          ],
+          "description": "id é o ID estável da linha selecionada; description deriva da coluna de descrição configurada na tabela de origem."
+        },
+        QuestionnaireDraftAnswersInput: {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "questionnaire_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sections": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/QuestionnaireItemAnswers"
+                  },
+                  {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "$ref": "#/components/schemas/QuestionnaireSectionOccurrence"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "questionnaire_id",
+            "sections"
+          ],
+          "description": "Contrato de rascunho para integração futura: não cria endpoint de persistência. Seção comum recebe objeto; seção referenciada recebe lista. Aceita preenchimento parcial; ocorrências presentes devem corresponder às linhas selecionadas na origem.",
+          "example": {
+            "questionnaire_id": 1,
+            "sections": {
+              "projeto": {
+                "tarefas_ia": [
+                  {
+                    "id": "linha-1",
+                    "values": {
+                      "codigo": "T-01",
+                      "nome": "Geração de dados"
+                    },
+                    "selected": true
+                  },
+                  {
+                    "id": "linha-2",
+                    "values": {
+                      "codigo": "T-02",
+                      "nome": "Predição"
+                    },
+                    "selected": false
+                  }
+                ]
+              },
+              "tarefas": [
+                {
+                  "id": "linha-1",
+                  "description": "Geração de dados",
+                  "answers": {
+                    "entradas_saidas": {
+                      "entradas": "Base de saúde",
+                      "saidas": "Dados sintéticos"
+                    }
+                  }
+                }
+              ]
+            }
+          }
         },
         QuestionnaireResponse: {
           type: 'object',
-          required: ['id', 'key', 'version', 'title', 'definition_json', 'is_active', 'published_at', 'created_at', 'updated_at'],
+          required: ['id', 'key', 'version', 'title', 'definition_json', 'use_in_project', 'is_active', 'published_at', 'created_at', 'updated_at'],
           properties: {
+            use_in_project: { type: 'boolean', description: 'Usado no projeto quando ativo' },
             id: { type: 'integer', example: 1 },
             key: { type: 'string', example: 'formulario_fiar' },
             version: { type: 'integer', minimum: 1, example: 1, description: 'Versão gerada automaticamente; exibir com sufixo .0.' },
@@ -637,6 +1469,78 @@ const options = {
                 page: { type: 'integer', example: 1 },
                 page_size: { type: 'integer', example: 20 },
                 total_items: { type: 'integer', example: 2 },
+                total_pages: { type: 'integer', example: 1 },
+              },
+            },
+          },
+        },
+        ProjectSection: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['key', 'label', 'guidance', 'required'],
+          properties: {
+            key: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$', example: 'background' },
+            label: { type: 'string', example: 'Contexto' },
+            guidance: { type: 'array', items: { type: 'string' }, example: ['Contexto clínico/científico e por que este estudo é relevante.'] },
+            prompt: { type: 'string', description: 'Prompt específico opcional, aceito na entrada e omitido nas respostas públicas da sessão.' },
+            required: { type: 'boolean', example: true },
+          },
+        },
+        ProjectSectionTemplateDefinition: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['schema_version', 'sections'],
+          properties: {
+            schema_version: { type: 'integer', minimum: 1, example: 1 },
+            sections: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/ProjectSection' } },
+          },
+        },
+        CreateProjectSectionTemplateInput: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['template_key', 'name', 'definition_json'],
+          properties: {
+            template_key: { type: 'string', example: 'project_doc_sections' },
+            name: { type: 'string', example: 'Seções do projeto escrito' },
+            definition_json: { $ref: '#/components/schemas/ProjectSectionTemplateDefinition' },
+          },
+        },
+        UpdateProjectSectionTemplateInput: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name', 'definition_json'],
+          properties: {
+            name: { type: 'string', example: 'Seções do projeto escrito' },
+            definition_json: { $ref: '#/components/schemas/ProjectSectionTemplateDefinition' },
+          },
+        },
+        ProjectSectionTemplateResponse: {
+          type: 'object',
+          required: ['id', 'template_key', 'name', 'version', 'definition_json', 'is_active', 'published_at', 'created_at', 'updated_at'],
+          properties: {
+            id: { type: 'integer', example: 1 },
+            template_key: { type: 'string', example: 'project_doc_sections' },
+            name: { type: 'string', example: 'Seções do projeto escrito' },
+            version: { type: 'integer', minimum: 1, example: 1 },
+            definition_json: { $ref: '#/components/schemas/ProjectSectionTemplateDefinition' },
+            is_active: { type: 'boolean', example: true },
+            published_at: { type: 'string', format: 'date-time', nullable: true },
+            created_at: { type: 'string', format: 'date-time' },
+            updated_at: { type: 'string', format: 'date-time' },
+          },
+        },
+        ProjectSectionTemplatesListResponse: {
+          type: 'object',
+          required: ['items', 'pagination'],
+          properties: {
+            items: { type: 'array', items: { $ref: '#/components/schemas/ProjectSectionTemplateResponse' } },
+            pagination: {
+              type: 'object',
+              required: ['page', 'page_size', 'total_items', 'total_pages'],
+              properties: {
+                page: { type: 'integer', example: 1 },
+                page_size: { type: 'integer', example: 20 },
+                total_items: { type: 'integer', example: 1 },
                 total_pages: { type: 'integer', example: 1 },
               },
             },

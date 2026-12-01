@@ -9,6 +9,7 @@ import InformacoesPage from './pages/InformacoesPage';
 import ProfilePage from './pages/ProfilePage';
 import ProjectListPage from './pages/ProjectListPage';
 import { assistantRoute } from './routes';
+import { AssistantRoutes as NewAssistantRoutes } from './routes/AssistantRoutes';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -30,6 +31,7 @@ export function AssistantRoutes() {
 
   return (
     <Routes>
+      <Route path="novo/*" element={<NewAssistantRoutes />} />
       <Route index element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
       <Route path="projects" element={<PrivateRoute><ProjectListPage /></PrivateRoute>} />
       <Route path="projects/:id" element={<PrivateRoute><DocWizardPage /></PrivateRoute>} />

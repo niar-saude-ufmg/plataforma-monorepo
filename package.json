@@ -33,7 +33,7 @@
     "prisma:generate": "node ./scripts/infra.mjs prisma:generate",
     "check": "pnpm exec turbo run check",
     "build": "pnpm exec turbo run build",
-    "test": "pnpm exec turbo run test",
+    "test": "pnpm exec turbo run test --concurrency=1",
     "dev:ui": "pnpm --filter @niar/ui dev",
     "dev:storybook": "pnpm --filter @niar/ui storybook:dev",
     "storybook": "pnpm --filter @niar/ui storybook",

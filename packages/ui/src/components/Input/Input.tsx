@@ -25,6 +25,7 @@ export type InputProps = Omit<
 export const Input = forwardRef<HTMLDivElement, InputProps>(function Input(
   {
     type = "text",
+    "aria-label": ariaLabel,
     disabled,
     placeholder,
     value,
@@ -64,6 +65,7 @@ export const Input = forwardRef<HTMLDivElement, InputProps>(function Input(
         onBlur?.(event);
       }}
       slotProps={{
+        htmlInput: { "aria-label": ariaLabel },
         input: {
           endAdornment: isPassword ? (
             <InputAdornment position="end">

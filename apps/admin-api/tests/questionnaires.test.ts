@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import type { UserRole } from "@niar/contracts";
 import { AppError } from "../src/errors/app-error.js";
 import type { QuestionnaireRecord } from "../src/repositories/questionnaires-repository.js";
-import { questionnaireInput, questionnaireWithGroupInput } from "./fixtures/questionnaires.js";
+import { questionnaireInput, questionnaireWithGroupInput, repeatableQuestionnaireInput } from "./fixtures/questionnaires.js";
 
 process.env.SECRET_KEY = "test-secret";
 
@@ -100,10 +100,39 @@ describe("questionnaire API", () => {
     expect(edited.body.definition_json).toEqual(created.body.definition_json);
   });
 
-  it("impede alternativas dentro de um grupo antes de chamar o repositório", async () => {
+  it("cria, consulta, lista e edita a definição com repetição e informações de apoio", async () => {
+    const input = repeatableQuestionnaireInput;
+    const stored = record({ definitionJson: { ...input, version: 1 } });
+    create.mockResolvedValue(stored);
+    findById.mockResolvedValue(stored);
+    findAll.mockResolvedValue({ items: [stored], total: 1 });
+    update.mockResolvedValue(stored);
+    const created = await request(app).post("/api/admin/questionnaires").set("Authorization", `Bearer ${token}`).send(input);
+    expect(created.status).toBe(201);
+    expect(create).toHaveBeenCalledWith(input);
+    expect(created.body.definition_json).toEqual({ ...input, version: 1 });
+    const found = await request(app).get("/api/admin/questionnaires/1").set("Authorization", `Bearer ${token}`);
+    expect(found.body.definition_json).toEqual(created.body.definition_json);
+    const listed = await request(app).get("/api/admin/questionnaires").set("Authorization", `Bearer ${token}`);
+    expect(listed.body.items[0].definition_json).toEqual(created.body.definition_json);
+    const edit = { sections: input.sections, information: input.information };
+    expect((await request(app).patch("/api/admin/questionnaires/1").set("Authorization", `Bearer ${token}`).send(edit)).status).toBe(200);
+    expect(update).toHaveBeenCalledWith(1, edit);
+    const removal = { sections: input.sections, information: null };
+    expect((await request(app).patch("/api/admin/questionnaires/1").set("Authorization", `Bearer ${token}`).send(removal)).status).toBe(200);
+    expect(update).toHaveBeenLastCalledWith(1, removal);
+  });
+
+  it("rejeita repetição inválida sem chamar o repositório", async () => {
+    const input = { ...questionnaireInput, sections: [{ ...questionnaireInput.sections[0], repeatable: "true" }] };
+    expect((await request(app).post("/api/admin/questionnaires").set("Authorization", `Bearer ${token}`).send(input)).status).toBe(400);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("impede alternativas duplicadas dentro de um grupo antes de chamar o repositório", async () => {
     const invalid = { ...questionnaireInput, sections: [{ id: "dados", title: "Dados", questions: [{
       id: "grupo", type: "group", fields: [{ id: "campo", type: "radio", label: "Campo", options: [
-        { id: "a", value: "A" }, { id: "b", value: "B" }
+        { id: "a", value: "A" }, { id: "a", value: "B" }
       ] }]
     }] }] };
     for (const operation of [
@@ -183,3 +212,19 @@ describe("questionnaire API", () => {
     expect((await request(app).get(`/api/admin/questionnaires?${query}`).set("Authorization", `Bearer ${token}`)).status).toBe(400);
   });
 });
+
+ describe("opção de uso no projeto na API", () => {
+  it("retorna false para definições anteriores sem o campo", async () => {
+    findById.mockResolvedValueOnce(record());
+    const response = await request(app).get("/api/admin/questionnaires/1").set("Authorization", `Bearer ${token}`);
+    expect(response.status).toBe(200);
+    expect(response.body.use_in_project).toBe(false);
+  });
+  it("retorna a opção para a coluna de uso e encaminha o filtro", async () => {
+    findAll.mockResolvedValueOnce({ items: [record({ isActive: true, definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } })], total: 1 });
+    const response = await request(app).get("/api/admin/questionnaires?use_in_project=true&is_active=true").set("Authorization", `Bearer ${token}`);
+    expect(response.status).toBe(200);
+    expect(response.body.items[0]).toMatchObject({ use_in_project: true, is_active: true });
+    expect(findAll).toHaveBeenCalledWith(expect.objectContaining({ useInProject: true, isActive: true }));
+  });
+ });

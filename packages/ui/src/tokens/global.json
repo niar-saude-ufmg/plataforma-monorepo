@@ -66,6 +66,10 @@
     "value": "'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif",
     "type": "fontFamily"
   },
+  "fontFamilyCode": {
+    "value": "'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace",
+    "type": "fontFamily"
+  },
   "fontWeight": {
     "regular": { "value": 400, "type": "fontWeight" },
     "medium": { "value": 500, "type": "fontWeight" },
@@ -82,7 +86,8 @@
   "lineHeight": {
     "tight": { "value": 1.2, "type": "number" },
     "normal": { "value": 1.5, "type": "number" },
-    "relaxed": { "value": 1.6, "type": "number" }
+    "relaxed": { "value": 1.6, "type": "number" },
+    "code": { "value": "18px", "type": "dimension" }
   },
   "letterSpacing": {
     "none": { "value": "0px", "type": "dimension" }

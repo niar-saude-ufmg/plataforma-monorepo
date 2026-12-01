@@ -41,6 +41,7 @@
   --niar-border-width-default: 1px;
   --niar-border-width-focus: 2px;
   --niar-font-family: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --niar-font-family-code: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
   --niar-font-weight-regular: 400;
   --niar-font-weight-medium: 500;
   --niar-font-weight-semibold: 600;
@@ -53,6 +54,7 @@
   --niar-line-height-tight: 1.2;
   --niar-line-height-normal: 1.5;
   --niar-line-height-relaxed: 1.6;
+  --niar-line-height-code: 18px;
   --niar-letter-spacing-none: 0px;
   --niar-shadow-md: 0 1px 2px rgba(15, 31, 91, 0.06), 0 8px 24px rgba(15, 31, 91, 0.06);
   --niar-colors-brand-deep: var(--niar-colors-base-deep);

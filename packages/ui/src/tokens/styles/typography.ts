@@ -43,6 +43,13 @@ export const typographyStyles = {
     lineHeight: tokens.lineHeight.normal,
     letterSpacing: tokens.letterSpacing.none,
   },
+  "code": {
+    fontFamily: tokens.fontFamilyCode,
+    fontSize: tokens.fontSize.caption,
+    fontWeight: tokens.fontWeight.regular,
+    lineHeight: tokens.lineHeight.code,
+    letterSpacing: tokens.letterSpacing.none,
+  },
 } as const;
 
 export type TypographyVariant = keyof typeof typographyStyles;

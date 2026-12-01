@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { unzipSync, strFromU8 } from "fflate";
 import { writeFile, unlink } from "node:fs/promises";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -79,6 +80,9 @@ const projectRecord = (): ProjectRecord =>
         versionNumber: 1,
         sourceWizardSessionId: 7,
         questionnaireId: null,
+        projectSectionTemplateId: null,
+
+        revisionEvaluationId: null,
         userCoepDataId: null,
         characterizationSnapshot: {},
         status: "needs_changes",
@@ -110,6 +114,8 @@ const projectRecord = (): ProjectRecord =>
             id: 101,
             projectVersionId: 51,
             sourceExportArtifactId: 88,
+            deliveryNumber: 0,
+            questionnaireId: null,
             documentType: "project_docx",
             originalFilename: "projeto-v1.docx",
             storagePath: "/segredo/interno/projeto-v1.docx",
@@ -129,6 +135,7 @@ beforeEach(() => {
 
 afterAll(async () => {
   await unlink(downloadPath).catch(() => undefined);
+  await unlink(`${downloadPath}.py`).catch(() => undefined);
 });
 
 describe("GET /api/admin/projects", () => {
@@ -223,8 +230,11 @@ describe("GET /api/admin/projects", () => {
       items: [
         {
         id: 42,
+        project_version_id: 51,
         title: "Projeto de pesquisa",
         updated_at: "2026-09-25T12:00:00.000Z",
+        current_version: { id: 51, version_number: 1, status: "needs_changes", revision_evaluation_id: null },
+        versions: [{ id: 51, version_number: 1, source_wizard_session_id: 7, status: "needs_changes", revision_evaluation_id: null, characterization_snapshot: {}, submitted_at: "2026-09-20T10:00:00.000Z" }],
         evaluation_status: "waiting",
         researcher: {
           id: 10,
@@ -236,6 +246,7 @@ describe("GET /api/admin/projects", () => {
             code: "submitted_to_committee",
             label: "Enviado ao comitê",
             version_number: 1,
+            project_version_id: 51, evaluation_id: null,
             created_at: "2026-09-20T10:00:00.000Z",
             notes: null
           },
@@ -243,6 +254,7 @@ describe("GET /api/admin/projects", () => {
             code: "needs_changes",
             label: "Precisa de alterações",
             version_number: 1,
+            project_version_id: 51, evaluation_id: null,
             created_at: "2026-09-21T14:00:00.000Z",
             notes: "Complementar metodologia"
           }
@@ -250,6 +262,7 @@ describe("GET /api/admin/projects", () => {
         documents: [
           {
             id: 101,
+            project_version_id: 51, delivery_number: 0, questionnaire_id: null,
             version_number: 1,
             document_type: "project_docx",
             original_filename: "projeto-v1.docx",
@@ -275,6 +288,7 @@ describe("GET /api/admin/projects", () => {
     const record = projectRecord();
     record.versions[0].evaluations = [{
       id: 88,
+      roundNumber: 1, deliveryNumber: 0, committeeMemberUserId: null,
       projectVersionId: 51,
       assignedToUserId: 31,
       assignedByUserId: 20,
@@ -298,6 +312,7 @@ describe("GET /api/admin/projects", () => {
 
     expect(adminResponse.body.items[0].evaluations).toEqual([{
       id: 88,
+      project_version_id: 51, round_number: 1, delivery_number: 0,
       version_number: 1,
       status: "project_approved",
       justification: null,
@@ -479,5 +494,84 @@ describe("GET /api/admin/projects/:projectId/documents/:documentId/download", ()
       .set("Authorization", `Bearer ${tokenFor(20)}`);
 
     expect(response.status).toBe(404);
+  });
+});
+
+
+describe("GET /api/admin/projects/:projectId/documents/download-zip", () => {
+  const url = "/api/admin/projects/42/documents/download-zip";
+  const selectedProject = (): ProjectRecord => {
+    const project = projectRecord();
+    const version = project.versions[0];
+    const document = version.documents[0];
+    version.documents = [
+      { ...document, id: 101, documentType: "project_docx", storagePath: downloadPath, originalFilename: "projeto.docx" },
+      { ...document, id: 102, documentType: "data_clean_script", storagePath: `${downloadPath}.py`, originalFilename: "data_clean.py" },
+      { ...document, id: 103, documentType: "private_note", storagePath: downloadPath, originalFilename: "interno.txt" }
+    ];
+    return project;
+  };
+  it("exige autenticação", async () => {
+    expect((await request(app).get(`${url}?document_ids=101`)).status).toBe(401);
+  });
+  it.each(["", "?document_ids=", "?document_ids=101,101", "?document_ids=0", "?document_ids=abc", "?document_ids=101&document_ids=102"])("rejeita seleção inválida: %s", async (query) => {
+    findUserById.mockResolvedValueOnce(authUser(20, "admin"));
+    expect((await request(app).get(url + query).set("Authorization", `Bearer ${tokenFor(20)}`)).status).toBe(400);
+    expect(findByProjectId).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["researcher" as const, 10, 10], ["admin" as const, 20, undefined], ["committee" as const, 30, undefined]
+  ])("gera ZIP somente com os IDs selecionados para %s", async (role, id, scope) => {
+    await writeFile(downloadPath, "documento");
+    await writeFile(`${downloadPath}.py`, "print('ok')");
+    findUserById.mockResolvedValueOnce(authUser(id, role));
+    findByProjectId.mockResolvedValueOnce(selectedProject());
+    const response = await request(app).get(`${url}?document_ids=101,102`).responseType("arraybuffer").set("Authorization", `Bearer ${tokenFor(id)}`);
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("application/zip");
+    expect(response.headers["content-disposition"]).toContain("projeto-42-documentos.zip");
+    const entries = unzipSync(new Uint8Array(response.body));
+    expect(Object.keys(entries)).toEqual([
+      "versao-1/entrega-0/documento-101-projeto.docx", "versao-1/entrega-0/documento-102-data_clean.py"
+    ]);
+    expect(strFromU8(entries[Object.keys(entries)[0]])).toBe("documento");
+    expect(strFromU8(entries[Object.keys(entries)[1]])).toBe("print('ok')");
+    expect(findByProjectId).toHaveBeenCalledWith(42, scope);
+    expect(findDocument).not.toHaveBeenCalled();
+  });
+  it("rejeita um projeto de outro pesquisador", async () => {
+    findUserById.mockResolvedValueOnce(authUser(10, "researcher"));
+    findByProjectId.mockResolvedValueOnce(null);
+    expect((await request(app).get(`${url}?document_ids=101`).set("Authorization", `Bearer ${tokenFor(10)}`)).status).toBe(404);
+    expect(findByProjectId).toHaveBeenCalledWith(42, 10);
+  });
+  it("rejeita todos se algum ID não pertencer ao projeto", async () => {
+    findUserById.mockResolvedValueOnce(authUser(20, "admin"));
+    findByProjectId.mockResolvedValueOnce(selectedProject());
+    expect((await request(app).get(`${url}?document_ids=101,999`).set("Authorization", `Bearer ${tokenFor(20)}`)).status).toBe(404);
+  });
+  it("não permite incluir um tipo privado no ZIP do pesquisador", async () => {
+    findUserById.mockResolvedValueOnce(authUser(10, "researcher"));
+    findByProjectId.mockResolvedValueOnce(selectedProject());
+    expect((await request(app).get(`${url}?document_ids=101,103`).set("Authorization", `Bearer ${tokenFor(10)}`)).status).toBe(403);
+  });
+  it("continua bloqueando arquivos fora do diretório de exports", async () => {
+    const project = selectedProject();
+    project.versions[0].documents[0].storagePath = "/etc/passwd";
+    findUserById.mockResolvedValueOnce(authUser(20, "admin"));
+    findByProjectId.mockResolvedValueOnce(project);
+    expect((await request(app).get(`${url}?document_ids=101`).set("Authorization", `Bearer ${tokenFor(20)}`)).status).toBe(404);
+  });
+  it("distingue arquivos com o mesmo nome em versões e entregas diferentes", async () => {
+    await writeFile(downloadPath, "documento");
+    const project = selectedProject();
+    const previous = project.versions[0];
+    project.versions.push({ ...previous, id: 12, versionNumber: 2, documents: [{ ...previous.documents[0], id: 201, deliveryNumber: 1 }] });
+    findUserById.mockResolvedValueOnce(authUser(20, "admin"));
+    findByProjectId.mockResolvedValueOnce(project);
+    const response = await request(app).get(`${url}?document_ids=101,201`).responseType("arraybuffer").set("Authorization", `Bearer ${tokenFor(20)}`);
+    expect(Object.keys(unzipSync(new Uint8Array(response.body)))).toEqual([
+      "versao-1/entrega-0/documento-101-projeto.docx", "versao-2/entrega-1/documento-201-projeto.docx"
+    ]);
   });
 });

@@ -1,11 +1,19 @@
+import Box from "@mui/material/Box";
+import { niar } from "../../tokens";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Textarea } from "./Textarea";
 
 const meta = {
   title: "Componentes/Textarea",
   component: Textarea,
-  args: { label: "Descrição do projeto", fullWidth: true },
+  args: { label: "Descrição do projeto", fullWidth: true, mode: "text" },
   argTypes: {
+    mode: {
+      control: "select",
+      options: ["text", "code"],
+      description: "Texto comum ou código monoespaçado, sem correção automática.",
+      table: { category: "PROPS", defaultValue: { summary: "text" } },
+    },
     label: {
       control: "text",
       description: "Rótulo visível do campo.",
@@ -101,6 +109,30 @@ export const Disabled: Story = {
       canvas: { sourceState: "shown" },
       description: { story: "Campo indisponível para edição." },
       source: { code: '<Textarea label="Descrição do projeto" disabled />' },
+    },
+  },
+};
+
+const pythonExample = 'def hello():\n    print("Hello, world!")\n\nhello()';
+
+export const Code: Story = {
+  name: "Código",
+  args: { mode: "code", label: "hello.py", defaultValue: pythonExample, helperText: "Você pode editar o código Python." },
+  decorators: [],
+  render: (args) => (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: niar.spacing.xl, width: "100%", maxWidth: 720 }}>
+      <Textarea {...args} />
+      <Textarea mode="code" label="Código com erro" defaultValue={'print("Hello, world!"'} error helperText="Feche o parêntese antes de executar." fullWidth />
+      <Textarea mode="code" label="Código desabilitado" defaultValue={pythonExample} disabled fullWidth />
+      <Textarea mode="code" label="Código somente leitura" defaultValue={pythonExample} slotProps={{ htmlInput: { readOnly: true } }} helperText="O código pode ser selecionado e copiado." fullWidth />
+    </Box>
+  ),
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      canvas: { sourceState: "shown" },
+      description: { story: "Código Python curto nos estados editável, erro, desabilitado e somente leitura. Clique no primeiro campo para conferir o foco. O erro é ilustrativo; o componente não executa nem valida Python." },
+      source: { code: `<Textarea mode="code" label="hello.py" defaultValue={'def hello():\\n    print("Hello, world!")\\n\\nhello()'} fullWidth />` },
     },
   },
 };
