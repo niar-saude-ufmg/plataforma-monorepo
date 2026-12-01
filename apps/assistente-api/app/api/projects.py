@@ -723,7 +723,7 @@ async def export_project(
         section_data=section_data,
         user_email=current_user.email,
         session_id=session.id,
-        model_used=session.llm_model_used or settings.llm_model,
+        model_used=session.llm_model_used or settings.assistant_llm_model,
     )
     export_id = uuid4().hex
     filename = f"project_{session.id}_export_{export_id}.docx"
@@ -812,7 +812,7 @@ async def submit_for_review(
         section_data=section_data,
         user_email=current_user.email,
         session_id=project.id,
-        model_used=project.llm_model_used or settings.llm_model,
+        model_used=project.llm_model_used or settings.assistant_llm_model,
     )
     doc_buffer = BytesIO()
     doc.save(doc_buffer)

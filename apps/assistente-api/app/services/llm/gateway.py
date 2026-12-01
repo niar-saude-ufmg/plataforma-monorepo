@@ -59,9 +59,9 @@ def _extract_content(response) -> str:
 class LLMGateway:
     def _apply_api_keys(self) -> None:
         settings = get_settings()
-        if settings.gemini_api_key:
-            os.environ["GEMINI_API_KEY"] = settings.gemini_api_key
-            os.environ["GOOGLE_API_KEY"] = settings.gemini_api_key
+        if settings.assistant_google_api_key:
+            os.environ["GEMINI_API_KEY"] = settings.assistant_google_api_key
+            os.environ["GOOGLE_API_KEY"] = settings.assistant_google_api_key
         if settings.local_model_enabled:
             os.environ["OLLAMA_API_BASE"] = settings.ollama_api_base
 
@@ -70,7 +70,7 @@ class LLMGateway:
         settings = get_settings()
         if settings.local_model_enabled:
             return settings.llm_model_local
-        return settings.llm_model
+        return settings.assistant_llm_model
 
     async def complete(
         self,
@@ -83,9 +83,9 @@ class LLMGateway:
     ) -> tuple[str, int, int]:
         self._apply_api_keys()
         settings = get_settings()
-        if not settings.gemini_api_key and not settings.local_model_enabled:
+        if not settings.assistant_google_api_key and not settings.local_model_enabled:
             raise RuntimeError(
-                "GEMINI_API_KEY não está configurada. Defina no arquivo .env do projeto e reinicie o backend."
+                "ASSISTANT_GOOGLE_API_KEY não está configurada. Defina no arquivo .env do projeto e reinicie o backend."
             )
 
         effective_max_tokens = max(max_tokens, 256)
@@ -174,7 +174,7 @@ class LLMGateway:
             f"Modelo: {self.model}, finish_reason={last_finish_reason}. "
             "Isso costuma ocorrer quando o modelo usa tokens de 'pensamento' e esgota o limite. "
             "O backend já tenta desativar o reasoning automaticamente; se persistir, "
-            "verifique GET /api/assistente/llm/status ou ajuste LLM_MODEL no .env."
+            "verifique GET /api/assistente/llm/status ou ajuste ASSISTANT_LLM_MODEL no .env."
         )
 
     async def stream(

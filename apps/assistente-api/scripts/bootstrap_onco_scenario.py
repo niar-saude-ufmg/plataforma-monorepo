@@ -359,11 +359,11 @@ async def bootstrap_live_llm(
     skip_cleaning: bool = False,
 ) -> tuple[WizardSession, WizardSession | None]:
     settings = get_settings()
-    if not settings.gemini_api_key:
-        raise RuntimeError("--live-llm requer GEMINI_API_KEY no .env")
+    if not settings.assistant_google_api_key:
+        raise RuntimeError("--live-llm requer ASSISTANT_GOOGLE_API_KEY no .env")
 
-    os.environ.setdefault("GEMINI_API_KEY", settings.gemini_api_key)
-    os.environ.setdefault("GOOGLE_API_KEY", settings.gemini_api_key)
+    os.environ.setdefault("GEMINI_API_KEY", settings.assistant_google_api_key)
+    os.environ.setdefault("GOOGLE_API_KEY", settings.assistant_google_api_key)
 
     full_text = load_structured_markdown()
     project = WizardSession(
@@ -522,7 +522,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--live-llm",
         action="store_true",
-        help="Usa LLM para import, chat/extract e geração de script (requer GEMINI_API_KEY)",
+        help="Usa LLM para import, chat/extract e geração de script (requer ASSISTANT_GOOGLE_API_KEY)",
     )
     parser.add_argument(
         "--skip-cleaning",

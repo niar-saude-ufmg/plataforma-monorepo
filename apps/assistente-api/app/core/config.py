@@ -42,9 +42,9 @@ class Settings(BaseSettings):
     db_search_path: str = "assistant,shared,admin,public"
     exports_dir: str = str(_DEFAULT_EXPORTS_DIR)
 
-    llm_model: str = "gemini/gemini-3.5-flash"
+    assistant_llm_model: str = "gemini/gemini-3.5-flash"
     llm_model_local: str = "ollama/llama3"
-    gemini_api_key: str = ""
+    assistant_google_api_key: str = ""
     ollama_api_base: str = "http://host.docker.internal:11434"
     local_model_enabled: bool = False
     audit_log_prompts: bool = False

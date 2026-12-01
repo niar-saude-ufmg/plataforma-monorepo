@@ -127,8 +127,8 @@ def test_failed_submission_rolls_back_and_removes_files(tmp_path, failure):
 def test_quality_check_returns_actionable_error_when_llm_is_unavailable():
     db = database()
     db.execute.return_value = result(session())
-    with patch.object(projects_module, "run_quality_check", new=AsyncMock(side_effect=RuntimeError("GEMINI_API_KEY não está configurada"))):
+    with patch.object(projects_module, "run_quality_check", new=AsyncMock(side_effect=RuntimeError("ASSISTANT_GOOGLE_API_KEY não está configurada"))):
         with pytest.raises(HTTPException) as error:
             asyncio.run(projects_module.quality_check(42, SimpleNamespace(id=7), db))
     assert error.value.status_code == 503
-    assert "GEMINI_API_KEY" in str(error.value.detail)
+    assert "ASSISTANT_GOOGLE_API_KEY" in str(error.value.detail)
