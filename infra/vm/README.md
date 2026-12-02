@@ -95,3 +95,11 @@ Se a VM ja foi usada com `Podman` antes desta padronizacao:
 2. garantir que nenhuma porta importante ainda esteja ocupada
 3. validar que `docker --version` agora aponta para Docker real
 4. so depois executar o primeiro deploy com a stack nova
+
+## Limpeza automática no deploy
+
+O workflow verifica espaço no filesystem do projeto antes da instalação: abaixo de 6 GiB livres, tenta limpar imagens sem uso com mais de sete dias e cache de build removível, mantendo até 2 GB. Se continuar abaixo do mínimo, interrompe antes do build. Esse mínimo é uma reserva inicial, não uma garantia de capacidade para todo build.
+
+Depois de `prod:deploy` aguardar os serviços iniciarem (e healthchecks quando disponíveis), a mesma limpeza é executada. Uma falha nessa limpeza gera aviso sem invalidar o deploy concluído. Volumes e containers não são removidos. Cache ainda em uso não é elegível para limpeza.
+
+O script é `scripts/production-cleanup.sh`; seus testes isolados podem ser executados com `node --test scripts/tests/production-cleanup.test.mjs`.

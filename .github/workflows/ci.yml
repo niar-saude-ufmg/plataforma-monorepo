@@ -50,7 +50,10 @@ jobs:
         run: pnpm setup
 
       - name: Check monorepo
-        run: pnpm check
+        run: |
+          pnpm check
+          bash -n scripts/production-cleanup.sh
+          node --test scripts/tests/production-cleanup.test.mjs
 
       - name: Build monorepo
         run: pnpm build
