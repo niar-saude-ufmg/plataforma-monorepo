@@ -4,6 +4,7 @@ import type { SpecialtyListResponse, Specialty, SpecialtyApiError } from '../../
 import authReducer from '../auth/auth.slice';
 import projectsReducer from '../projects/projects.slice';
 import usersReducer from '../users/users.slice';
+import questionnairesReducer from '../questionnaires/questionnaires.slice';
 
 const serviceMocks = vi.hoisted(() => ({
   listSpecialties: vi.fn(),
@@ -57,6 +58,7 @@ const makeStore = () => configureStore({
     specialties: specialtiesReducer,
     users: usersReducer,
     projects: projectsReducer,
+    questionnaires: questionnairesReducer,
   },
 });
 

@@ -1,0 +1,28 @@
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import { listQuestionnaires, publishQuestionnaire as publishRequest } from '../../services/questionnaires/questionnaires.service';
+import type { Questionnaire, QuestionnaireApiError, QuestionnaireListParams, QuestionnaireListResponse } from '../../types/questionnaire.types';
+import type { QuestionnairesState } from './questionnaires.slice';
+
+type ThunkConfig = { rejectValue: QuestionnaireApiError; state: { questionnaires: QuestionnairesState } };
+const toApiError = (error: unknown): QuestionnaireApiError => typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+  ? error as QuestionnaireApiError : { message: 'Não foi possível concluir a operação.' };
+
+export const fetchQuestionnaires = createAsyncThunk<QuestionnaireListResponse, QuestionnaireListParams | undefined, ThunkConfig>(
+  'questionnaires/fetchQuestionnaires', async (params, { rejectWithValue }) => {
+    try { return await listQuestionnaires(params); } catch (error) { return rejectWithValue(toApiError(error)); }
+  },
+);
+
+export const publishQuestionnaire = createAsyncThunk<Questionnaire, number, ThunkConfig>(
+  'questionnaires/publishQuestionnaire', async (id, { rejectWithValue, dispatch, getState }) => {
+    try {
+      const result = await publishRequest(id);
+      const { filters, page, pageSize } = getState().questionnaires.list;
+      // A publicação pode desativar outras versões; recarregar a página inteira.
+      await dispatch(fetchQuestionnaires({ ...filters, page, pageSize }));
+      return result;
+    } catch (error) { return rejectWithValue(toApiError(error)); }
+  }, {
+    condition: (_, { getState }) => getState().questionnaires.mutation.status !== 'pending',
+  },
+);
