@@ -507,6 +507,7 @@ export function Projects() {
     count: pagination?.totalItems ?? 0,
     page: (pagination?.page ?? page) - 1,
     rowsPerPage: pagination?.pageSize ?? pageSize,
+    rowsPerPageOptions: [10, 20, 50, 100],
     onPageChange: (_event: unknown, nextPage: number) => {
       dispatch(setProjectsPage(nextPage + 1));
     },

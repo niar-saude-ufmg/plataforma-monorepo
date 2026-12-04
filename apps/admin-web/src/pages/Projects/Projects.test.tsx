@@ -92,8 +92,9 @@ vi.mock("@niar/ui", async (importOriginal) => {
                 value={pagination.rowsPerPage}
                 onChange={pagination.onRowsPerPageChange}
               >
-                <option value="10">10</option>
-                <option value="20">20</option>
+                {(pagination.rowsPerPageOptions ?? [10, 25, 50, 100]).map((size: number) => (
+                  <option key={size} value={size}>{size}</option>
+                ))}
               </select>
               <button
                 type="button"
@@ -469,6 +470,8 @@ describe("Projects — Redux, filtros e paginação", () => {
 
     expect(screen.getByTestId("pagination-page")).toHaveTextContent("0");
     expect(screen.getByTestId("pagination-count")).toHaveTextContent("41");
+    expect(screen.getByLabelText("Itens por página")).toHaveValue("20");
+    expect(screen.getByRole("option", { name: "20" })).toHaveProperty("selected", true);
 
     await user.click(screen.getByRole("button", { name: "Próxima página" }));
     await waitFor(() => expect(lastProjectUrl().searchParams.get("page")).toBe("2"));
