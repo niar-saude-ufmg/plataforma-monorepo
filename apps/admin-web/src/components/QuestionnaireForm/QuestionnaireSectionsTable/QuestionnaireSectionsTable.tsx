@@ -24,7 +24,7 @@ export function QuestionnaireSectionsTable({ sections, expandedIds, onExpandChan
         { key: 'count', label: 'Questões', render: (_, row) => `${row.count} ${row.count === 1 ? 'questão' : 'questões'}` },
         { variant: 'actions', label: 'Ações', render: (_, row) => <Button type="button" variant="outlined" size="small" disabled={disabled} onClick={() => onEdit(row.id)}>Editar</Button> },
       ]}
-      collapsible={(row) => <Table aria-label={`Questões de ${row.title}`} size="small" rows={row.questions.map((item) => ({
+      collapsible={(row) => <Table aria-label={`Questões de ${row.title}`} border={false} size="small" rows={row.questions.map((item) => ({
         id: item.id, index: item.index || '—', title: item.title || '—',
         type: item.type === 'group' ? 'Grupo' : item.type === 'table' ? 'Tabela' : 'Simples',
       }))} columns={[{ key: 'id', label: 'ID' }, { key: 'index', label: 'Índice' }, { key: 'title', label: 'Título' }, { key: 'type', label: 'Tipo' }]} />} />
