@@ -11,7 +11,7 @@ import {
 import type { ProjectListItem } from "../../types/project.types";
 import type { UserListItem } from "../../types/user.types";
 import { formatDate } from "../../utils/formatters/date";
-import { FixedDialog } from "../FixedDialog";
+import { FixedDialog } from "@niar/shared";
 import "./ProjectAssignmentDialog.scss";
 
 export type ProjectAssignmentDialogProps = {

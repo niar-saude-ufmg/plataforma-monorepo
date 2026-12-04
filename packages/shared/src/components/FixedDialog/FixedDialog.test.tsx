@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DialogProps } from '@niar/ui';
 import { FixedDialog } from './FixedDialog';
 
 vi.mock('@niar/ui', () => ({
-  Dialog: ({ open, title, children, actions, showCloseButton, closeOnBackdropClick, disableEscapeKeyDown }: any) =>
+  Dialog: ({ open, title, children, actions, showCloseButton, closeOnBackdropClick, disableEscapeKeyDown }: DialogProps) =>
     open ? (
       <div
         role="dialog"
@@ -19,6 +19,8 @@ vi.mock('@niar/ui', () => ({
       </div>
     ) : null,
 }));
+
+afterEach(cleanup);
 
 describe('FixedDialog', () => {
   it('renderiza o conteúdo e as ações quando open é true', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, RadioGroup, Textarea } from '@niar/ui';
-import { FixedDialog } from '../FixedDialog';
+import { FixedDialog } from '@niar/shared';
 import type { UserListItem } from '../../types/user.types';
 import { formatDate } from '../../utils/formatters/date';
 import './UserEvaluationDialog.scss';

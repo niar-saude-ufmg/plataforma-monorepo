@@ -8,3 +8,5 @@ export { QuestionnaireSection, reconcileQuestionnaireAnswers } from './component
 export type { QuestionnaireSectionProps } from './components/QuestionnaireSection/QuestionnaireSection';
 export { QuestionnaireInformation } from './components/QuestionnaireSection/QuestionnaireInformation';
 export { QUESTIONNAIRE_FIELD_COMPONENTS } from './components/QuestionnaireSection/QuestionnaireFields';
+export { FixedDialog } from './components/FixedDialog/FixedDialog';
+export type { FixedDialogProps } from './components/FixedDialog/FixedDialog';
