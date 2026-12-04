@@ -1,0 +1,21 @@
+@use '@niar/ui/typography.scss' as typography;
+
+.project-template-preview { display: grid; gap: var(--niar-spacing-2xl); min-width: 0; }
+.project-template-preview__details { display: grid; grid-template-columns: minmax(0, .5fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--niar-spacing-2xl); align-items: start; }
+.project-template-preview__details > * { min-width: 0; }
+.project-template-preview__status { display: grid; justify-items: start; gap: var(--niar-spacing-xs); }
+.project-template-preview__status > span { @include typography.typography-caption; color: var(--niar-colors-text-heading); }
+.project-section-preview.MuiCard-root > .MuiCardContent-root,
+.project-section-preview.MuiCard-root > .MuiCardContent-root:last-child { display: grid; gap: var(--niar-spacing-xl); padding: var(--niar-spacing-xl); min-width: 0; }
+.project-section-preview h3 { @include typography.typography-subtitle; margin: 0; color: var(--niar-colors-text-heading); }
+.project-section-preview__details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--niar-spacing-2xl); }
+.project-section-preview__guidance { display: grid; gap: var(--niar-spacing-md); min-width: 0; }
+.project-section-preview__guidance > p { @include typography.typography-body; color: var(--niar-colors-text-body); margin: 0; }
+.project-section-preview__table { min-width: 0; max-width: 100%; }
+.project-section-preview__table table { table-layout: fixed; }
+.project-section-preview__table th:first-child, .project-section-preview__table td:first-child { width: 8%; }
+.project-section-preview__table td { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .project-template-preview__details, .project-section-preview__details { grid-template-columns: minmax(0, 1fr); }
+  .project-section-preview__table th:first-child, .project-section-preview__table td:first-child { width: 20%; }
+}
