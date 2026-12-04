@@ -44,6 +44,7 @@ from app.services.submission.materializer import (
 )
 from app.services.wizards.orchestrator import (
     extract_section_content,
+    InsufficientSectionContextError,
     run_advisory_chat,
     run_doc_intake,
     run_quality_check,
@@ -668,7 +669,10 @@ async def extract_section(
     session = result.scalar_one_or_none()
     if not session:
         raise HTTPException(status_code=404, detail="Sessão não encontrada")
-    extracted = await extract_section_content(db, session, section_key)
+    try:
+        extracted = await extract_section_content(db, session, section_key)
+    except InsufficientSectionContextError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return extracted
 
 
