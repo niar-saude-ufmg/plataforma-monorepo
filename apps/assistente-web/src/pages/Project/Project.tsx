@@ -4,18 +4,23 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { reconcileQuestionnaireAnswers } from '@niar/shared';
 import type { ProjectQuestionnaireResponse, QuestionnaireDraftAnswersInput } from '@niar/contracts';
 import { Alert, Button, Card, PageIntro, Stepper } from '@niar/ui';
+import type { ChatMessage } from '@niar/ui';
 import { ProjectStart } from '../../components/ProjectStart';
 import { ProjectWriting } from '../../components/ProjectWriting';
 import { ProjectReview } from '../../components/ProjectReview';
 import { DataEngineering } from '../../components/DataEngineering';
 import { StepNavigation } from '../../components/StepNavigation';
 import { ProjectQuestionnaire } from '../../components/ProjectQuestionnaire';
+import type { WritingChats, WritingPreview } from '../../components/ProjectWriting/ProjectWriting.types';
 import { newAssistantRoute } from '../../routes/assistant-routes';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire } from '../../store/projects/projects.api';
 import { selectActiveProjectQuestionnaire, selectProjectQuestionnaireOperation } from '../../store/projects/projects.selectors';
 import type { WizardSession } from '../../types/assistant.types';
 import { toApiError } from '../../services/http';
+
+import { projectWritingFixture } from '../../components/ProjectWriting/ProjectWriting.fixtures';
+
 
 const PROJECT_STEPS = [
   { key: 'start', label: 'Início' }, { key: 'questionnaire', label: 'Formulário FIAR' },
@@ -40,6 +45,13 @@ export function Project() {
   const saving = false;
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [writingPreview, setWritingPreview] = useState<WritingPreview>(
+    projectWritingFixture,
+  );
+  const [writingChats, setWritingChats] = useState<WritingChats>({
+    sections: {},
+    general: [],
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +110,56 @@ export function Project() {
     try { await updateLocalDraft(next); setActiveKey(next); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
   };
 
+  const selectSection = (key: string) =>
+    setWritingPreview((current) => ({ ...current, activeSectionKey: key }));
+
+  const changeSection = (key: string, value: string) =>
+    setWritingPreview((current) => ({
+      ...current,
+      values: { ...current.values, [key]: value },
+    }));
+
+  const updateSectionMessages = (sectionKey: string, messages: ChatMessage[]) =>
+    setWritingChats((current) => ({
+      ...current,
+      sections: {
+        ...current.sections,
+        [sectionKey]: messages,
+      },
+    }));
+
+  const sendSectionMessage = async (
+    sectionKey: string,
+    content: string,
+  ): Promise<ChatMessage> => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    return {
+      id: `intake-${sectionKey}-${Date.now()}`,
+      role: 'assistant',
+      content: `Resposta simulada sobre "${sectionKey}": ${content}`,
+      channel: 'intake',
+      section_key: sectionKey,
+      created_at: new Date().toISOString(),
+    };
+  };
+
+  const updateGeneralMessages = (messages: ChatMessage[]) =>
+    setWritingChats((current) => ({ ...current, general: messages }));
+
+  const sendGeneralMessage = async (content: string): Promise<ChatMessage> => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    return {
+      id: `advisory-${Date.now()}`,
+      role: 'assistant',
+      content: `Resposta geral simulada para: ${content}`,
+      channel: 'advisory',
+      section_key: null,
+      created_at: new Date().toISOString(),
+    };
+  };
+
   return <div className="assistant-next-page assistant-next-page--project">
     <PageIntro title={currentStep.key === 'questionnaire' ? 'Formulário FIAR' : session ? title || 'Projeto' : 'Novo projeto'} description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
     <div className="assistant-next-project-stepper">
@@ -122,7 +184,18 @@ export function Project() {
                 {currentStep.key === 'start' && <ProjectStart title={title} disabled={readOnly || saving}
                   onTitleChange={setTitle} />}
                 {currentStep.key === 'questionnaire' && <Alert severity="info">Esta etapa está em desenvolvimento.</Alert>}
-                {currentStep.key === 'project' && <ProjectWriting />}
+                {currentStep.key === 'project' &&
+                  <ProjectWriting
+                    preview={writingPreview}
+                    chats={writingChats}
+                    onSelectSection={selectSection}
+                    onChangeSection={changeSection}
+                    onSendSectionMessage={sendSectionMessage}
+                    onSectionMessagesChange={updateSectionMessages}
+                    onSendGeneralMessage={sendGeneralMessage}
+                    onGeneralMessagesChange={updateGeneralMessages}
+                  />
+                }
                 {currentStep.key === 'review' && <ProjectReview disabled={saving} onReviewQuestionnaire={includeForm ? () => { void goTo('questionnaire'); } : undefined} />}
                 {currentStep.key === 'data_engineering' && <DataEngineering />}
               </div>}
