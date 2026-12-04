@@ -1,22 +1,24 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { ResourceState, MutationState } from '../../types/resource.types';
+import type { ResourceState, MutationState, AsyncStatus } from '../../types/resource.types';
 import type { Questionnaire, QuestionnaireApiError, QuestionnaireListFilters, QuestionnaireListPagination } from '../../types/questionnaire.types';
-import { fetchQuestionnaires, publishQuestionnaire } from './questionnaires.api';
+import { fetchQuestionnaires, fetchQuestionnaire, createQuestionnaire, updateQuestionnaire, publishQuestionnaire } from './questionnaires.api';
 
 export const DEFAULT_QUESTIONNAIRES_PAGE_SIZE = 5;
-export type QuestionnairesState = ResourceState<Questionnaire, QuestionnaireListFilters, QuestionnaireListPagination, QuestionnaireApiError, 'publish'> & {
+export type QuestionnairesState = ResourceState<Questionnaire, QuestionnaireListFilters, QuestionnaireListPagination, QuestionnaireApiError, 'create' | 'update' | 'publish'> & {
   selected: Questionnaire | null;
-  mutation: MutationState<QuestionnaireApiError, 'publish'>;
+  mutation: MutationState<QuestionnaireApiError, 'create' | 'update' | 'publish'>;
   listRequestId: string | null;
+  detail: { status: AsyncStatus; error: QuestionnaireApiError | null; requestId: string | null };
 };
 export const initialQuestionnairesState: QuestionnairesState = {
   list: { items: [], pagination: null, filters: {}, page: 1, pageSize: DEFAULT_QUESTIONNAIRES_PAGE_SIZE, status: 'idle', error: null },
   selected: null, mutation: { operation: null, status: 'idle', error: null }, listRequestId: null,
+  detail: { status: 'idle', error: null, requestId: null },
 };
 const slice = createSlice({
   name: 'questionnaires', initialState: initialQuestionnairesState,
   reducers: {
-    setSelectedQuestionnaire(state, action: PayloadAction<Questionnaire | null>) { state.selected = action.payload; },
+    setSelectedQuestionnaire(state, action: PayloadAction<Questionnaire | null>) { state.selected = action.payload; state.detail = { status: 'idle', error: null, requestId: null }; },
     clearQuestionnairesMutation(state) { state.mutation = { operation: null, status: 'idle', error: null }; },
     clearQuestionnairesError(state) { state.list.error = null; },
     setQuestionnairesPage(state, action: PayloadAction<number>) { state.list.page = Math.max(1, action.payload); },
@@ -40,6 +42,36 @@ const slice = createSlice({
       if (state.listRequestId !== action.meta.requestId) return;
       state.list.status = 'failed'; state.listRequestId = null;
       state.list.error = action.payload ?? { message: 'Não foi possível carregar os artefatos FIAR.' };
+    })
+
+    .addCase(fetchQuestionnaire.pending, (state, action) => {
+      state.selected = null;
+      state.detail = { status: 'pending', error: null, requestId: action.meta.requestId };
+    })
+    .addCase(fetchQuestionnaire.fulfilled, (state, action) => {
+      if (state.detail.requestId !== action.meta.requestId) return;
+      state.selected = action.payload;
+      state.detail = { status: 'succeeded', error: null, requestId: null };
+    })
+    .addCase(fetchQuestionnaire.rejected, (state, action) => {
+      if (state.detail.requestId !== action.meta.requestId) return;
+      state.detail = { status: 'failed', error: action.payload ?? { message: 'Não foi possível carregar o registro.' }, requestId: null };
+    })
+    .addCase(createQuestionnaire.pending, (state) => { state.mutation = { operation: 'create', status: 'pending', error: null }; })
+    .addCase(createQuestionnaire.fulfilled, (state, action) => {
+      state.mutation = { operation: 'create', status: 'succeeded', error: null };
+      state.selected = action.payload;
+    })
+    .addCase(createQuestionnaire.rejected, (state, action) => {
+      state.mutation = { operation: 'create', status: 'failed', error: action.payload ?? { message: 'Não foi possível salvar o registro.' } };
+    })
+    .addCase(updateQuestionnaire.pending, (state) => { state.mutation = { operation: 'update', status: 'pending', error: null }; })
+    .addCase(updateQuestionnaire.fulfilled, (state, action) => {
+      state.mutation = { operation: 'update', status: 'succeeded', error: null };
+      state.selected = action.payload;
+    })
+    .addCase(updateQuestionnaire.rejected, (state, action) => {
+      state.mutation = { operation: 'update', status: 'failed', error: action.payload ?? { message: 'Não foi possível salvar o registro.' } };
     })
     .addCase(publishQuestionnaire.pending, (state) => { state.mutation = { operation: 'publish', status: 'pending', error: null }; })
     .addCase(publishQuestionnaire.fulfilled, (state, action) => {

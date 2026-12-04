@@ -1,3 +1,4 @@
+import type { CreateQuestionnaireInput, UpdateQuestionnaireInput } from '@niar/contracts';
 import { ACCESS_TOKEN_STORAGE_KEY } from '@niar/auth';
 import type { QuestionnaireResponse, QuestionnairesListResponse } from '@niar/contracts';
 import { getAdminApiBaseUrl } from '../auth/auth.service';
@@ -9,12 +10,13 @@ const toQuestionnaire = (item: QuestionnaireResponse): Questionnaire => ({
   definitionJson: item.definition_json, createdAt: item.created_at, updatedAt: item.updated_at,
 });
 
-async function request<T>(path: string, method = 'GET'): Promise<T> {
+async function request<T>(path: string, method = 'GET', payload?: unknown): Promise<T> {
   const token = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
   const headers = new Headers();
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (payload !== undefined) headers.set('Content-Type', 'application/json');
   let response: Response;
-  try { response = await fetch(`${getAdminApiBaseUrl()}${path}`, { method, headers }); }
+  try { response = await fetch(`${getAdminApiBaseUrl()}${path}`, { method, headers, ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}) }); }
   catch { throw { message: 'Não foi possível conectar ao servidor.' } satisfies QuestionnaireApiError; }
   let body: unknown = null;
   if (response.headers.get('content-type')?.includes('application/json')) {
@@ -47,4 +49,16 @@ export async function listQuestionnaires(params: QuestionnaireListParams = {}): 
 
 export async function publishQuestionnaire(id: number): Promise<Questionnaire> {
   return toQuestionnaire(await request<QuestionnaireResponse>(`/questionnaires/${id}/publish`, 'POST'));
+}
+
+export async function getQuestionnaire(id: number): Promise<Questionnaire> {
+  return toQuestionnaire(await request<QuestionnaireResponse>(`/questionnaires/${id}`));
+}
+
+export async function createQuestionnaire(input: CreateQuestionnaireInput): Promise<Questionnaire> {
+  return toQuestionnaire(await request<QuestionnaireResponse>('/questionnaires', 'POST', input));
+}
+
+export async function updateQuestionnaire(id: number, input: UpdateQuestionnaireInput): Promise<Questionnaire> {
+  return toQuestionnaire(await request<QuestionnaireResponse>(`/questionnaires/${id}`, 'PATCH', input));
 }

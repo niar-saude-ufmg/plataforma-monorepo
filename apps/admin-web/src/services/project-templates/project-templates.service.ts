@@ -1,3 +1,4 @@
+import type { CreateProjectSectionTemplateInput, UpdateProjectSectionTemplateInput } from '@niar/contracts';
 import { ACCESS_TOKEN_STORAGE_KEY } from '@niar/auth';
 import type { ProjectSectionTemplateResponse, ProjectSectionTemplatesListResponse } from '@niar/contracts';
 import { getAdminApiBaseUrl } from '../auth/auth.service';
@@ -9,12 +10,13 @@ const toProjectTemplate = (item: ProjectSectionTemplateResponse): ProjectTemplat
   definitionJson: item.definition_json, createdAt: item.created_at, updatedAt: item.updated_at,
 });
 
-async function request<T>(path: string, method = 'GET'): Promise<T> {
+async function request<T>(path: string, method = 'GET', payload?: unknown): Promise<T> {
   const token = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
   const headers = new Headers();
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (payload !== undefined) headers.set('Content-Type', 'application/json');
   let response: Response;
-  try { response = await fetch(`${getAdminApiBaseUrl()}${path}`, { method, headers }); }
+  try { response = await fetch(`${getAdminApiBaseUrl()}${path}`, { method, headers, ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}) }); }
   catch { throw { message: 'Não foi possível conectar ao servidor.' } satisfies ProjectTemplateApiError; }
   let body: unknown = null;
   if (response.headers.get('content-type')?.includes('application/json')) {
@@ -46,4 +48,16 @@ export async function listProjectTemplates(params: ProjectTemplateListParams = {
 
 export async function publishProjectTemplate(id: number): Promise<ProjectTemplate> {
   return toProjectTemplate(await request<ProjectSectionTemplateResponse>(`/project-section-templates/${id}/publish`, 'POST'));
+}
+
+export async function getProjectTemplate(id: number): Promise<ProjectTemplate> {
+  return toProjectTemplate(await request<ProjectSectionTemplateResponse>(`/project-section-templates/${id}`));
+}
+
+export async function createProjectTemplate(input: CreateProjectSectionTemplateInput): Promise<ProjectTemplate> {
+  return toProjectTemplate(await request<ProjectSectionTemplateResponse>('/project-section-templates', 'POST', input));
+}
+
+export async function updateProjectTemplate(id: number, input: UpdateProjectSectionTemplateInput): Promise<ProjectTemplate> {
+  return toProjectTemplate(await request<ProjectSectionTemplateResponse>(`/project-section-templates/${id}`, 'PUT', input));
 }

@@ -1,6 +1,6 @@
 import { ACCESS_TOKEN_STORAGE_KEY } from '@niar/auth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listProjectTemplates, publishProjectTemplate } from './project-templates.service';
+import { listProjectTemplates, getProjectTemplate, createProjectTemplate, updateProjectTemplate, publishProjectTemplate } from './project-templates.service';
 
 const record = { id: 1, template_key: 'projeto', name: 'Projeto', version: 2, is_active: false,
   published_at: null, created_at: '2026-12-01', updated_at: '2026-12-02',
@@ -33,5 +33,31 @@ describe('project-section-templates service', () => {
   it('normaliza falha de rede', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
     await expect(listProjectTemplates()).rejects.toEqual({ message: 'Não foi possível conectar ao servidor.' });
+  });
+});
+
+
+describe('ProjectTemplates operações do formulário', () => {
+  it('busca detalhe sem depender de seleção da tabela', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(record));
+    expect(await getProjectTemplate(1)).toMatchObject({ id: 1, definitionJson: record.definition_json });
+    expect(fetch.mock.calls[0][0]).toBe('http://localhost:3333/api/admin/project-section-templates/1');
+  });
+  it('envia o contrato de criação intacto em JSON por POST', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(record));
+    const input = { template_key: 'projeto', name: 'Projeto', definition_json: { schema_version: 1, sections: [] } };
+    await createProjectTemplate(input);
+    expect(fetch.mock.calls[0][0]).toBe('http://localhost:3333/api/admin/project-section-templates');
+    expect(fetch.mock.calls[0][1]?.method).toBe('POST');
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(input);
+    expect(new Headers(fetch.mock.calls[0][1]?.headers).get('Content-Type')).toBe('application/json');
+  });
+  it('envia somente o payload de edição pelo método PUT', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(record));
+    const input = { name: 'Novo nome', definition_json: { schema_version: 1, sections: [] } };
+    await updateProjectTemplate(1, input);
+    expect(fetch.mock.calls[0][0]).toBe('http://localhost:3333/api/admin/project-section-templates/1');
+    expect(fetch.mock.calls[0][1]?.method).toBe('PUT');
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(input);
   });
 });
