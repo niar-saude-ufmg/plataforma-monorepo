@@ -87,22 +87,6 @@ export function ProjectAssignmentDialog({
       ariaLabel={title}
       minWidth="560px"
       onClose={handleClose}
-      actions={
-        <>
-          <Button type="button" variant="outlined" onClick={handleClose} disabled={loading}>
-            Cancelar
-          </Button>
-          <Button
-            type="button"
-            variant="contained"
-            color="primary"
-            onClick={handleSubmit}
-            disabled={loading}
-          >
-            {loading ? "Salvando..." : "Salvar"}
-          </Button>
-        </>
-      }
     >
       <div className="project-assignment-dialog">
         <p className="project-assignment-dialog__description">
@@ -182,6 +166,20 @@ export function ProjectAssignmentDialog({
           </div>
         )}
       </div>
+      <FixedDialog.Actions>
+        <Button type="button" variant="outlined" onClick={handleClose} disabled={loading}>
+          Cancelar
+        </Button>
+        <Button
+          type="button"
+          variant="contained"
+          color="primary"
+          onClick={handleSubmit}
+          disabled={loading}
+        >
+          {loading ? "Salvando..." : "Salvar"}
+        </Button>
+      </FixedDialog.Actions>
     </FixedDialog>
   );
 }

@@ -27,9 +27,9 @@ describe('FixedDialog', () => {
         open
         title="Teste"
         onClose={vi.fn()}
-        actions={<button>Ação</button>}
       >
         Conteúdo interno
+        <FixedDialog.Actions><button>Ação</button></FixedDialog.Actions>
       </FixedDialog>,
     );
 
@@ -44,9 +44,9 @@ describe('FixedDialog', () => {
         open={false}
         title="Teste"
         onClose={vi.fn()}
-        actions={<button>Ação</button>}
       >
         Conteúdo interno
+        <FixedDialog.Actions><button>Ação</button></FixedDialog.Actions>
       </FixedDialog>,
     );
 
@@ -59,9 +59,9 @@ describe('FixedDialog', () => {
         open
         title="Teste"
         onClose={vi.fn()}
-        actions={<button>Ação</button>}
       >
         Conteúdo
+        <FixedDialog.Actions><button>Ação</button></FixedDialog.Actions>
       </FixedDialog>,
     );
 
