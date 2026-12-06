@@ -160,6 +160,21 @@ export function Project() {
     };
   };
 
+  const generateSectionDraft = async (sectionKey: string): Promise<string> => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    const hasText = Boolean(writingPreview.values[sectionKey]?.trim());
+    const hasMessages = (writingChats.sections[sectionKey]?.length ?? 0) > 0;
+
+    if (!hasText && !hasMessages) {
+      throw new Error(
+        'Não há contexto suficiente para gerar esta seção. Preencha o texto da seção ou converse com o assistente sobre ela antes de gerar.'
+      );
+    }
+
+    return `Sugestão de texto gerada automaticamente para a seção "${sectionKey}", com base no conteúdo e na conversa existentes.`;
+  };
+
   return <div className="assistant-next-page assistant-next-page--project">
     <PageIntro title={currentStep.key === 'questionnaire' ? 'Formulário FIAR' : session ? title || 'Projeto' : 'Novo projeto'} description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
     <div className="assistant-next-project-stepper">
@@ -194,6 +209,10 @@ export function Project() {
                     onSectionMessagesChange={updateSectionMessages}
                     onSendGeneralMessage={sendGeneralMessage}
                     onGeneralMessagesChange={updateGeneralMessages}
+                    onBackStep={() => void goTo(steps[Math.max(0, activeStep - 1)].key)}
+                    onReview={() => void goTo('review')}
+                    onExit={() => navigate(newAssistantRoute('/projetos'))}
+                    onGenerateSectionDraft={generateSectionDraft}
                   />
                 }
                 {currentStep.key === 'review' && <ProjectReview disabled={saving} onReviewQuestionnaire={includeForm ? () => { void goTo('questionnaire'); } : undefined} />}
@@ -201,7 +220,7 @@ export function Project() {
               </div>}
       </div>
     </Card>
-    {currentStep.key !== 'questionnaire' && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
+    {currentStep.key !== 'questionnaire' && currentStep.key !== 'project' && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
       onBack={() => activeStep === 0 ? navigate(newAssistantRoute('/projetos')) : void goTo(steps[activeStep - 1].key)}
       onSaveAndExit={session && !readOnly ? () => { void (async () => { try { await updateLocalDraft(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}
       onNext={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} />}

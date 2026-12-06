@@ -12,6 +12,7 @@ export function SectionEditor({ value, onChange }: SectionEditorProps) {
       value={value}
       onChange={(e) => onChange(e.target.value)}
       fullWidth={true}
+      minRows={20}
     />
   );
 }

@@ -1,0 +1,27 @@
+.project-writing__generate-button {
+  margin-top: var(--niar-spacing-sm);
+  margin-bottom: var(--niar-spacing-sm);
+}
+
+.project-writing__section-content {
+  margin-top: 0;
+  border: var(--niar-border-width-default) solid var(--niar-colors-border);
+  border-radius: var(--niar-radius-medium);
+  padding: var(--niar-spacing-md);
+}
+
+.project-writing__section-title, .project-writing__navigation-title {
+  margin-bottom: var(--niar-spacing-2xs);
+  color: var(--niar-colors-brand-descriptive);
+}
+
+.project-writing__section-hint, .project-writing__position {
+  color: var(--niar-colors-action-primary);
+  margin-top: var(--niar-spacing-none);
+}
+
+.project-writing__guidance {
+  list-style: none;
+  margin: 0 0 var(--niar-spacing-xl) 0;
+  padding: 0;
+}

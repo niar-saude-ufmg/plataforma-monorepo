@@ -20,6 +20,12 @@ export type WritingPreview = {
   values: Record<string, string>;
 };
 
+export type DraftPreview = {
+  sectionKey: string;
+  sectionLabel: string;
+  content: string;
+} | null;
+
 export type ProjectWritingProps = {
   preview: WritingPreview;
   chats: WritingChats,
@@ -33,5 +39,9 @@ export type ProjectWritingProps = {
   onSendGeneralMessage: (content: string) => Promise<ChatMessage>;
   onGeneralMessagesChange: (messages: ChatMessage[]) => void;
 
-  onExit?: () => void;
+  onGenerateSectionDraft: (sectionKey: string) => Promise<string>;
+
+  onBackStep: () => void;
+  onReview: () => void;
+  onExit: () => void;
 }
