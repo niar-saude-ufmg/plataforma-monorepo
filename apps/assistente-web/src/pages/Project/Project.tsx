@@ -176,7 +176,13 @@ export function Project() {
   };
 
   return <div className="assistant-next-page assistant-next-page--project">
-    <PageIntro title={currentStep.key === 'questionnaire' ? 'Formulário FIAR' : session ? title || 'Projeto' : 'Novo projeto'} description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
+    <PageIntro
+      title={
+        currentStep.key === 'questionnaire' ? 'Formulário FIAR'
+        : currentStep.key === 'project' ? 'Projeto de pesquisa'
+        : session ? title || 'Projeto' : 'Novo projeto'
+      }
+      description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
     <div className="assistant-next-project-stepper">
       <Stepper variant="clickable" aria-label="Etapas do projeto" activeStep={activeStep}
         steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: loading }))}
