@@ -5,6 +5,7 @@ import type { ChatVariant } from "./Chat";
 export function chatSurfaceStyles(
   variant: ChatVariant,
   state: "open" | "minimized" | "maximized",
+  placement: "left" | "right" = "right",
 ): SxProps<Theme> {
   const floating = variant === "floating";
   const maximized = floating && state === "maximized";
@@ -23,7 +24,11 @@ export function chatSurfaceStyles(
     height: floating && state === "minimized" ? "auto" : 640,
     ...(floating && {
       position: "fixed",
-      right: { xs: niar.spacing.xs, sm: niar.spacing.xl },
+      // right: { xs: niar.spacing.xs, sm: niar.spacing.xl },
+      ...(placement === "left"
+        ? { left: { xs: niar.spacing.xs, sm: niar.spacing.xl }, right: 'auto' }
+        : { right: { xs: niar.spacing.xs, sm: niar.spacing.xl }, left: 'auto' }
+      ),
       bottom: { xs: niar.spacing.xs, sm: niar.spacing.xl },
       maxWidth: {
         xs: `calc(100vw - ${niar.spacing.md})`,

@@ -34,6 +34,8 @@ export type ChatProps = {
   onMaximize?: () => void;
   onRestore?: () => void;
   variant?: ChatVariant;
+  initialState?: ChatFloatingState;
+  placement?: "left" | "right";
   title?: string;
   subtitle?: string;
   disabled?: boolean;
@@ -106,6 +108,8 @@ function ChatContent({
 
 export function Chat({
   variant = "fixed",
+  initialState = "open",
+  placement = "right",
   onMinimize,
   onMaximize,
   onRestore,
@@ -116,7 +120,7 @@ export function Chat({
   "aria-label": ariaLabel,
   ...chatProps
 }: ChatProps) {
-  const [internalState, setInternalState] = useState<ChatFloatingState>("open");
+  const [internalState, setInternalState] = useState<ChatFloatingState>(initialState ?? "open");
   const state = variant === "floating" ? internalState : "open";
   const minimized = state === "minimized";
   const lastExpanded = useRef<"open" | "maximized">("open");
@@ -148,7 +152,7 @@ export function Chat({
       role="region"
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
-      sx={chatSurfaceStyles(variant, state)}
+      sx={chatSurfaceStyles(variant, state, placement)}
     >
       <Box sx={chatHeaderStyles}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
