@@ -20,6 +20,8 @@ import type { WizardSession } from '../../types/assistant.types';
 import { toApiError } from '../../services/http';
 
 import { projectWritingFixture } from '../../components/ProjectWriting/ProjectWriting.fixtures';
+import { useProjectWritingGeneration } from '../../hooks/use-project-writing/use-project-writing';
+import { PROJECT_STEP_CONFIG } from './Project.steps';
 
 
 const PROJECT_STEPS = [
@@ -175,12 +177,13 @@ export function Project() {
     return `Sugestão de texto gerada automaticamente para a seção "${sectionKey}", com base no conteúdo e na conversa existentes.`;
   };
 
+  const writingGeneration = useProjectWritingGeneration(generateSectionDraft);
+  const stepConfig = PROJECT_STEP_CONFIG[currentStep.key];
+
   return <div className="assistant-next-page assistant-next-page--project">
     <PageIntro
       title={
-        currentStep.key === 'questionnaire' ? 'Formulário FIAR'
-        : currentStep.key === 'project' ? 'Projeto de pesquisa'
-        : session ? title || 'Projeto' : 'Novo projeto'
+        stepConfig.title ?? (session ? title || 'Projeto' : 'Novo projeto')
       }
       description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
     <div className="assistant-next-project-stepper">
@@ -207,6 +210,10 @@ export function Project() {
                 {currentStep.key === 'questionnaire' && <Alert severity="info">Esta etapa está em desenvolvimento.</Alert>}
                 {currentStep.key === 'project' &&
                   <ProjectWriting
+                    generating={writingGeneration.generating}
+                    generationErrors={writingGeneration.generationErrors}
+                    draftPreview={writingGeneration.draftPreview}
+                    onDismissDraftPreview={writingGeneration.dismissDraftPreview}
                     preview={writingPreview}
                     chats={writingChats}
                     onSelectSection={selectSection}
@@ -218,7 +225,7 @@ export function Project() {
                     onBackStep={() => void goTo(steps[Math.max(0, activeStep - 1)].key)}
                     onReview={() => void goTo('review')}
                     onExit={() => navigate(newAssistantRoute('/projetos'))}
-                    onGenerateSectionDraft={generateSectionDraft}
+                    onGenerateSectionDraft={writingGeneration.generateDraft}
                   />
                 }
                 {currentStep.key === 'review' && <ProjectReview disabled={saving} onReviewQuestionnaire={includeForm ? () => { void goTo('questionnaire'); } : undefined} />}
@@ -226,7 +233,7 @@ export function Project() {
               </div>}
       </div>
     </Card>
-    {currentStep.key !== 'questionnaire' && currentStep.key !== 'project' && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
+    {!stepConfig.ownsNavigation && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
       onBack={() => activeStep === 0 ? navigate(newAssistantRoute('/projetos')) : void goTo(steps[activeStep - 1].key)}
       onSaveAndExit={session && !readOnly ? () => { void (async () => { try { await updateLocalDraft(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}
       onNext={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} />}

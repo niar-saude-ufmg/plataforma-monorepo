@@ -1,11 +1,10 @@
 import { Alert, Stepper, Chat, Button } from '@niar/ui';
 import { AssistantStepLayout } from '../../layouts/AssistantStepLayout/AssistantStepLayout';
 import type {
-  DraftPreview,
   ProjectWritingProps,
 } from './ProjectWriting.types';
 import { SectionEditor } from './SectionEditor';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { SectionDraftDialog } from '../SectionDraftDialog';
 import { StepNavigation } from '../StepNavigation';
 import './ProjectWriting.scss';
@@ -20,9 +19,7 @@ export function ProjectWriting(props: ProjectWritingProps) {
   const activeIndex = foundIndex >= 0 ? foundIndex : 0;
   const activeSection = props.preview.sections[activeIndex];
 
-  const [draftPreview, setDraftPreview] = useState<DraftPreview>(null);
-  const [generatingKey, setGeneratingKey] = useState<string | null>(null);
-  const [generationErrors, setGenerationErrors] = useState<Record<string, string>>({});
+  const { draftPreview, generating, generationErrors } = props;
 
   if (!activeSection) {
     return <Alert severity="info">Nenhuma seção disponível.</Alert>;
@@ -110,26 +107,10 @@ export function ProjectWriting(props: ProjectWritingProps) {
         <Button
           color="primary"
           variant="contained"
-          disabled={generatingKey === activeSection.key}
-          onClick={() => {
-            const key = activeSection.key;
-            setGeneratingKey(key);
-            setGenerationErrors((current) => ({ ...current, [key]: '' }));
-
-            props.onGenerateSectionDraft(key)
-              .then((content) => {
-                setDraftPreview({ sectionKey: key, sectionLabel: activeSection.label, content });
-              })
-              .catch((error) => {
-                setGenerationErrors((current) => ({
-                  ...current,
-                  [key]: error instanceof Error ? error.message : 'Não foi possível gerar a sugestão.',
-                }));
-              })
-              .finally(() => setGeneratingKey(null))
-          }}
+          disabled={generating[activeSection.key] === true}
+          onClick={() => void props.onGenerateSectionDraft(activeSection.key, activeSection.label)}
         >
-          {generatingKey === activeSection.key ? 'Gerando sugestão...' : 'Gerar sugestão de texto'}
+          {generating[activeSection.key] ? 'Gerando sugestão...' : 'Gerar sugestão de texto'}
         </Button>
         </div>
         {generationErrors[activeSection.key] && (
@@ -141,14 +122,15 @@ export function ProjectWriting(props: ProjectWritingProps) {
       </AssistantStepLayout.Aside>
     </AssistantStepLayout>
     <SectionDraftDialog
+      key={draftPreview?.sectionKey ?? 'empty'}
       open={draftPreview !== null}
       sectionLabel={draftPreview?.sectionLabel ?? ''}
       initialContent={draftPreview?.content ?? ''}
-      onCancel={() => setDraftPreview(null)}
+      onCancel={props.onDismissDraftPreview}
       onApply={(content) => {
         if (!draftPreview) return;
         props.onChangeSection(draftPreview.sectionKey, content);
-        setDraftPreview(null);
+        props.onDismissDraftPreview();
       }}
     />
     <Chat

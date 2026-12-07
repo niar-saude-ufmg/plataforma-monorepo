@@ -29,6 +29,10 @@ export type DraftPreview = {
 export type ProjectWritingProps = {
   preview: WritingPreview;
   chats: WritingChats,
+  generating: Record<string, boolean>;
+  generationErrors: Record<string, string>;
+  draftPreview: DraftPreview;
+  onDismissDraftPreview: () => void;
 
   onSelectSection: (key: string) => void;
   onChangeSection: (key: string, value: string) => void;
@@ -39,7 +43,7 @@ export type ProjectWritingProps = {
   onSendGeneralMessage: (content: string) => Promise<ChatMessage>;
   onGeneralMessagesChange: (messages: ChatMessage[]) => void;
 
-  onGenerateSectionDraft: (sectionKey: string) => Promise<string>;
+  onGenerateSectionDraft: (sectionKey: string, sectionLabel: string) => Promise<unknown>;
 
   onBackStep: () => void;
   onReview: () => void;

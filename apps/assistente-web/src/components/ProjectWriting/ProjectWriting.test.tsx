@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NiarProvider } from '@niar/ui';
 import type { ChatMessage } from '@niar/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectWriting } from './ProjectWriting';
+import { useProjectWritingGeneration } from '../../hooks/use-project-writing/use-project-writing';
 import type {
   ProjectWritingProps,
   WritingChats,
@@ -90,6 +91,10 @@ const buildProps = (
 ): ProjectWritingProps => ({
   preview: defaultPreview,
   chats: defaultChats,
+  generating: {},
+  generationErrors: {},
+  draftPreview: null,
+  onDismissDraftPreview: vi.fn(),
   onSelectSection: vi.fn(),
   onChangeSection: vi.fn(),
   onSendSectionMessage: vi.fn().mockResolvedValue({
@@ -118,7 +123,7 @@ type HarnessProps = {
   initialChats?: WritingChats;
   onSelectSection?: ProjectWritingProps['onSelectSection'];
   onChangeSection?: ProjectWritingProps['onChangeSection'];
-  onGenerateSectionDraft?: ProjectWritingProps['onGenerateSectionDraft'];
+  onGenerateSectionDraft?: (key: string) => Promise<string>;
 };
 
 function ProjectWritingHarness({
@@ -158,13 +163,18 @@ function ProjectWritingHarness({
     }));
   };
 
+  const generation = useProjectWritingGeneration(onGenerateSectionDraft ?? (async () => 'texto gerado'));
   const props = buildProps({
     preview,
     chats,
     onSelectSection: handleSelectSection,
     onChangeSection: handleChangeSection,
     onSectionMessagesChange: handleSectionMessagesChange,
-    ...(onGenerateSectionDraft ? { onGenerateSectionDraft } : {}),
+    generating: generation.generating,
+    generationErrors: generation.generationErrors,
+    draftPreview: generation.draftPreview,
+    onDismissDraftPreview: generation.dismissDraftPreview,
+    onGenerateSectionDraft: generation.generateDraft,
   });
 
   return <ProjectWriting {...props} />;
@@ -260,6 +270,26 @@ describe('ProjectWriting', () => {
   });
 
   describe('geração de sugestão', () => {
+    it('mantém gerações independentes e preserva as duas sugestões', async () => {
+      let finishBackground!: (value: string) => void;
+      let finishObjectives!: (value: string) => void;
+      const background = new Promise<string>((resolve) => { finishBackground = resolve; });
+      const objectives = new Promise<string>((resolve) => { finishObjectives = resolve; });
+      const onGenerateSectionDraft = vi.fn((key: string) => key === 'background' ? background : objectives);
+      renderProjectWriting({ onGenerateSectionDraft });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Gerar sugestão de texto' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Objetivos' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Gerar sugestão de texto' }));
+      await act(async () => { finishBackground('Sugestão contexto'); });
+      expect(screen.getByRole('button', { name: 'Gerando sugestão...' })).toBeDisabled();
+      await act(async () => { finishObjectives('Sugestão objetivos'); });
+      expect(screen.getByRole('dialog', { name: 'Contexto' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(screen.getByRole('dialog', { name: 'Objetivos' })).toBeInTheDocument();
+      expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('Sugestão objetivos');
+    });
+
     it('abre o diálogo com o conteúdo gerado em caso de sucesso', async () => {
       const onGenerateSectionDraft = vi.fn().mockResolvedValue('texto gerado');
       renderProjectWriting({ onGenerateSectionDraft });
