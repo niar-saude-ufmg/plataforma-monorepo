@@ -22,6 +22,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Chat", () => {
+  it("encaminha a classe CSS para a superfície do chat", () => {
+    renderChat({ className: 'section-chat' });
+    expect(screen.getByRole('region', { name: 'Assistente' })).toHaveClass('section-chat');
+  });
+
   it("renderiza mensagens no formato da API e identifica o contexto integrado", () => {
     renderChat({ title: "Assistente do projeto", subtitle: "Seção: Contexto" });
     expect(screen.getByRole("region", { name: "Assistente do projeto" })).toBeVisible();

@@ -9,6 +9,7 @@
 .assistant-next-project-placeholder { display: grid; gap: var(--niar-spacing-xl); }
 
 .assistant-next-page--project { padding-top: var(--niar-spacing-2xl); }
+.assistant-next-page--project:has(.project-writing) { max-width: 82rem; }
 .assistant-next-page--project .assistant-next-project-card > .MuiCardContent-root { padding: var(--niar-spacing-2xl); }
 @media (max-width: 599px) { .assistant-next-page--project .assistant-next-project-card > .MuiCardContent-root { padding: var(--niar-spacing-md); } }
 

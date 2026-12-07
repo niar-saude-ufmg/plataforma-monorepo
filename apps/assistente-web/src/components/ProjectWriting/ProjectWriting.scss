@@ -3,14 +3,26 @@
   margin-bottom: var(--niar-spacing-sm);
 }
 
+.project-writing__editor { flex: 1; }
+.project-writing__section-chat { --niar-chat-height: 30rem; }
+.project-writing__editor-input { flex: 1; align-items: stretch; }
+.project-writing__editor-textarea { flex: 1; }
+
 .project-writing__section-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
   margin-top: 0;
   border: var(--niar-border-width-default) solid var(--niar-colors-border);
   border-radius: var(--niar-radius-medium);
-  padding: var(--niar-spacing-md);
+  padding: var(--niar-spacing-xl);
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .project-writing__section-title, .project-writing__navigation-title {
+  margin-top: 0;
   margin-bottom: var(--niar-spacing-2xs);
   color: var(--niar-colors-brand-descriptive);
 }
@@ -24,4 +36,49 @@
   list-style: none;
   margin: 0 0 var(--niar-spacing-xl) 0;
   padding: 0;
+}
+.project-writing {
+  padding-bottom: calc(var(--niar-spacing-3xl) + var(--niar-spacing-3xl) + var(--niar-spacing-xl));
+
+  .assistant-step-layout:has(> .assistant-step-layout__navigation):has(> .assistant-step-layout__aside) {
+    grid-template-columns: minmax(0, 192fr) minmax(0, 656fr) minmax(0, 416fr);
+    column-gap: var(--niar-spacing-xl);
+    grid-template-areas: "navigation content aside" "actions actions actions";
+  }
+
+  .assistant-step-layout__content {
+    align-self: stretch;
+    display: flex;
+    padding-right: 0;
+  }
+
+  .assistant-step-layout__actions {
+    padding-right: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 192fr) minmax(0, 656fr) minmax(0, 416fr);
+    column-gap: var(--niar-spacing-xl);
+
+    > .step-navigation { grid-column: 2; }
+  }
+}
+
+@media (max-width: 1199px) {
+  .project-writing .assistant-step-layout:has(> .assistant-step-layout__navigation):has(> .assistant-step-layout__aside) {
+    grid-template-columns: 13rem minmax(0, 1fr);
+    grid-template-areas: "navigation content" "aside aside" "actions actions";
+  }
+  .project-writing .assistant-step-layout__actions {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 899px) {
+  .project-writing .assistant-step-layout:has(> .assistant-step-layout__navigation):has(> .assistant-step-layout__aside) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "navigation" "content" "aside" "actions";
+  }
+  .project-writing .assistant-step-layout__actions {
+    grid-template-columns: minmax(0, 1fr);
+    > .step-navigation { grid-column: 1; }
+  }
 }

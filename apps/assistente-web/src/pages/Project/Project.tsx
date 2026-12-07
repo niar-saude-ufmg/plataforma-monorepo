@@ -179,6 +179,7 @@ export function Project() {
 
   const writingGeneration = useProjectWritingGeneration(generateSectionDraft);
   const stepConfig = PROJECT_STEP_CONFIG[currentStep.key];
+  const StepContainer = stepConfig.unframed ? 'div' : Card;
 
   return <div className="assistant-next-page assistant-next-page--project">
     <PageIntro
@@ -191,9 +192,8 @@ export function Project() {
         steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: loading }))}
         onStepChange={(index) => { void goTo(steps[index].key); }} />
     </div>
-    {!loading && <Alert severity="info" role="status">Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.</Alert>}
     {(error || formError) && <Alert severity="error" action={formError || (id && !session) ? <Button size="small" onClick={() => setRetry((value) => value + 1)}>Tentar novamente</Button> : undefined}>{error || formError}</Alert>}
-    <Card variant="outlined" className="assistant-next-project-card">
+    <StepContainer {...(stepConfig.unframed ? {} : { variant: 'outlined' as const })} className={stepConfig.unframed ? undefined : 'assistant-next-project-card'}>
       <div id="assistant-next-project-step" aria-busy={loading || saving}>
         {loading ? <p role="status">Carregando o projeto e seu formulário...</p>
           : currentStep.key === 'questionnaire' && boundForm && answers
@@ -232,7 +232,7 @@ export function Project() {
                 {currentStep.key === 'data_engineering' && <DataEngineering />}
               </div>}
       </div>
-    </Card>
+    </StepContainer>
     {!stepConfig.ownsNavigation && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
       onBack={() => activeStep === 0 ? navigate(newAssistantRoute('/projetos')) : void goTo(steps[activeStep - 1].key)}
       onSaveAndExit={session && !readOnly ? () => { void (async () => { try { await updateLocalDraft(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}

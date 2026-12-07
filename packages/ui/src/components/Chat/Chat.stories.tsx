@@ -22,6 +22,7 @@ const meta = {
   component: Chat,
   args: { variant: "fixed", title: "Assistente do projeto", subtitle: "Seção: Contexto", messages, onSend: sendDemoMessage },
   argTypes: {
+    className: { control: 'text', description: 'Classe CSS da superfície. A variável --niar-chat-height configura a altura aberta (padrão 640px); minimizado e maximizado mantêm seus próprios tamanhos.', table: { category: 'PROPS', type: { summary: 'string' } } },
     variant: { control: "select", options: ["fixed", "floating"], description: "Apresentação fixa no layout ou flutuante no canto da tela.", table: { category: "PROPS", type: { summary: "ChatVariant" }, defaultValue: { summary: "fixed" } } },
     title: { control: "text", description: "Título que identifica a conversa.", table: { category: "PROPS", type: { summary: "string" }, defaultValue: { summary: "Assistente" } } },
     subtitle: { control: "text", description: "Contexto opcional, como a seção selecionada.", table: { category: "PROPS", type: { summary: "string" } } },

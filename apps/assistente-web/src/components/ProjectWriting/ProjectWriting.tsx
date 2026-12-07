@@ -28,7 +28,7 @@ export function ProjectWriting(props: ProjectWritingProps) {
   const sectionMessages = props.chats.sections[activeSection.key] ?? [];
   const generalMessages = props.chats.general ?? [];
 
-  return <>
+  return <div className="project-writing">
     <p>Escreva nos campos ou use o chat da seção para gerar uma sugestão.</p>
     <AssistantStepLayout>
       <AssistantStepLayout.Navigation aria-label='Seções do projeto'>
@@ -83,6 +83,7 @@ export function ProjectWriting(props: ProjectWritingProps) {
               : props.onReview
           }
           onExit={props.onExit}
+          exitLabel="Salvar e sair"
           nextLabel={activeIndex < total - 1 ? 'Próxima seção' : 'Revisão'}
           nextDescription={
             activeIndex < total - 1
@@ -98,6 +99,7 @@ export function ProjectWriting(props: ProjectWritingProps) {
           key={`intake:${activeSection.key}`}
           messages={sectionMessages}
           variant='fixed'
+          className="project-writing__section-chat"
           onMessagesChange={(messages) =>
             props.onSectionMessagesChange(activeSection.key, messages)
           }
@@ -106,7 +108,7 @@ export function ProjectWriting(props: ProjectWritingProps) {
         <div className="project-writing__generate-button">
         <Button
           color="primary"
-          variant="contained"
+          variant="outlined"
           disabled={generating[activeSection.key] === true}
           onClick={() => void props.onGenerateSectionDraft(activeSection.key, activeSection.label)}
         >
@@ -121,6 +123,16 @@ export function ProjectWriting(props: ProjectWritingProps) {
         <p>Revise a sugestão antes de aplicar ao documento. As mensagens do chat não alteram o texto automaticamente.</p>
       </AssistantStepLayout.Aside>
     </AssistantStepLayout>
+    <Chat
+      title="Assistente geral"
+      subtitle="Conversa geral do projeto"
+      messages={generalMessages}
+      variant="floating"
+      onMessagesChange={props.onGeneralMessagesChange}
+      onSend={props.onSendGeneralMessage}
+      placement="left"
+      initialState="minimized"
+    />
     <SectionDraftDialog
       key={draftPreview?.sectionKey ?? 'empty'}
       open={draftPreview !== null}
@@ -133,15 +145,5 @@ export function ProjectWriting(props: ProjectWritingProps) {
         props.onDismissDraftPreview();
       }}
     />
-    <Chat
-      title="Assistente geral"
-      subtitle="Conversa geral do projeto"
-      messages={generalMessages}
-      variant='floating'
-      onMessagesChange={props.onGeneralMessagesChange}
-      onSend={props.onSendGeneralMessage}
-      placement="left"
-      initialState="minimized"
-    />
-  </>;
+  </div>;
 }

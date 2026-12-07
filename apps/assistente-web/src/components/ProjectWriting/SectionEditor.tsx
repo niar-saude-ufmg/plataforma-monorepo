@@ -13,6 +13,11 @@ export function SectionEditor({ value, onChange }: SectionEditorProps) {
       onChange={(e) => onChange(e.target.value)}
       fullWidth={true}
       minRows={20}
+      className="project-writing__editor"
+      slotProps={{
+        input: { className: 'project-writing__editor-input' },
+        htmlInput: { className: 'project-writing__editor-textarea' },
+      }}
     />
   );
 }

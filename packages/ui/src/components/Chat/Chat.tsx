@@ -36,6 +36,7 @@ export type ChatProps = {
   variant?: ChatVariant;
   initialState?: ChatFloatingState;
   placement?: "left" | "right";
+  className?: string;
   title?: string;
   subtitle?: string;
   disabled?: boolean;
@@ -110,6 +111,7 @@ export function Chat({
   variant = "fixed",
   initialState = "open",
   placement = "right",
+  className,
   onMinimize,
   onMaximize,
   onRestore,
@@ -148,6 +150,7 @@ export function Chat({
 
   return (
     <Box
+      className={className}
       ref={surfaceRef}
       role="region"
       aria-labelledby={ariaLabel ? undefined : titleId}

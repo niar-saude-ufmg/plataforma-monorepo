@@ -21,7 +21,7 @@ export function chatSurfaceStyles(
     border: `${niar.borderWidth.default} solid ${niar.colors.border}`,
     borderRadius: niar.radius.medium,
     width: floating ? 440 : "100%",
-    height: floating && state === "minimized" ? "auto" : 640,
+    height: floating && state === "minimized" ? "auto" : "var(--niar-chat-height, 640px)",
     ...(floating && {
       position: "fixed",
       // right: { xs: niar.spacing.xs, sm: niar.spacing.xl },
