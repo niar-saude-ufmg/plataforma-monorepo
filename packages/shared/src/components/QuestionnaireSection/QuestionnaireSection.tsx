@@ -1,7 +1,7 @@
 import { getQuestionnaireReferenceOccurrences, type QuestionnaireAnswerValue, type QuestionnaireDefinition, type QuestionnaireDraftAnswersInput, type QuestionnaireItemAnswers, type QuestionnaireSectionOccurrence, type QuestionnaireTableRow, type QuestionnaireSection as Section } from '@niar/contracts';
 import { Alert, Card } from '@niar/ui';
 import { QuestionnaireInformation } from './QuestionnaireInformation';
-import { QuestionnaireItem } from './QuestionnaireItem';
+import { QuestionnaireItem, questionnaireItemHeading } from './QuestionnaireItem';
 import './QuestionnaireSection.css';
 
 export type QuestionnaireSectionProps = {
@@ -18,24 +18,37 @@ export function reconcileQuestionnaireAnswers(definition: QuestionnaireDefinitio
   return { ...answers, sections };
 }
 
+/** Rótulo de cada ocorrência: identificador da linha de origem e descrição. */
+export function getQuestionnaireOccurrenceLabels(
+  definition: QuestionnaireDefinition,
+  sections: QuestionnaireDraftAnswersInput['sections'],
+  sectionId: string,
+): { id: string; label: string }[] {
+  const section = definition.sections.find(({ id }) => id === sectionId);
+  const occurrences = section?.reference ? getQuestionnaireReferenceOccurrences(definition, sections, sectionId) : [];
+  return occurrences.map((occurrence) => {
+    for (const source of definition.sections) {
+      const table = source.questions.find((item) => item.type === 'table' && item.id === section?.reference?.table_id);
+      if (!table || table.type !== 'table' || !table.reference) continue;
+      const sourceAnswers = sections[source.id];
+      if (!sourceAnswers || Array.isArray(sourceAnswers)) continue;
+      const rows = sourceAnswers[table.id];
+      if (!Array.isArray(rows)) continue;
+      const row = rows.find((value): value is QuestionnaireTableRow => typeof value === 'object' && value !== null && 'values' in value && value.id === occurrence.id);
+      return { id: occurrence.id, label: [row?.values[table.reference.id_column], occurrence.description].filter(Boolean).join(' · ') };
+    }
+    return { id: occurrence.id, label: occurrence.description };
+  });
+}
+
 export function QuestionnaireSection({ definition, section, answers, itemId, readOnly = false, onChange }: QuestionnaireSectionProps) {
   const items = itemId ? section.questions.filter((item) => item.id === itemId) : section.questions;
   const saved = answers.sections[section.id];
   const plain: QuestionnaireItemAnswers = saved && !Array.isArray(saved) ? saved : {};
   const occurrences = section.reference ? getQuestionnaireReferenceOccurrences(definition, answers.sections, section.id) : [];
-  const occurrenceTitle = (occurrence: QuestionnaireSectionOccurrence) => {
-    for (const source of definition.sections) {
-      const table = source.questions.find((item) => item.type === 'table' && item.id === section.reference?.table_id);
-      if (!table || table.type !== 'table' || !table.reference) continue;
-      const sourceAnswers = answers.sections[source.id];
-      if (!sourceAnswers || Array.isArray(sourceAnswers)) continue;
-      const rows = sourceAnswers[table.id];
-      if (!Array.isArray(rows)) continue;
-      const row = rows.find((value): value is QuestionnaireTableRow => typeof value === 'object' && value !== null && 'values' in value && value.id === occurrence.id);
-      return [row?.values[table.reference.id_column], occurrence.description].filter(Boolean).join(' · ');
-    }
-    return occurrence.description;
-  };
+  const labels = getQuestionnaireOccurrenceLabels(definition, answers.sections, section.id);
+  const occurrenceTitle = (occurrence: QuestionnaireSectionOccurrence) =>
+    labels.find(({ id }) => id === occurrence.id)?.label ?? occurrence.description;
   const change = (id: string, value: QuestionnaireAnswerValue, occurrenceId?: string) => {
     const next = occurrenceId ? occurrences.map((occurrence) => occurrence.id === occurrenceId ? { ...occurrence, answers: { ...occurrence.answers, [id]: value } } : occurrence)
       : { ...plain, [id]: value };
@@ -48,7 +61,7 @@ export function QuestionnaireSection({ definition, section, answers, itemId, rea
       ? <Alert severity="info">Nenhum item selecionado na tabela de referência desta seção.</Alert>
       : items.map((item) => section.reference
         ? <div key={item.id} className="questionnaire-occurrences">
-            {[item.index?.replace(/\.$/, ''), item.title].filter(Boolean).length > 0 && <h3>{[item.index?.replace(/\.$/, ''), item.title].filter(Boolean).join('. ')}</h3>}
+            {questionnaireItemHeading(item) && <h3>{questionnaireItemHeading(item)}</h3>}
             <QuestionnaireInformation information={item.information} />
             {occurrences.map((occurrence) => <Card key={occurrence.id} variant="outlined" className="questionnaire-occurrence">
               <p className="questionnaire-occurrence__title">{occurrenceTitle(occurrence)}</p>
