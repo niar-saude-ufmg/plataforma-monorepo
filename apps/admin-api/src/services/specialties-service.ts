@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { AppError } from "../errors/app-error.js";
 import { specialtiesRepository } from "../repositories/specialties-repository.js";
 import {
@@ -58,14 +59,14 @@ export const specialtiesService = {
     const existingCode = await specialtiesRepository.findByCode(code);
 
     if (existingCode) {
-      throw new AppError("Já existe uma especialidade com este código", 409);
+      throw new AppError(API_MESSAGES.specialtyCodeAlreadyExists, 409);
     }
 
     const nameNormalized = normalizeName(name);
     const existingName = await specialtiesRepository.findByNameNormalized(nameNormalized);
 
     if (existingName) {
-      throw new AppError("Já existe uma especialidade com este nome", 409);
+      throw new AppError(API_MESSAGES.specialtyNameAlreadyExists, 409);
     }
 
     const specialty = await specialtiesRepository.create({
@@ -92,7 +93,7 @@ export const specialtiesService = {
     const specialty = await specialtiesRepository.findById(id);
 
     if (!specialty) {
-      throw new AppError("Especialidade não encontrada", 404);
+      throw new AppError(API_MESSAGES.specialtyNotFound, 404);
     }
 
     const name = data.name?.trim();
@@ -103,7 +104,7 @@ export const specialtiesService = {
       const existingName = await specialtiesRepository.findByNameNormalized(nameNormalized);
 
       if (existingName && existingName.id !== id) {
-        throw new AppError("Já existe uma especialidade com este nome", 409);
+        throw new AppError(API_MESSAGES.specialtyNameAlreadyExists, 409);
       }
     }
 
@@ -130,7 +131,7 @@ export const specialtiesService = {
     const specialty = await specialtiesRepository.findById(id);
 
     if (!specialty) {
-      throw new AppError("Especialidade não encontrada", 404);
+      throw new AppError(API_MESSAGES.specialtyNotFound, 404);
     }
 
     const updated = await specialtiesRepository.update(id, { isActive });

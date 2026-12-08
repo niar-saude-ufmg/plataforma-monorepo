@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import cors from "cors";
 import express, { NextFunction, Request, Response } from "express";
 import multer from "multer";
@@ -44,7 +45,7 @@ app.use((error: unknown, _request: Request, response: Response, next: NextFuncti
     return;
   }
   if (error instanceof multer.MulterError) {
-    response.status(400).json({ error: "Arquivo inválido ou maior que o limite permitido" });
+    response.status(400).json({ error: API_MESSAGES.invalidUpload });
     return;
   }
   if (error instanceof ZodError) {
@@ -57,5 +58,5 @@ app.use((error: unknown, _request: Request, response: Response, next: NextFuncti
     return;
   }
 
-  response.status(500).json({ error: "Erro interno" });
+  response.status(500).json({ error: API_MESSAGES.internalError });
 });

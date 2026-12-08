@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { hash } from "bcryptjs";
 import { basename } from "node:path";
 import type { StoredUserRole, UserRole } from "@niar/contracts";
@@ -44,7 +45,7 @@ const saveUser = async (data: BasicUserInput, role: UserRole): Promise<UserRespo
   const existing = await usersRepository.findByEmail(data.email);
 
   if (existing) {
-    throw new AppError("User with this email already exists", 409);
+    throw new AppError(API_MESSAGES.emailAlreadyRegistered, 409);
   }
 
   // Hash em 10 rounds, padrão do bcrypt do Python, compatível com o assistente
@@ -69,7 +70,7 @@ const saveUser = async (data: BasicUserInput, role: UserRole): Promise<UserRespo
 const prepareUserData = async (email: string, password: string) => {
   const existing = await usersRepository.findByEmail(email);
   if (existing) {
-    throw new AppError("User with this email already exists", 409);
+    throw new AppError(API_MESSAGES.emailAlreadyRegistered, 409);
   }
   // Hash em 10 rounds, padrão do bcrypt do Python, compatível com o assistente
   const hashedPassword = await hash(password, 10);
@@ -152,7 +153,7 @@ const scopedRoleFor = (requestedRole: UserRole | undefined, currentUser: Authent
   if (currentUser.role !== "committee") return requestedRole;
 
   if (requestedRole && requestedRole !== "researcher") {
-    throw new AppError("Comitê só pode consultar pesquisadores", 403);
+    throw new AppError(API_MESSAGES.committeeResearchersOnly, 403);
   }
 
   return "researcher";
@@ -160,15 +161,15 @@ const scopedRoleFor = (requestedRole: UserRole | undefined, currentUser: Authent
 
 export const usersService = {
   updateStatus: async (userId: number, data: UpdateUserStatusInput, currentUser: AuthenticatedUser): Promise<ConsolidatedUserResponse> => {
-    if (currentUser.role !== 'admin') throw new AppError('Acesso não permitido', 403);
+    if (currentUser.role !== 'admin') throw new AppError(API_MESSAGES.accessForbidden, 403);
     if (data.status === 'disabled' && userId === currentUser.id) {
-      throw new AppError('Você não pode desativar a própria conta', 400);
+      throw new AppError(API_MESSAGES.cannotDisableOwnAccount, 400);
     }
     const target = await usersRepository.findDetailById(userId);
-    if (!target) throw new AppError('Usuário não encontrado', 404);
+    if (!target) throw new AppError(API_MESSAGES.userNotFound, 404);
     const expectedStatus = data.status === 'active' ? 'disabled' : 'active';
     if (target.accountStatus !== expectedStatus) {
-      throw new AppError('Esta alteração não é permitida para o status atual do usuário', 409);
+      throw new AppError(API_MESSAGES.userStatusChangeForbidden, 409);
     }
     const updated = await usersRepository.updateStatus({ userId, expectedStatus, status: data.status, actorUserId: currentUser.id });
     return toConsolidatedUserResponse(updated);
@@ -200,7 +201,7 @@ export const usersService = {
     );
 
     if (!user) {
-      throw new AppError("Usuário não encontrado", 404);
+      throw new AppError(API_MESSAGES.userNotFound, 404);
     }
 
     return toConsolidatedUserResponse(user);
@@ -214,7 +215,7 @@ export const usersService = {
     const existing = await usersRepository.findByEmail(data.email);
 
     if (existing) {
-      throw new AppError("User with this email already exists", 409);
+      throw new AppError(API_MESSAGES.emailAlreadyRegistered, 409);
     }
 
     const hashedPassword = await hash(data.password, 10);
@@ -339,7 +340,7 @@ export const usersService = {
   ): Promise<UserResponse> => {
     const specialty = await specialtiesRepository.findById(data.specialty_id);
     if (!specialty || !specialty.isActive) {
-      throw new AppError("Especialidade inválida ou inativa", 400);
+      throw new AppError(API_MESSAGES.invalidSpecialty, 400);
     }
 
     const { hashedPassword } = await prepareUserData(data.email, data.password);
@@ -394,23 +395,23 @@ export const usersService = {
     const target = await usersRepository.findAuthEvaluationTarget(userId);
 
     if (!target) {
-      throw new AppError("Usuário não encontrado", 404);
+      throw new AppError(API_MESSAGES.userNotFound, 404);
     }
 
     if (target.role !== "researcher" || !target.researcherProfile) {
-      throw new AppError("O usuário não possui perfil de pesquisador", 400);
+      throw new AppError(API_MESSAGES.researcherProfileRequired, 400);
     }
 
     if (!AUTH_REVIEW_TRANSITIONS[target.accountStatus].includes(data.status)) {
       throw new AppError(
-        `Transição de ${target.accountStatus} para ${data.status} não permitida`,
+        API_MESSAGES.userStatusTransitionForbidden(target.accountStatus, data.status),
         409
       );
     }
 
     const justification = data.justification?.trim() || null;
     if (data.status === "rejected" && !justification) {
-      throw new AppError("Justificativa é obrigatória para rejeição", 400);
+      throw new AppError(API_MESSAGES.rejectionJustificationRequired, 400);
     }
 
     const evaluation = await usersRepository.createAuthEvaluation({
@@ -440,14 +441,14 @@ export const usersService = {
     const isOwnDocument = currentUser.role === "researcher" && currentUser.id === userId;
 
     if (!canDownloadAnyResearcherDocument && !isOwnDocument) {
-      throw new AppError("Você não pode baixar este documento", 403);
+      throw new AppError(API_MESSAGES.documentDownloadForbidden, 403);
     }
 
     const user = await usersRepository.findCoepDocument(userId);
     const document = user?.coepData[0];
 
     if (!user || user.role !== "researcher" || !user.researcherProfile || !document) {
-      throw new AppError("Documento do COEP não encontrado", 404);
+      throw new AppError(API_MESSAGES.coepDocumentNotFound, 404);
     }
 
     return {

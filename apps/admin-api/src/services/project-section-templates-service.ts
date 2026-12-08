@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import type {
   CreateProjectSectionTemplateInput,
   UpdateProjectSectionTemplateInput,
@@ -41,7 +42,7 @@ export const projectSectionTemplatesService = {
 
   getProjectSectionTemplate: async (id: number): Promise<ProjectSectionTemplateResponse> => {
     const item = await projectSectionTemplatesRepository.findById(id);
-    if (!item) throw new AppError("Modelo de seção de projeto não encontrado", 404);
+    if (!item) throw new AppError(API_MESSAGES.projectSectionModelNotFound, 404);
     return toResponse(item);
   },
 

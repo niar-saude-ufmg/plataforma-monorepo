@@ -312,7 +312,7 @@ describe("GET /api/admin/projects", () => {
 
     expect(adminResponse.body.items[0].evaluations).toEqual([{
       id: 88,
-      project_version_id: 51, round_number: 1, delivery_number: 0,
+      project_version_id: 51, round_number: 1, delivery_number: 0, assigned_to_user_id: 31,
       version_number: 1,
       status: "project_approved",
       justification: null,

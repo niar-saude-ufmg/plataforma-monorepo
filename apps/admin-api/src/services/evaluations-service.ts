@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { AppError } from "../errors/app-error.js";
 import type { ReportDeliveryResponse } from "@niar/contracts";
 import type { AuthenticatedUser } from "../middlewares/auth.js";
@@ -40,15 +41,15 @@ const toResponse = (evaluation: EvaluationDetails) => ({
 export const evaluationsService = {
   assign: async (projectVersionId: number, data: AssignEvaluationInput, currentUser: AuthenticatedUser, ipAddress: string) => {
     const assignedToUserId = data.assigned_to_user_id ?? (currentUser.role === "committee" ? currentUser.id : undefined);
-    if (!assignedToUserId) throw new AppError("assigned_to_user_id é obrigatório para admin", 400);
+    if (!assignedToUserId) throw new AppError(API_MESSAGES.assignmentTargetRequired, 400);
     if (currentUser.role !== "admin" && currentUser.role !== "committee") {
-      throw new AppError("Usuário não autorizado para atribuir projeto", 403);
+      throw new AppError(API_MESSAGES.assignmentForbidden, 403);
     }
     return toResponse(await evaluationsRepository.assign({ projectVersionId, assignedToUserId, actorUserId: currentUser.id, actorRole: currentUser.role, ipAddress }));
   },
   get: async (projectVersionId: number, currentUser: AuthenticatedUser) => {
     if (currentUser.role !== "admin" && currentUser.role !== "committee") {
-      throw new AppError("Usuário não autorizado para consultar avaliação", 403);
+      throw new AppError(API_MESSAGES.evaluationReadForbidden, 403);
     }
     return toResponse(await evaluationsRepository.findByProjectVersionId(projectVersionId));
   },
@@ -68,7 +69,7 @@ export const evaluationsService = {
   },
 
   update: async (projectVersionId: number, data: UpdateEvaluationInput, currentUser: AuthenticatedUser, ipAddress: string) => {
-    if (currentUser.role !== "committee") throw new AppError("Somente o comitê pode registrar parecer", 403);
+    if (currentUser.role !== "committee") throw new AppError(API_MESSAGES.committeeDecisionOnly, 403);
     return toResponse(await evaluationsRepository.decide({
       projectVersionId,
       actorUserId: currentUser.id,

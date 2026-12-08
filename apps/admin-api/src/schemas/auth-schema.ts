@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { z } from "zod";
 import type { UserAccountStatus, UserRole } from "@niar/contracts";
 import type {
@@ -8,8 +9,8 @@ import type {
 } from "./user-schema.js";
 
 export const loginSchema = z.object({
-  email: z.string().email({ message: "Invalid email address" }),
-  password: z.string().min(1, { message: "Password is required" })
+  email: z.string().email({ message: API_MESSAGES.invalidEmail }),
+  password: z.string().min(1, { message: API_MESSAGES.passwordRequired })
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -18,16 +19,16 @@ export type LoginInput = z.infer<typeof loginSchema>;
 // recusa qualquer outra chave com 400.
 export const updateMeSchema = z
   .object({
-    full_name: z.string().min(1, { message: "Full name is required" }).optional(),
-    email: z.string().email({ message: "Invalid email address" }).optional(),
-    phone: z.string().min(1, { message: "Phone is required" }).max(50).optional(),
-    current_password: z.string().min(1, { message: "Current password is required" }).optional(),
-    password: z.string().min(8, { message: "Password must be at least 8 characters long" }).optional()
+    full_name: z.string().min(1, { message: API_MESSAGES.fullNameRequired }).optional(),
+    email: z.string().email({ message: API_MESSAGES.invalidEmail }).optional(),
+    phone: z.string().min(1, { message: API_MESSAGES.phoneRequired }).max(50).optional(),
+    current_password: z.string().min(1, { message: API_MESSAGES.currentPasswordRequired }).optional(),
+    password: z.string().min(8, { message: API_MESSAGES.passwordTooShort }).optional()
   })
   .strict()
   // Trocar a senha exige current_password; se ela confere é o service que checa.
   .refine((data) => !data.password || Boolean(data.current_password), {
-    message: "Current password is required to set a new password",
+    message: API_MESSAGES.currentPasswordRequiredForChange,
     path: ["current_password"]
   })
   // Corpo sem nenhum campo editável não tem o que atualizar.
@@ -37,7 +38,7 @@ export const updateMeSchema = z
       data.email !== undefined ||
       data.phone !== undefined ||
       data.password !== undefined,
-    { message: "Informe ao menos um campo para atualizar" }
+    { message: API_MESSAGES.updateFieldsRequired }
   );
 
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;

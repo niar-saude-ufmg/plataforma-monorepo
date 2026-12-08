@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { pipeline } from "node:stream/promises";
 import { createProjectDocumentsArchive } from "../storage/project-document-archive.js";
 import type { NextFunction, Request, Response } from "express";
@@ -6,7 +7,7 @@ import { listProjectsQuerySchema, projectDocumentParamsSchema, projectParamsSche
 import { projectsService } from "../services/projects-service.js";
 
 const authenticatedUser = (request: Request) => {
-  if (!request.user) throw new AppError("Não autenticado", 401);
+  if (!request.user) throw new AppError(API_MESSAGES.unauthenticated, 401);
   return request.user;
 };
 
