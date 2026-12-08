@@ -29,6 +29,9 @@ export type DraftPreview = {
 export type ProjectWritingProps = {
   preview: WritingPreview;
   chats: WritingChats,
+  generalChatOpen: boolean;
+  onMinimizeGeneralChat: () => void;
+  onRestoreGeneralChat: () => void;
   generating: Record<string, boolean>;
   generationErrors: Record<string, string>;
   draftPreview: DraftPreview;

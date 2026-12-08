@@ -47,6 +47,7 @@ export function Project() {
   const saving = false;
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [generalChatOpen, setGeneralChatOpen] = useState(false);
   const [writingPreview, setWritingPreview] = useState<WritingPreview>(
     projectWritingFixture,
   );
@@ -221,6 +222,9 @@ export function Project() {
                 {currentStep.key === 'questionnaire' && <Alert severity="info">Esta etapa está em desenvolvimento.</Alert>}
                 {currentStep.key === 'project' &&
                   <ProjectWriting
+                    generalChatOpen={generalChatOpen}
+                    onMinimizeGeneralChat={() => setGeneralChatOpen(false)}
+                    onRestoreGeneralChat={() => setGeneralChatOpen(true)}
                     generating={writingGeneration.generating}
                     generationErrors={writingGeneration.generationErrors}
                     draftPreview={writingGeneration.draftPreview}

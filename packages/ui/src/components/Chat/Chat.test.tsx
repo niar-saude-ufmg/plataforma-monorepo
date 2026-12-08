@@ -22,6 +22,48 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Chat", () => {
+  it('acompanha o ponteiro e encaixa no lado ao soltar', () => {
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    const onPositionChange = vi.fn();
+    renderChat({ variant: 'floating', draggable: true, position: 'left', onPositionChange });
+    const header = screen.getByLabelText('Mover chat: use as setas esquerda e direita ou arraste o cabeçalho');
+    Object.assign(header, { setPointerCapture: vi.fn() });
+    const region = screen.getByRole('region', { name: 'Assistente' });
+    fireEvent.pointerDown(header, { clientX: 100, button: 0 });
+    fireEvent.pointerMove(header, { clientX: 250 });
+    expect(region).toHaveStyle({ transform: 'translateX(150px)' });
+    fireEvent.pointerUp(header, { clientX: 250 });
+    expect(onPositionChange).toHaveBeenCalledWith('right');
+    expect(region).not.toHaveStyle({ transform: 'translateX(150px)' });
+  });
+
+  it('move entre os lados pelo teclado e mantém a posição ao minimizar e restaurar', () => {
+    const onPositionChange = vi.fn();
+    renderChat({ variant: 'floating', position: 'left', draggable: true, onPositionChange });
+    const header = screen.getByLabelText('Mover chat: use as setas esquerda e direita ou arraste o cabeçalho');
+    fireEvent.keyDown(header, { key: 'ArrowRight' });
+    expect(onPositionChange).toHaveBeenCalledWith('right');
+    fireEvent.click(screen.getByRole('button', { name: 'Minimizar chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar chat' }));
+    fireEvent.keyDown(header, { key: 'ArrowRight' });
+    expect(onPositionChange).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(header, { key: 'ArrowLeft' });
+    expect(onPositionChange).toHaveBeenLastCalledWith('left');
+  });
+
+  it('respeita a abertura controlada pela aplicação', () => {
+    const onRestore = vi.fn();
+    const onMinimize = vi.fn();
+    const { rerender } = renderChat({ variant: 'floating', open: false, onRestore, onMinimize });
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar chat' }));
+    expect(onRestore).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('textbox', { name: 'Mensagem' })).not.toBeInTheDocument();
+    rerender(<NiarProvider><Chat variant="floating" open onSend={async () => reply} onMinimize={onMinimize} /></NiarProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Minimizar chat' }));
+    expect(onMinimize).toHaveBeenCalledOnce();
+    expect(screen.getByRole('textbox', { name: 'Mensagem' })).toBeVisible();
+  });
+
   it("encaminha a classe CSS para a superfície do chat", () => {
     renderChat({ className: 'section-chat' });
     expect(screen.getByRole('region', { name: 'Assistente' })).toHaveClass('section-chat');

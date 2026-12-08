@@ -107,8 +107,11 @@ export function ProjectWriting(props: ProjectWritingProps) {
       variant="floating"
       onMessagesChange={props.onGeneralMessagesChange}
       onSend={props.onSendGeneralMessage}
-      placement="left"
-      initialState="minimized"
+      position="left"
+      draggable
+      open={props.generalChatOpen}
+      onMinimize={props.onMinimizeGeneralChat}
+      onRestore={props.onRestoreGeneralChat}
     />
     <SectionDraftDialog
       key={draftPreview?.sectionKey ?? 'empty'}

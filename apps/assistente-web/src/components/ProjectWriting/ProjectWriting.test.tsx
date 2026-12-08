@@ -91,6 +91,9 @@ const buildProps = (
 ): ProjectWritingProps => ({
   preview: defaultPreview,
   chats: defaultChats,
+  generalChatOpen: false,
+  onMinimizeGeneralChat: vi.fn(),
+  onRestoreGeneralChat: vi.fn(),
   generating: {},
   generationErrors: {},
   draftPreview: null,
