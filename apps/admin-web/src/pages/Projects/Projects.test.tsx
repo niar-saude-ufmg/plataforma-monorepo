@@ -1006,3 +1006,48 @@ describe("Projects — rotas e navegação por papel", () => {
     expect(screen.queryByRole("heading", { name: "Projetos" })).not.toBeInTheDocument();
   });
 });
+
+
+describe("Projects — disponibilidade da avaliação", () => {
+  const responseFor = (assignedTo = 1, phase = "under_review", decision = "to_review") => ({
+    ...PROJECT_RESPONSE,
+    items: [{
+      ...PROJECT_RESPONSE.items[0],
+      status: [{ code: phase, label: "Em avaliação", version_number: 1, created_at: "2026-10-02T12:00:00.000Z", notes: null }],
+      evaluations: [{ id: 50, project_version_id: 84, assigned_to_user_id: assignedTo, version_number: 1, status: decision,
+        justification: null, certification_decision: null, certification_reason: null, evaluated_at: null, updated_at: "2026-10-02T12:00:00.000Z" }],
+    }],
+  });
+
+  it.each(["under_review", "report_under_review"])("oferece Avaliar ao responsável na fase %s", async (phase) => {
+    fetchMock.mockResolvedValue(jsonResponse(responseFor(1, phase)));
+    renderProjects("committee");
+    const row = await screen.findByTestId("project-row-42");
+    expect(within(row).getByRole("button", { name: "Avaliar" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["committee", 12, "under_review", "to_review"],
+    ["admin", 1, "under_review", "to_review"],
+    ["researcher", 1, "under_review", "to_review"],
+    ["committee", 1, "approved", "report_approved"],
+    ["committee", 1, "under_review", "project_rejected"],
+  ] as const)("não oferece Avaliar para %s, responsável %s, fase %s e decisão %s", async (role, assignedTo, phase, decision) => {
+    fetchMock.mockResolvedValue(jsonResponse(responseFor(assignedTo, phase, decision)));
+    renderProjects(role);
+    const row = await screen.findByTestId("project-row-42");
+    expect(within(row).queryByRole("button", { name: "Avaliar" })).not.toBeInTheDocument();
+  });
+
+  it("revalida a atribuição ao abrir e não apresenta o formulário se outro membro assumiu", async () => {
+    fetchMock.mockImplementation((input) => Promise.resolve(jsonResponse(
+      String(input).includes("/project-versions/84/evaluation") ? ASSIGNMENT_RESPONSE : responseFor(),
+    )));
+    renderProjects("committee");
+    const row = await screen.findByTestId("project-row-42");
+    await userEvent.click(within(row).getByRole("button", { name: "Avaliar" }));
+    await screen.findByText("Não foi possível concluir a operação. Tente novamente.");
+    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Justificativa")).not.toBeInTheDocument();
+  });
+});

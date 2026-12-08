@@ -1,4 +1,4 @@
-import { EVALUATION_STATUS_LABELS, PROJECT_STATUS_LABELS } from "@niar/contracts";
+import { API_MESSAGES, EVALUATION_STATUS_LABELS, PROJECT_STATUS_LABELS } from "@niar/contracts";
 import {
   Button,
   Filter,
@@ -17,6 +17,7 @@ import {
   type ChangeEvent,
   type ReactNode,
 } from "react";
+import { ProjectEvaluationDialog } from "../../components/ProjectEvaluationDialog";
 import { ProjectAssignmentDialog } from "../../components/ProjectAssignmentDialog";
 import { ProjectDocumentsDialog } from "../../components/ProjectDocumentsDialog";
 import { ProjectHistoryDialog } from "../../components/ProjectHistoryDialog";
@@ -25,10 +26,13 @@ import { selectAuthSelected } from "../../store/auth/auth.selectors";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import {
   assignProjectEvaluation,
+  getProjectEvaluation,
+  evaluateProject,
   downloadProjectDocument,
   getProjects,
 } from "../../store/projects/projects.api";
 import {
+  selectProjectEvaluation,
   selectProjectsDownloadError,
   selectProjectsDownloadFilename,
   selectProjectsDownloadLoading,
@@ -44,6 +48,7 @@ import {
   selectProjectsSelected,
 } from "../../store/projects/projects.selectors";
 import {
+  clearProjectEvaluation,
   clearProjectsError,
   clearProjectsFilters,
   clearProjectsMutation,
@@ -56,6 +61,7 @@ import {
 import { getActiveCommitteeMembers } from "../../store/users/users.api";
 import type { ApiError } from "../../types/api.types";
 import type {
+  EvaluateProjectInput,
   EvaluationStatus,
   Project,
   ProjectDocument,
@@ -66,6 +72,8 @@ import type { UserListItem } from "../../types/user.types";
 import { formatDate } from "../../utils/formatters/date";
 import {
   PROJECT_LIST_CONFIG,
+  canEvaluateProject,
+  canDecideEvaluation,
   type ProjectActionId,
   type ProjectColumnId,
   type ProjectFilterKey,
@@ -172,8 +180,10 @@ const toListingRows = (projects: readonly Project[]) =>
 export function Projects() {
   const dispatch = useAppDispatch();
   const [activeDialog, setActiveDialog] = useState<
-    "history" | "documents" | "assignment" | null
+    "history" | "documents" | "assignment" | "evaluation" | null
   >(null);
+  const [evaluationBlocked, setEvaluationBlocked] = useState(false);
+  const [evaluationNotice, setEvaluationNotice] = useState<string | null>(null);
   const [committeeMembers, setCommitteeMembers] = useState<UserListItem[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState<ApiError | null>(null);
@@ -185,6 +195,7 @@ export function Projects() {
     string | null
   >(null);
   const user = useAppSelector(selectAuthSelected);
+  const currentEvaluation = useAppSelector(selectProjectEvaluation);
   const projects = useAppSelector(selectProjectsList);
   const selectedProject = useAppSelector(selectProjectsSelected);
   selectedProjectRef.current = selectedProject;
@@ -348,6 +359,45 @@ export function Projects() {
     }
   };
 
+  const openEvaluationDialog = (project: Project) => {
+    if (!canEvaluateProject(project, user) || mutationLoading || !project.projectVersionId) return;
+    dispatch(clearProjectsMutation());
+    dispatch(clearProjectEvaluation());
+    dispatch(setSelectedProject(project));
+    setEvaluationBlocked(false);
+    setEvaluationNotice(null);
+    setActiveDialog('evaluation');
+    void dispatch(getProjectEvaluation(project.projectVersionId));
+  };
+
+  const closeEvaluationDialog = () => {
+    if (mutationLoading) return;
+    setActiveDialog(null);
+    setEvaluationBlocked(false);
+    setEvaluationNotice(null);
+    dispatch(clearSelectedProject());
+    dispatch(clearProjectEvaluation());
+    dispatch(clearProjectsMutation());
+  };
+
+  const submitEvaluation = async (input: EvaluateProjectInput) => {
+    if (mutationLoading || evaluationBlocked || currentEvaluation.status !== 'succeeded'
+      || !canDecideEvaluation(currentEvaluation.data, selectedProject, user)
+      || input.evaluationId !== currentEvaluation.data?.id) return;
+    const result = await dispatch(evaluateProject(input));
+    if (evaluateProject.fulfilled.match(result)) {
+      setSuccessMessage('Avaliação registrada com sucesso.');
+      setActiveDialog(null);
+      void refreshProjects();
+      dispatch(clearProjectsMutation());
+    } else if (result.payload?.status === 409 || result.payload?.status === 403) {
+      setEvaluationBlocked(true);
+      setEvaluationNotice(result.payload.message);
+      void refreshProjects();
+      void dispatch(getProjectEvaluation(input.projectVersionId));
+    }
+  };
+
   const handleDownloadDocument = (document: ProjectDocument) => {
     if (!selectedProject) return;
     setDismissedDownloadFilename(null);
@@ -420,6 +470,10 @@ export function Projects() {
       >
         {user?.role === "committee" ? "Assumir avaliação" : "Atribuir"}
       </Button>
+    ) : null,
+    evaluate: (project) => canEvaluateProject(project, user) ? (
+      <Button type="button" size="small" variant="outlined" disabled={mutationLoading}
+        onClick={() => openEvaluationDialog(project)}>Avaliar</Button>
     ) : null,
     history: (project) => (
       <Button
@@ -545,13 +599,14 @@ export function Projects() {
   const mutationErrorSnackbar = useApiError(
     mutationError,
     () => dispatch(clearProjectsMutation()),
-    "Não foi possível atribuir a avaliação. Tente novamente.",
+    activeDialog === "evaluation" ? "Não foi possível salvar a avaliação. Tente novamente." : "Não foi possível atribuir a avaliação. Tente novamente.",
   );
   const membersErrorSnackbar = useApiError(
     membersError,
     () => setMembersError(null),
     "Não foi possível carregar os membros do Comitê. Tente novamente.",
   );
+  const availableEvaluation = !evaluationBlocked && currentEvaluation.status === 'succeeded' && canDecideEvaluation(currentEvaluation.data, selectedProject, user) ? currentEvaluation.data : null;
   const downloadSuccessOpen = Boolean(
     downloadedFilename && downloadedFilename !== dismissedDownloadFilename,
   );
@@ -579,6 +634,23 @@ export function Projects() {
         downloadLoading={downloadLoading}
         onDownload={handleDownloadDocument}
         onClose={closeProjectDialog}
+      />
+      <ProjectEvaluationDialog
+        open={activeDialog === 'evaluation'}
+        evaluation={availableEvaluation}
+        loading={currentEvaluation.status === 'pending'}
+        saving={mutationLoading}
+        error={evaluationNotice ?? currentEvaluation.error?.message ?? mutationError?.message ?? (currentEvaluation.status === 'succeeded' && !availableEvaluation ? API_MESSAGES.operationFailed : null)}
+        onClose={closeEvaluationDialog}
+        onRetry={() => {
+          if (selectedProject?.projectVersionId) {
+            setEvaluationBlocked(false);
+            setEvaluationNotice(null);
+            dispatch(clearProjectsMutation());
+            void dispatch(getProjectEvaluation(selectedProject.projectVersionId));
+          }
+        }}
+        onSubmit={input => { void submitEvaluation(input); }}
       />
       <ProjectAssignmentDialog
         open={activeDialog === "assignment"}
