@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -52,5 +52,59 @@ describe('Prévia local do formulário', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
     expect(api.fetcher).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Etapas de início e revisão na prévia', () => {
+  function startFlow() {
+    const fetcher = vi.fn().mockImplementation(() => Promise.resolve(Response.json(null)));
+    vi.stubGlobal('fetch', fetcher);
+    render(<Provider store={configureStore({ reducer: rootReducer })}><MemoryRouter initialEntries={['/assistente/novo/projetos/novo']}><Routes><Route path="/assistente/novo/*" element={<AssistantRoutes />} /></Routes></MemoryRouter></Provider>);
+    return fetcher;
+  }
+
+  it('preserva título e texto importado ao navegar entre etapas, sem persistir nada', async () => {
+    const fetcher = startFlow();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
+
+    await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
+    await userEvent.click(screen.getByRole('tab', { name: 'Importar texto' }));
+    await userEvent.click(screen.getByRole('textbox', { name: /Texto completo do projeto/ }));
+    await userEvent.paste('Resumo do projeto colado pelo pesquisador.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Importar e continuar' }));
+    expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Título do projeto/ })).toHaveValue('Pesquisa piloto');
+    expect(screen.getByRole('textbox', { name: /Texto completo do projeto/ })).toHaveValue('Resumo do projeto colado pelo pesquisador.');
+    expect(fetcher.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
+  });
+
+  it('usa Sair na revisão, sem prometer salvamento, e verifica o texto importado', async () => {
+    startFlow();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('tab', { name: 'Importar texto' }));
+    await userEvent.click(screen.getByRole('textbox', { name: /Texto completo do projeto/ }));
+    await userEvent.paste('Resumo do projeto colado pelo pesquisador.');
+
+    await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: /Revisão/ }));
+    expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
+    const footer = document.querySelector('.step-navigation') as HTMLElement;
+    expect(within(footer).getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(within(footer).queryByRole('button', { name: 'Salvar e sair' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Executar lista de verificação' }));
+    expect(await screen.findByRole('region', { name: 'Resultado da verificação' })).toBeInTheDocument();
+  });
+
+  it('bloqueia a verificação quando o projeto ainda não tem conteúdo', async () => {
+    startFlow();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
+    await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: /Revisão/ }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Executar lista de verificação' }));
+    expect(screen.getByText('Não foi possível executar a verificação.')).toBeInTheDocument();
   });
 });

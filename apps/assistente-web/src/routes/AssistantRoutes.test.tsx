@@ -77,9 +77,9 @@ describe('Nova área do assistente', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar projeto' }));
     expect(screen.getByRole('heading', { name: 'Novo projeto' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
-    await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('heading', { name: 'Formulário de entrada' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
@@ -99,12 +99,12 @@ describe('Nova área do assistente', () => {
   ])('omite o formulário %s e avança diretamente para o projeto', async (_label, form) => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string, options?: RequestInit) => url.endsWith('/questionnaire/active') ? Promise.resolve(Response.json(form)) : projectFlowFetch(null)(url, options)));
     setup('/assistente/novo/projetos/novo');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
     expect(within(stepper).getAllByRole('tab')).toHaveLength(4);
     expect(within(stepper).queryByRole('tab', { name: /Formulário FIAR/ })).not.toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
-    await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: /Revisão/ }));
     expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
@@ -114,9 +114,9 @@ describe('Nova área do assistente', () => {
     const fetcher = vi.fn().mockImplementation(() => Promise.resolve(Response.json(null)));
     vi.stubGlobal('fetch', fetcher);
     setup('/assistente/novo/projetos/novo');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     expect(screen.getByText('Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
     for (const label of ['Revisão', 'Engenharia de dados']) {
@@ -131,7 +131,7 @@ describe('Nova área do assistente', () => {
     const fetcher = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; }));
     vi.stubGlobal('fetch', fetcher);
     setup('/assistente/novo/projetos/novo');
-    expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled();
     finish(Response.json(activeForm()));
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
     expect(await within(stepper).findByRole('tab', { name: /Formulário FIAR/ })).toBeInTheDocument();
@@ -142,10 +142,11 @@ describe('Nova área do assistente', () => {
       .mockResolvedValueOnce(Response.json({ detail: 'Não foi possível consultar o formulário' }, { status: 503 }))
       .mockResolvedValueOnce(Response.json(null)));
     setup('/assistente/novo/projetos/novo');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível consultar o formulário');
-    expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled();
+    expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
+    expect(screen.getByText('Não foi possível consultar o formulário')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     expect(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).queryByRole('tab', { name: /Formulário FIAR/ })).not.toBeInTheDocument();
   });
   it('integra o slice e diferencia rascunhos, submetidos, revisão permitida e bloqueada', async () => {

@@ -1,0 +1,30 @@
+.project-review__card > .MuiCardContent-root {
+  display: grid;
+  gap: var(--niar-spacing-md);
+}
+
+.project-review__title {
+  margin: 0;
+  font-size: var(--niar-font-size-subtitle);
+  font-weight: var(--niar-font-weight-semibold);
+  color: var(--niar-colors-brand-deep);
+}
+
+.project-review__text {
+  margin: 0;
+  font-size: var(--niar-font-size-body);
+  line-height: var(--niar-line-height-relaxed);
+}
+
+.project-review__hint,
+.project-review__count {
+  margin: 0;
+  color: var(--niar-colors-neutral-charcoal);
+  font-size: var(--niar-font-size-caption);
+}
+
+.project-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--niar-spacing-md);
+}
