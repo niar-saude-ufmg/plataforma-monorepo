@@ -45,7 +45,4 @@ export type ProjectWritingProps = {
 
   onGenerateSectionDraft: (sectionKey: string, sectionLabel: string) => Promise<unknown>;
 
-  onBackStep: () => void;
-  onReview: () => void;
-  onExit: () => void;
 }

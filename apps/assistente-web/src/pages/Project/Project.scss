@@ -10,6 +10,22 @@
 
 .assistant-next-page--project { padding-top: var(--niar-spacing-2xl); }
 .assistant-next-page--project:has(.project-writing) { max-width: 82rem; }
+.assistant-next-writing-navigation {
+  display: grid;
+  grid-template-columns: minmax(0, 192fr) minmax(0, 656fr) minmax(0, 416fr);
+  column-gap: var(--niar-spacing-xl);
+  padding-bottom: calc(var(--niar-spacing-3xl) + var(--niar-spacing-3xl) + var(--niar-spacing-xl));
+  > .step-navigation { grid-column: 2; }
+}
+@media (max-width: 1199px) {
+  .assistant-next-writing-navigation { grid-template-columns: 13rem minmax(0, 1fr); }
+}
+@media (max-width: 899px) {
+  .assistant-next-writing-navigation {
+    grid-template-columns: minmax(0, 1fr);
+    > .step-navigation { grid-column: 1; }
+  }
+}
 .assistant-next-page--project .assistant-next-project-card > .MuiCardContent-root { padding: var(--niar-spacing-2xl); }
 @media (max-width: 599px) { .assistant-next-page--project .assistant-next-project-card > .MuiCardContent-root { padding: var(--niar-spacing-md); } }
 

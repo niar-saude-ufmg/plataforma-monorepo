@@ -112,9 +112,6 @@ const buildProps = (
   }),
   onGeneralMessagesChange: vi.fn(),
   onGenerateSectionDraft: vi.fn().mockResolvedValue('texto gerado'),
-  onBackStep: vi.fn(),
-  onReview: vi.fn(),
-  onExit: vi.fn(),
   ...overrides,
 });
 

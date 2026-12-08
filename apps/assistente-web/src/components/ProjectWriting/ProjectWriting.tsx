@@ -6,7 +6,6 @@ import type {
 import { SectionEditor } from './SectionEditor';
 import { useId } from 'react';
 import { SectionDraftDialog } from '../SectionDraftDialog';
-import { StepNavigation } from '../StepNavigation';
 import './ProjectWriting.scss';
 
 
@@ -70,28 +69,6 @@ export function ProjectWriting(props: ProjectWritingProps) {
           />
         </div>
       </AssistantStepLayout.Content>
-      <AssistantStepLayout.Actions>
-        <StepNavigation
-          onBack={
-            activeIndex > 0
-              ? () => props.onSelectSection(props.preview.sections[activeIndex - 1].key)
-              : props.onBackStep
-          }
-          onNext={
-            activeIndex < total - 1
-              ? () => props.onSelectSection(props.preview.sections[activeIndex + 1].key)
-              : props.onReview
-          }
-          onExit={props.onExit}
-          exitLabel="Salvar e sair"
-          nextLabel={activeIndex < total - 1 ? 'Próxima seção' : 'Revisão'}
-          nextDescription={
-            activeIndex < total - 1
-              ? `Próxima seção: ${props.preview.sections[activeIndex + 1].label}`
-              : undefined
-          }
-        />
-      </AssistantStepLayout.Actions>
       <AssistantStepLayout.Aside>
         <Chat
           title="Assistente de seção"
@@ -99,7 +76,6 @@ export function ProjectWriting(props: ProjectWritingProps) {
           key={`intake:${activeSection.key}`}
           messages={sectionMessages}
           variant='fixed'
-          className="project-writing__section-chat"
           onMessagesChange={(messages) =>
             props.onSectionMessagesChange(activeSection.key, messages)
           }
@@ -125,6 +101,7 @@ export function ProjectWriting(props: ProjectWritingProps) {
     </AssistantStepLayout>
     <Chat
       title="Assistente geral"
+      className="project-writing__general-chat"
       subtitle="Conversa geral do projeto"
       messages={generalMessages}
       variant="floating"

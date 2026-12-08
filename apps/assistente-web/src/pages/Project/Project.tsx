@@ -180,6 +180,17 @@ export function Project() {
   const writingGeneration = useProjectWritingGeneration(generateSectionDraft);
   const stepConfig = PROJECT_STEP_CONFIG[currentStep.key];
   const StepContainer = stepConfig.unframed ? 'div' : Card;
+  const sectionIndex = Math.max(0, writingPreview.sections.findIndex(({ key }) => key === writingPreview.activeSectionKey));
+  const previousSection = writingPreview.sections[sectionIndex - 1];
+  const nextSection = writingPreview.sections[sectionIndex + 1];
+  const writingNavigation = currentStep.key === 'project' ? {
+    onBack: () => previousSection ? selectSection(previousSection.key) : void goTo(steps[Math.max(0, activeStep - 1)].key),
+    onNext: () => nextSection ? selectSection(nextSection.key) : void goTo('review'),
+    nextLabel: nextSection ? 'Próxima seção' : 'Revisão',
+    nextDescription: nextSection ? `Próxima seção: ${nextSection.label}` : undefined,
+    exitLabel: 'Salvar e sair',
+    onExit: () => navigate(newAssistantRoute('/projetos')),
+  } : {};
 
   return <div className="assistant-next-page assistant-next-page--project">
     <PageIntro
@@ -222,9 +233,6 @@ export function Project() {
                     onSectionMessagesChange={updateSectionMessages}
                     onSendGeneralMessage={sendGeneralMessage}
                     onGeneralMessagesChange={updateGeneralMessages}
-                    onBackStep={() => void goTo(steps[Math.max(0, activeStep - 1)].key)}
-                    onReview={() => void goTo('review')}
-                    onExit={() => navigate(newAssistantRoute('/projetos'))}
                     onGenerateSectionDraft={writingGeneration.generateDraft}
                   />
                 }
@@ -233,10 +241,10 @@ export function Project() {
               </div>}
       </div>
     </StepContainer>
-    {!stepConfig.ownsNavigation && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
+    {!stepConfig.ownsNavigation && <div className={currentStep.key === 'project' ? 'assistant-next-writing-navigation' : undefined}><StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
       onBack={() => activeStep === 0 ? navigate(newAssistantRoute('/projetos')) : void goTo(steps[activeStep - 1].key)}
       onSaveAndExit={session && !readOnly ? () => { void (async () => { try { await updateLocalDraft(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}
-      onNext={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} />}
+      onNext={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} {...writingNavigation} /></div>}
 
   </div>;
 }

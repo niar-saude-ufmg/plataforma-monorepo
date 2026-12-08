@@ -20,7 +20,7 @@ export function chatSurfaceStyles(
     color: niar.colors.text.body,
     border: `${niar.borderWidth.default} solid ${niar.colors.border}`,
     borderRadius: niar.radius.medium,
-    width: floating ? 440 : "100%",
+    width: floating ? "var(--niar-chat-width, 440px)" : "100%",
     height: floating && state === "minimized" ? "auto" : "var(--niar-chat-height, 640px)",
     ...(floating && {
       position: "fixed",

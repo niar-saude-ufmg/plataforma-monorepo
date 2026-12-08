@@ -4,7 +4,7 @@
 }
 
 .project-writing__editor { flex: 1; }
-.project-writing__section-chat { --niar-chat-height: 30rem; }
+.project-writing__general-chat { --niar-chat-width: 360px; }
 .project-writing__editor-input { flex: 1; align-items: stretch; }
 .project-writing__editor-textarea { flex: 1; }
 
@@ -38,12 +38,11 @@
   padding: 0;
 }
 .project-writing {
-  padding-bottom: calc(var(--niar-spacing-3xl) + var(--niar-spacing-3xl) + var(--niar-spacing-xl));
 
   .assistant-step-layout:has(> .assistant-step-layout__navigation):has(> .assistant-step-layout__aside) {
     grid-template-columns: minmax(0, 192fr) minmax(0, 656fr) minmax(0, 416fr);
     column-gap: var(--niar-spacing-xl);
-    grid-template-areas: "navigation content aside" "actions actions actions";
+    grid-template-areas: "navigation content aside";
   }
 
   .assistant-step-layout__content {
