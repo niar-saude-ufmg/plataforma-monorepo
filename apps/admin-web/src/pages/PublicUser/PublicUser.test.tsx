@@ -179,20 +179,20 @@ describe('PublicUser', () => {
     expect(locationAssignMock).toHaveBeenCalledWith(APP_ROUTES.salaSegura);
   });
 
-  it('exibe erro de campo devolvido pelo backend', async () => {
+  it('exibe o erro de negócio somente no Snackbar', async () => {
     const apiError: UserApiError = {
       message: 'Este e-mail já está cadastrado.',
       status: 409,
       fieldErrors: { email: 'Este e-mail já está cadastrado.' },
     };
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
-      error: 'User with this email already exists',
+      error: 'Este e-mail já está cadastrado.',
     }), { status: apiError.status }));
 
     renderPublicUser();
     await fillForm();
 
-    expect(await screen.findAllByText('Este e-mail já está cadastrado.')).toHaveLength(2);
+    expect(await screen.findAllByText('Este e-mail já está cadastrado.')).toHaveLength(1);
     expect(screen.getByTestId('global-snackbar').closest('.form-card-body')).toBeNull();
   });
 

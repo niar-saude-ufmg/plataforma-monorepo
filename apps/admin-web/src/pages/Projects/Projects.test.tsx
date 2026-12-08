@@ -495,7 +495,7 @@ describe("Projects — estados e tabela", () => {
     fetchMock.mockResolvedValue(jsonResponse({ error: "Falha" }, 500));
     renderProjects();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Erro no servidor. Tente novamente.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Falha");
     await userEvent.click(screen.getByRole("button", { name: "Fechar erro" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -577,7 +577,7 @@ describe("Projects — estados e tabela", () => {
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Você não tem acesso a este documento.",
+      "Acesso negado",
     );
   });
 
@@ -874,7 +874,7 @@ describe("Projects — atribuição de avaliação", () => {
     const row = await screen.findByTestId("project-row-42");
     await user.click(within(row).getByRole("button", { name: "Atribuir" }));
 
-    expect(await screen.findByText("Erro no servidor. Tente novamente.")).toBeInTheDocument();
+    expect(await screen.findByText("Não foi possível concluir a operação. Tente novamente.")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Atribuir projeto" })).toBeInTheDocument();
   });
 
@@ -964,7 +964,7 @@ describe("Projects — atribuição de avaliação", () => {
     await user.selectOptions(memberSelect, "12");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
-    expect(await screen.findByText("Esta avaliação já foi atribuída. A lista foi atualizada.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta versão já possui uma avaliação atribuída")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Atribuir projeto" })).toBeInTheDocument();
     expect(memberSelect).toHaveValue("12");
     await waitFor(() => expect(projectCalls().length).toBeGreaterThanOrEqual(2));

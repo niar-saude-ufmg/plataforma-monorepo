@@ -1,8 +1,9 @@
-import type { ApiError } from "../../types/api.types";
+import { requestJson, requestDownload } from '../api/api.service';
+
 import type {
   AssignedProjectEvaluation,
   AssignProjectEvaluationInput,
-  EvaluationStatus,
+  EvaluateProjectInput,
   ProjectListPagination,
   Project,
   ProjectDocument,
@@ -11,14 +12,9 @@ import type {
   ProjectListResponse,
   ProjectStatusEntry,
   ResearcherSummary,
-} from "../../types/project.types";
-import { getAdminApiBaseUrl } from "../auth/auth.service";
-import { ACCESS_TOKEN_STORAGE_KEY } from "@niar/auth";
-import {
-  getFilenameFromContentDisposition,
-  type DownloadedFile,
-} from "../../utils/download-file";
+} from '../../types/project.types';
 
+import { type DownloadedFile } from '../../utils/download-file';
 
 export function toResearcher(raw: any): ResearcherSummary {
   return {
@@ -51,6 +47,8 @@ export function toDocument(raw: any): ProjectDocument {
 export function toEvaluation(raw: any): ProjectEvaluation {
   return {
     id: raw.id,
+    projectVersionId: raw.project_version_id,
+    assignedToUserId: raw.assigned_to_user_id,
     versionNumber: raw.version_number,
     status: raw.status,
     justification: raw.justification,
@@ -83,7 +81,7 @@ export function toProject(raw: any): Project {
   return project;
 }
 
-const toEvaluationUser = (raw: any): AssignedProjectEvaluation["assignedTo"] =>
+const toEvaluationUser = (raw: any): AssignedProjectEvaluation['assignedTo'] =>
   raw
     ? {
         userId: raw.user_id,
@@ -131,41 +129,32 @@ export function toProjectListPagination(raw: any): ProjectListPagination {
   };
 }
 
-function authHeaders(): HeadersInit {
-  const token = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 export async function getProjectsRequest(
   params: ProjectListParams = {},
 ): Promise<ProjectListResponse> {
   const query = new URLSearchParams();
-  if (params.page !== undefined) query.set("page", String(params.page));
-  if (params.pageSize !== undefined) query.set("page_size", String(params.pageSize));
-  if (params.status) query.set("status", params.status);
-  if (params.evaluationStatus) query.set("evaluation_status", params.evaluationStatus);
-  if (params.submittedFrom) query.set("submitted_from", params.submittedFrom);
-  if (params.submittedTo) query.set("submitted_to", params.submittedTo);
-  if (params.updatedFrom) query.set("updated_from", params.updatedFrom);
-  if (params.updatedTo) query.set("updated_to", params.updatedTo);
-  if (params.versionNumber !== undefined) query.set("version_number", String(params.versionNumber));
-  if (params.documentType) query.set("document_type", params.documentType);
-  if (params.hasDocument !== undefined) query.set("has_document", String(params.hasDocument));
-  if (params.search) query.set("search", params.search);
-  if (params.orderBy) query.set("order_by", params.orderBy);
-  if (params.orderDirection) query.set("order_direction", params.orderDirection);
+  if (params.page !== undefined) query.set('page', String(params.page));
+  if (params.pageSize !== undefined) query.set('page_size', String(params.pageSize));
+  if (params.status) query.set('status', params.status);
+  if (params.evaluationStatus) query.set('evaluation_status', params.evaluationStatus);
+  if (params.submittedFrom) query.set('submitted_from', params.submittedFrom);
+  if (params.submittedTo) query.set('submitted_to', params.submittedTo);
+  if (params.updatedFrom) query.set('updated_from', params.updatedFrom);
+  if (params.updatedTo) query.set('updated_to', params.updatedTo);
+  if (params.versionNumber !== undefined) query.set('version_number', String(params.versionNumber));
+  if (params.documentType) query.set('document_type', params.documentType);
+  if (params.hasDocument !== undefined) query.set('has_document', String(params.hasDocument));
+  if (params.search) query.set('search', params.search);
+  if (params.orderBy) query.set('order_by', params.orderBy);
+  if (params.orderDirection) query.set('order_direction', params.orderDirection);
 
   const queryString = query.toString();
-  const url = `${getAdminApiBaseUrl()}/projects${queryString ? `?${queryString}` : ""}`;
+  const url = `/projects${queryString ? `?${queryString}` : ''}`;
 
-  const response = await fetch(url, { headers: authHeaders() });
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => undefined);
-    throw await normalizeProjectApiError(response.status, body);
-  }
-
-  const body = await response.json();
+  const body = await requestJson<{
+    items: Parameters<typeof toProject>[0][];
+    pagination: Parameters<typeof toProjectListPagination>[0];
+  }>(url);
   return {
     items: body.items.map(toProject),
     pagination: toProjectListPagination(body.pagination),
@@ -173,169 +162,68 @@ export async function getProjectsRequest(
 }
 
 export async function getProjectRequest(projectId: number): Promise<Project> {
-  const response = await fetch(
-    `${getAdminApiBaseUrl()}/projects/${projectId}`,
-    { headers: authHeaders() },
-  );
-
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => undefined);
-    throw await normalizeProjectApiError(response.status, body);
-  }
-
-  const body = await response.json();
-  return toProject(body);
+  return toProject(await requestJson<Parameters<typeof toProject>[0]>(`/projects/${projectId}`));
 }
 
-export async function downloadProjectDocumentRequest(
+export function downloadProjectDocumentRequest(
   projectId: number,
   documentId: number,
 ): Promise<DownloadedFile> {
-  let response: Response;
-
-  try {
-    response = await fetch(
-      `${getAdminApiBaseUrl()}/projects/${projectId}/documents/${documentId}/download`,
-      { headers: authHeaders() },
-    );
-  } catch {
-    throw normalizeProjectDocumentApiError("FETCH_ERROR");
-  }
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => undefined);
-    throw normalizeProjectDocumentApiError(response.status, body);
-  }
-
-  return {
-    blob: await response.blob(),
-    filename: getFilenameFromContentDisposition(
-      response.headers.get("Content-Disposition"),
-      `documento-projeto-${projectId}-${documentId}`,
-    ),
-  };
-}
-
-const apiErrorMessage = (body: unknown): string | undefined =>
-  typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
-    ? body.error
-    : undefined;
-
-export function normalizeProjectAssignmentApiError(
-  status: number | string,
-  body?: unknown,
-): ApiError {
-  const numericStatus = typeof status === "number" ? status : undefined;
-  const message = apiErrorMessage(body);
-
-  if (numericStatus === 400) {
-    return { status: 400, message: message ?? "Selecione um membro ativo do Comitê." };
-  }
-  if (numericStatus === 401) {
-    return { status: 401, message: "Sessão expirada. Faça login novamente." };
-  }
-  if (numericStatus === 403) {
-    return { status: 403, message: message ?? "Você não tem permissão para atribuir esta avaliação." };
-  }
-  if (numericStatus === 404) {
-    return { status: 404, message: message ?? "Versão do projeto não encontrada." };
-  }
-  if (numericStatus === 409) {
-    return {
-      status: 409,
-      message: "Esta avaliação já foi atribuída. A lista foi atualizada.",
-    };
-  }
-
-  return {
-    status: numericStatus,
-    message: "Não foi possível atribuir a avaliação. Tente novamente.",
-  };
+  return requestDownload(
+    `/projects/${projectId}/documents/${documentId}/download`,
+    `documento-projeto-${projectId}-${documentId}`,
+  );
 }
 
 export async function assignProjectEvaluationRequest(
   input: AssignProjectEvaluationInput,
 ): Promise<AssignedProjectEvaluation> {
-  let response: Response;
-
-  try {
-    response = await fetch(
-      `${getAdminApiBaseUrl()}/project-versions/${input.projectVersionId}/evaluation`,
+  return toAssignedProjectEvaluation(
+    await requestJson<Parameters<typeof toAssignedProjectEvaluation>[0]>(
+      `/project-versions/${input.projectVersionId}/evaluation`,
       {
-        method: "POST",
-        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        method: 'POST',
         body: JSON.stringify(
           input.assignedToUserId === undefined
             ? {}
             : { assigned_to_user_id: input.assignedToUserId },
         ),
       },
-    );
-  } catch {
-    throw normalizeProjectAssignmentApiError("FETCH_ERROR");
-  }
-
-  const body = await response.json().catch(() => undefined);
-  if (!response.ok) {
-    throw normalizeProjectAssignmentApiError(response.status, body);
-  }
-
-  return toAssignedProjectEvaluation(body);
+    ),
+  );
 }
 
-export function normalizeProjectDocumentApiError(
-  status: number | string,
-  _body?: unknown,
-): ApiError {
-  const numericStatus = typeof status === "number" ? status : undefined;
-
-  if (numericStatus === 401) {
-    return { status: 401, message: "Sessão expirada. Faça login novamente." };
-  }
-  if (numericStatus === 403) {
-    return { status: 403, message: "Você não tem acesso a este documento." };
-  }
-  if (numericStatus === 404) {
-    return { status: 404, message: "Documento do projeto não encontrado." };
-  }
-  if (numericStatus === 500) {
-    return { status: 500, message: "Erro no servidor. Tente novamente." };
-  }
-
-  return {
-    status: numericStatus,
-    message: "Não foi possível baixar o documento do projeto. Tente novamente.",
-  };
+export async function getProjectEvaluationRequest(
+  projectVersionId: number,
+): Promise<AssignedProjectEvaluation> {
+  return toAssignedProjectEvaluation(
+    await requestJson<Parameters<typeof toAssignedProjectEvaluation>[0]>(
+      `/project-versions/${projectVersionId}/evaluation`,
+    ),
+  );
 }
-
-export function normalizeProjectApiError(
-  status: number | string,
-  body: unknown,
-): ApiError {
-  const numericStatus = typeof status === "number" ? status : undefined;
-
-  if (numericStatus === 401) {
-    return { status: 401, message: "Sessão expirada. Faça login novamente." };
-  }
-  if (numericStatus === 403) {
-    return { status: 403, message: "Você não tem acesso a estes projetos." };
-  }
-  if (numericStatus === 404) {
-    return { status: 404, message: "Projeto não encontrado." };
-  }
-  if (numericStatus === 400 || numericStatus === 422) {
-    return {
-      status: numericStatus,
-      message: "Revise os parâmetros da consulta.",
-    };
-  }
-  if (numericStatus === 500) {
-    return { status: 500, message: "Erro no servidor. Tente novamente." };
-  }
-
-  return {
-    status: numericStatus,
-    message: "Não foi possível carregar os projetos. Tente novamente.",
-  };
+export async function evaluateProjectRequest(
+  input: EvaluateProjectInput,
+): Promise<AssignedProjectEvaluation> {
+  return toAssignedProjectEvaluation(
+    await requestJson<Parameters<typeof toAssignedProjectEvaluation>[0]>(
+      `/project-versions/${input.projectVersionId}/evaluation`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          evaluation_id: input.evaluationId,
+          status: input.status,
+          ...(input.justification !== undefined ? { justification: input.justification } : {}),
+          ...(input.status === 'report_approved'
+            ? {
+                certification_decision: input.certificationDecision,
+                ...(input.certificationDecision === 'not_granted'
+                  ? { certification_reason: input.certificationReason }
+                  : {}),
+              }
+            : {}),
+        }),
+      },
+    ),
+  );
 }

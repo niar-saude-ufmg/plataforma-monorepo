@@ -286,9 +286,9 @@ describe('Specialties', () => {
     await user.click(form.getByRole('button', { name: 'Salvar' }));
     expect(form.getByRole('button', { name: 'Salvando…' })).toBeDisabled();
     expect(form.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
-    act(() => rejectMutation({ message: 'Nome duplicado', fieldErrors: { name: 'Nome já utilizado.' } }));
+    act(() => rejectMutation({ message: 'Nome duplicado' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Nome duplicado');
-    expect(await form.findByText('Nome já utilizado.')).toBeInTheDocument();
+    expect(form.queryByText('Nome já utilizado.')).not.toBeInTheDocument();
     expect(form.getByLabelText(/Nome/)).toHaveValue('Epidemiologia');
     expect(form.getByRole('button', { name: 'Salvar' })).toBeEnabled();
     expect(serviceMocks.listSpecialties).toHaveBeenCalledTimes(1);
