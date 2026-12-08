@@ -444,7 +444,7 @@ describe('Perfil — edição, senha e download', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Este e-mail já está em uso por outro usuário.'),
+      expect(screen.getByRole('alert')).toHaveTextContent('E-mail já utilizado por outro usuário'),
     );
   });
 
@@ -528,7 +528,7 @@ describe('Perfil — edição, senha e download', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Este e-mail já está em uso por outro usuário.'),
+      expect(screen.getByRole('alert')).toHaveTextContent('E-mail já utilizado por outro usuário'),
     );
   });
 
@@ -561,7 +561,7 @@ describe('Perfil — edição, senha e download', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Baixar' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Você não tem acesso a este documento.'),
+      expect(screen.getByRole('alert')).toHaveTextContent('Acesso negado'),
     );
   });
 

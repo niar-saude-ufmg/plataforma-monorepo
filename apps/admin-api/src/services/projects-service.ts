@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { basename } from "node:path";
 import { resolveProjectDocumentPath } from "../storage/project-document-storage.js";
 import { AppError } from "../errors/app-error.js";
@@ -73,6 +74,7 @@ const toProjectResponse = (project: ProjectRecord, currentUser: AuthenticatedUse
       [...version.evaluations].reverse().map((evaluation) => ({
         id: evaluation.id,
         project_version_id: version.id,
+        assigned_to_user_id: evaluation.assignedToUserId,
         round_number: evaluation.roundNumber,
         delivery_number: evaluation.deliveryNumber,
         certification_decision: evaluation.certificationDecision,
@@ -91,7 +93,7 @@ const toProjectResponse = (project: ProjectRecord, currentUser: AuthenticatedUse
 
 const assertResearcherFilterAllowed = (researcherId: number | undefined, currentUser: AuthenticatedUser) => {
   if (currentUser.role === "researcher" && researcherId !== undefined && researcherId !== currentUser.id) {
-    throw new AppError("Pesquisador só pode consultar os próprios projetos", 403);
+    throw new AppError(API_MESSAGES.ownProjectsOnly, 403);
   }
 };
 
@@ -99,7 +101,7 @@ const toRepositoryFilter = (query: ListProjectsQuery, currentUser: Authenticated
   assertResearcherFilterAllowed(query.researcher_id, currentUser);
 
   if (currentUser.role !== "admin" && query.document_type && !AVAILABLE_DOCUMENT_TYPES.includes(query.document_type)) {
-    throw new AppError("Este tipo de documento não está disponível para o perfil autenticado", 403);
+    throw new AppError(API_MESSAGES.documentTypeForbidden, 403);
   }
 
   const documentType =
@@ -147,21 +149,21 @@ export const projectsService = {
       projectId,
       currentUser.role === "researcher" ? currentUser.id : undefined
     );
-    if (!project) throw new AppError("Projeto não encontrado", 404);
+    if (!project) throw new AppError(API_MESSAGES.projectNotFound, 404);
     return toProjectResponse(project, currentUser);
   },
 
   getDocumentsArchive: async (projectId: number, documentIds: number[], currentUser: AuthenticatedUser) => {
     const project = await projectsRepository.findById(projectId, currentUser.role === "researcher" ? currentUser.id : undefined);
-    if (!project) throw new AppError("Projeto não encontrado", 404);
+    if (!project) throw new AppError(API_MESSAGES.projectNotFound, 404);
     const available = new Map(project.versions.flatMap((version) => version.documents.map((document) =>
       [document.id, { document, versionNumber: version.versionNumber }] as const
     )));
     const selected = documentIds.map((id) => {
       const item = available.get(id);
-      if (!item) throw new AppError("Documento não encontrado neste projeto", 404);
+      if (!item) throw new AppError(API_MESSAGES.projectDocumentNotFound, 404);
       if (currentUser.role !== "admin" && !AVAILABLE_DOCUMENT_TYPES.includes(item.document.documentType)) {
-        throw new AppError("Este tipo de documento não está disponível para o perfil autenticado", 403);
+        throw new AppError(API_MESSAGES.documentTypeForbidden, 403);
       }
       return item;
     });
@@ -181,10 +183,10 @@ export const projectsService = {
       documentId,
       currentUser.role === "researcher" ? currentUser.id : undefined
     );
-    if (!document) throw new AppError("Documento não encontrado", 404);
+    if (!document) throw new AppError(API_MESSAGES.documentNotFound, 404);
 
     if (currentUser.role !== "admin" && !AVAILABLE_DOCUMENT_TYPES.includes(document.documentType)) {
-      throw new AppError("Este tipo de documento não está disponível para o perfil autenticado", 403);
+      throw new AppError(API_MESSAGES.documentTypeForbidden, 403);
     }
 
     const filePath = await resolveProjectDocumentPath(document.storagePath);

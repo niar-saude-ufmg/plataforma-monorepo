@@ -5,17 +5,25 @@ import { reconcileQuestionnaireAnswers } from '@niar/shared';
 import type { ProjectQuestionnaireResponse, QuestionnaireDraftAnswersInput } from '@niar/contracts';
 import { Alert, Button, Card, PageIntro, Stepper } from '@niar/ui';
 import { ProjectStart, type ProjectStartSource } from '../../components/ProjectStart';
+import type { ChatMessage } from '@niar/ui';
+import { ProjectStart } from '../../components/ProjectStart';
 import { ProjectWriting } from '../../components/ProjectWriting';
 import { ProjectReview } from '../../components/ProjectReview';
 import { DataEngineering } from '../../components/DataEngineering';
 import { StepNavigation } from '../../components/StepNavigation';
 import { ProjectQuestionnaire } from '../../components/ProjectQuestionnaire';
+import type { WritingChats, WritingPreview } from '../../components/ProjectWriting/ProjectWriting.types';
 import { newAssistantRoute } from '../../routes/assistant-routes';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire } from '../../store/projects/projects.api';
 import { selectActiveProjectQuestionnaire, selectProjectQuestionnaireOperation } from '../../store/projects/projects.selectors';
 import type { WizardSession } from '../../types/assistant.types';
 import { toApiError } from '../../services/http';
+
+import { projectWritingFixture } from '../../components/ProjectWriting/ProjectWriting.fixtures';
+import { useProjectWritingGeneration } from '../../hooks/use-project-writing/use-project-writing';
+import { PROJECT_STEP_CONFIG } from './Project.steps';
+
 
 const PROJECT_STEPS = [
   { key: 'start', label: 'Início' }, { key: 'questionnaire', label: 'Formulário FIAR' },
@@ -44,6 +52,14 @@ export function Project() {
   const saving = false;
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [generalChatOpen, setGeneralChatOpen] = useState(false);
+  const [writingPreview, setWritingPreview] = useState<WritingPreview>(
+    projectWritingFixture,
+  );
+  const [writingChats, setWritingChats] = useState<WritingChats>({
+    sections: {},
+    general: [],
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -106,28 +122,106 @@ export function Project() {
     try { await updateLocalDraft(next); setActiveKey(next); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
   };
 
-  // A etapa de início traz a própria navegação dentro do cartão, como no Figma.
-  const navigation = currentStep.key === 'questionnaire' || currentStep.key === 'start' ? null
-    : <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
-        nextLabel={currentStep.key === 'review' ? 'Continuar' : undefined}
-        nextDescription={currentStep.key === 'review' && steps[activeStep + 1] ? `Próxima etapa: ${steps[activeStep + 1].label}` : undefined}
-        onBack={() => activeStep === 0 ? navigate(newAssistantRoute('/projetos')) : void goTo(steps[activeStep - 1].key)}
-        onExit={currentStep.key === 'review' ? () => navigate(newAssistantRoute('/projetos')) : undefined}
-        onSaveAndExit={currentStep.key !== 'review' && session && !readOnly ? () => { void (async () => { try { await updateLocalDraft(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}
-        onNext={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} />;
+  const selectSection = (key: string) =>
+    setWritingPreview((current) => ({ ...current, activeSectionKey: key }));
 
-  const header = <>
-    <PageIntro title={currentStep.key === 'questionnaire' ? 'Formulário FIAR' : session ? title || 'Projeto' : 'Novo projeto'} description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
+  const changeSection = (key: string, value: string) =>
+    setWritingPreview((current) => ({
+      ...current,
+      values: { ...current.values, [key]: value },
+    }));
+
+  const updateSectionMessages = (sectionKey: string, messages: ChatMessage[]) =>
+    setWritingChats((current) => ({
+      ...current,
+      sections: {
+        ...current.sections,
+        [sectionKey]: messages,
+      },
+    }));
+
+  const sendSectionMessage = async (
+    sectionKey: string,
+    content: string,
+  ): Promise<ChatMessage> => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    return {
+      id: `intake-${sectionKey}-${Date.now()}`,
+      role: 'assistant',
+      content: `Resposta simulada sobre "${sectionKey}": ${content}`,
+      channel: 'intake',
+      section_key: sectionKey,
+      created_at: new Date().toISOString(),
+    };
+  };
+
+  const updateGeneralMessages = (messages: ChatMessage[]) =>
+    setWritingChats((current) => ({ ...current, general: messages }));
+
+  const sendGeneralMessage = async (content: string): Promise<ChatMessage> => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    return {
+      id: `advisory-${Date.now()}`,
+      role: 'assistant',
+      content: `Resposta geral simulada para: ${content}`,
+      channel: 'advisory',
+      section_key: null,
+      created_at: new Date().toISOString(),
+    };
+  };
+
+  const generateSectionDraft = async (sectionKey: string): Promise<string> => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    const hasText = Boolean(writingPreview.values[sectionKey]?.trim());
+    const hasMessages = (writingChats.sections[sectionKey]?.length ?? 0) > 0;
+
+    if (!hasText && !hasMessages) {
+      throw new Error(
+        'Não há contexto suficiente para gerar esta seção. Preencha o texto da seção ou converse com o assistente sobre ela antes de gerar.'
+      );
+    }
+
+    return `Sugestão de texto gerada automaticamente para a seção "${sectionKey}", com base no conteúdo e na conversa existentes.`;
+  };
+
+  const writingGeneration = useProjectWritingGeneration(generateSectionDraft);
+  const stepConfig = PROJECT_STEP_CONFIG[currentStep.key];
+  const StepContainer = stepConfig.unframed ? 'div' : Card;
+  const sectionIndex = Math.max(0, writingPreview.sections.findIndex(({ key }) => key === writingPreview.activeSectionKey));
+  const previousSection = writingPreview.sections[sectionIndex - 1];
+  const nextSection = writingPreview.sections[sectionIndex + 1];
+  const writingNavigation = currentStep.key === 'project' ? {
+    onBack: () => previousSection ? selectSection(previousSection.key) : void goTo(steps[Math.max(0, activeStep - 1)].key),
+    onNext: () => nextSection ? selectSection(nextSection.key) : void goTo('review'),
+    nextLabel: nextSection ? 'Próxima seção' : 'Revisão',
+    nextDescription: nextSection ? `Próxima seção: ${nextSection.label}` : undefined,
+    exitLabel: 'Salvar e sair',
+    onExit: () => navigate(newAssistantRoute('/projetos')),
+  } : {};
+  // A revisão não salva nada; o rodapé sai com Sair e Continuar.
+  const reviewNavigation = currentStep.key === 'review' ? {
+    nextLabel: 'Continuar',
+    nextDescription: steps[activeStep + 1] ? `Próxima etapa: ${steps[activeStep + 1].label}` : undefined,
+    onSaveAndExit: undefined,
+    onExit: () => navigate(newAssistantRoute('/projetos')),
+  } : {};
+
+  return <div className="assistant-next-page assistant-next-page--project">
+    <PageIntro
+      title={
+        stepConfig.title ?? (session ? title || 'Projeto' : 'Novo projeto')
+      }
+      description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
     <div className="assistant-next-project-stepper">
       <Stepper variant="clickable" aria-label="Etapas do projeto" activeStep={activeStep}
         steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: loading }))}
         onStepChange={(index) => { void goTo(steps[index].key); }} />
     </div>
-    {!loading && <Alert severity="info" role="status">Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.</Alert>}
     {(error || formError) && <Alert severity="error" action={formError || (id && !session) ? <Button size="small" onClick={() => setRetry((value) => value + 1)}>Tentar novamente</Button> : undefined}>{error || formError}</Alert>}
-  </>;
-
-  const content = <>
+    <StepContainer {...(stepConfig.unframed ? {} : { variant: 'outlined' as const })} className={stepConfig.unframed ? undefined : 'assistant-next-project-card'}>
       <div id="assistant-next-project-step" aria-busy={loading || saving}>
         {loading ? <p role="status">Carregando o projeto e seu formulário...</p>
           : currentStep.key === 'questionnaire' && boundForm && answers
@@ -146,7 +240,26 @@ export function Project() {
                   onCancel={() => navigate(newAssistantRoute('/projetos'))}
                   onContinue={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} />}
                 {currentStep.key === 'questionnaire' && <Alert severity="info">Esta etapa está em desenvolvimento.</Alert>}
-                {currentStep.key === 'project' && <ProjectWriting />}
+                {currentStep.key === 'project' &&
+                  <ProjectWriting
+                    generalChatOpen={generalChatOpen}
+                    onMinimizeGeneralChat={() => setGeneralChatOpen(false)}
+                    onRestoreGeneralChat={() => setGeneralChatOpen(true)}
+                    generating={writingGeneration.generating}
+                    generationErrors={writingGeneration.generationErrors}
+                    draftPreview={writingGeneration.draftPreview}
+                    onDismissDraftPreview={writingGeneration.dismissDraftPreview}
+                    preview={writingPreview}
+                    chats={writingChats}
+                    onSelectSection={selectSection}
+                    onChangeSection={changeSection}
+                    onSendSectionMessage={sendSectionMessage}
+                    onSectionMessagesChange={updateSectionMessages}
+                    onSendGeneralMessage={sendGeneralMessage}
+                    onGeneralMessagesChange={updateGeneralMessages}
+                    onGenerateSectionDraft={writingGeneration.generateDraft}
+                  />
+                }
                 {currentStep.key === 'review' && <ProjectReview disabled={saving}
                   onReviewQuestionnaire={includeForm ? () => { void goTo('questionnaire'); } : undefined}
                   onReviewProject={() => { void goTo('project'); }}
@@ -155,12 +268,10 @@ export function Project() {
                 {currentStep.key === 'data_engineering' && <DataEngineering />}
               </div>}
       </div>
-    {navigation}
-  </>;
-
-  return <div className="assistant-next-page assistant-next-page--project">
-    {header}
-    {/* A revisão traz os próprios cartões; as demais etapas usam o cartão único. */}
-    {currentStep.key === 'review' ? content : <Card variant="outlined" className="assistant-next-project-card">{content}</Card>}
+    </StepContainer>
+    {!stepConfig.ownsNavigation && <div className={currentStep.key === 'project' ? 'assistant-next-writing-navigation' : undefined}><StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
+      onBack={() => activeStep === 0 ? navigate(newAssistantRoute('/projetos')) : void goTo(steps[activeStep - 1].key)}
+      onSaveAndExit={session && !readOnly ? () => { void (async () => { try { await updateLocalDraft(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}
+      onNext={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} {...writingNavigation} {...reviewNavigation} /></div>}
   </div>;
 }

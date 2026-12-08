@@ -1,0 +1,36 @@
+@use '@niar/ui/typography.scss' as typography;
+
+.project-template-form { display: grid; gap: var(--niar-spacing-2xl); min-width: 0; }
+.project-template-details { display: grid; grid-template-columns: minmax(0, .6fr) minmax(0, 1fr) minmax(0, 1.07fr); gap: var(--niar-spacing-2xl); align-items: start; }
+.project-template-details > *, .project-section-fields > * { min-width: 0; }
+.project-template-actions { display: flex; gap: var(--niar-spacing-md); flex-wrap: wrap; justify-content: flex-end; }
+.project-section-editor.MuiCard-root { min-width: 0; overflow: visible; }
+.project-section-editor.MuiCard-root > .MuiCardContent-root,
+.project-section-editor.MuiCard-root > .MuiCardContent-root:last-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--niar-spacing-2xl);
+  padding: var(--niar-spacing-xl);
+  min-width: 0;
+}
+.project-section-editor__content { display: grid; gap: var(--niar-spacing-xl); min-width: 0; }
+.project-template-subtitle { @include typography.typography-subtitle; margin: 0; color: var(--niar-colors-text-heading); }
+.project-section-fields { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: var(--niar-spacing-xl); }
+.project-section-actions { display: flex; flex-direction: column; justify-content: space-between; gap: var(--niar-spacing-2xl); }
+.project-section-actions--single { justify-content: flex-end; }
+.project-section-actions__group { display: flex; flex-direction: column; gap: var(--niar-spacing-md); }
+.project-template-icon-button.MuiButton-root {
+  min-width: var(--niar-spacing-3xl); width: var(--niar-spacing-3xl); height: var(--niar-spacing-3xl);
+  padding: 0; flex-shrink: 0;
+}
+.project-guidance-editor.MuiCard-root { min-width: 0; overflow: visible; }
+.project-guidance-editor.MuiCard-root > .MuiCardContent-root,
+.project-guidance-editor.MuiCard-root > .MuiCardContent-root:last-child { display: grid; gap: var(--niar-spacing-xl); padding: var(--niar-spacing-md); min-width: 0; }
+.project-guidance-editor__description { @include typography.typography-body; color: var(--niar-colors-text-body); margin: 0; }
+.project-guidance-editor__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--niar-spacing-2xl); min-width: 0; }
+.project-guidance-editor__actions { display: flex; gap: var(--niar-spacing-md); }
+@media (max-width: 640px) {
+  .project-template-details, .project-section-fields { grid-template-columns: minmax(0, 1fr); }
+  .project-section-editor.MuiCard-root > .MuiCardContent-root { gap: var(--niar-spacing-md); padding: var(--niar-spacing-md); }
+  .project-guidance-editor__row { grid-template-columns: minmax(0, 1fr); gap: var(--niar-spacing-md); }
+}

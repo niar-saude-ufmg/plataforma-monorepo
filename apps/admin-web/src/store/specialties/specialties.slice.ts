@@ -1,3 +1,4 @@
+import { API_MESSAGES } from '@niar/contracts';
 import { createSlice, isAnyOf, type PayloadAction } from '@reduxjs/toolkit';
 import type { AsyncStatus, MutationState, ResourceState } from '../../types/resource.types';
 import type {
@@ -7,7 +8,12 @@ import type {
   SpecialtyListPagination,
   SpecialtyMutationOperation,
 } from '../../types/specialty.types';
-import { createSpecialty, fetchSpecialties, updateSpecialty, updateSpecialtyStatus } from './specialties.api';
+import {
+  createSpecialty,
+  fetchSpecialties,
+  updateSpecialty,
+  updateSpecialtyStatus,
+} from './specialties.api';
 
 export type SpecialtiesStatus = AsyncStatus;
 
@@ -81,7 +87,9 @@ const specialtiesSlice = createSlice({
         state.list.error = null;
         state.list.filters = {
           ...(action.meta.arg?.query ? { query: action.meta.arg.query } : {}),
-          ...(action.meta.arg?.isActive !== undefined ? { isActive: action.meta.arg.isActive } : {}),
+          ...(action.meta.arg?.isActive !== undefined
+            ? { isActive: action.meta.arg.isActive }
+            : {}),
         };
         state.list.page = action.meta.arg?.page ?? 1;
         state.list.pageSize = action.meta.arg?.pageSize ?? DEFAULT_SPECIALTIES_PAGE_SIZE;
@@ -94,23 +102,31 @@ const specialtiesSlice = createSlice({
       })
       .addCase(fetchSpecialties.rejected, (state, action) => {
         state.list.status = 'failed';
-        state.list.error = action.payload ?? { message: 'Não foi possível carregar as especialidades.' };
+        state.list.error = action.payload ?? { message: API_MESSAGES.operationFailed };
       })
       .addMatcher(
         isAnyOf(createSpecialty.pending, updateSpecialty.pending, updateSpecialtyStatus.pending),
         (state, action) => {
           const operation = createSpecialty.pending.match(action)
             ? 'create'
-            : updateSpecialty.pending.match(action) ? 'update' : 'status';
+            : updateSpecialty.pending.match(action)
+              ? 'update'
+              : 'status';
           state.mutation = { operation, status: 'pending', error: null };
         },
       )
       .addMatcher(
-        isAnyOf(createSpecialty.fulfilled, updateSpecialty.fulfilled, updateSpecialtyStatus.fulfilled),
+        isAnyOf(
+          createSpecialty.fulfilled,
+          updateSpecialty.fulfilled,
+          updateSpecialtyStatus.fulfilled,
+        ),
         (state, action) => {
           const operation = createSpecialty.fulfilled.match(action)
             ? 'create'
-            : updateSpecialty.fulfilled.match(action) ? 'update' : 'status';
+            : updateSpecialty.fulfilled.match(action)
+              ? 'update'
+              : 'status';
           state.mutation = { operation, status: 'succeeded', error: null };
           state.selected = action.payload;
         },
@@ -120,11 +136,13 @@ const specialtiesSlice = createSlice({
         (state, action) => {
           const operation = createSpecialty.rejected.match(action)
             ? 'create'
-            : updateSpecialty.rejected.match(action) ? 'update' : 'status';
+            : updateSpecialty.rejected.match(action)
+              ? 'update'
+              : 'status';
           state.mutation = {
             operation,
             status: 'failed',
-            error: action.payload ?? { message: 'Não foi possível concluir a operação.' },
+            error: action.payload ?? { message: API_MESSAGES.operationFailed },
           };
         },
       );

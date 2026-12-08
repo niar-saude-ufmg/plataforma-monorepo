@@ -125,6 +125,11 @@ Exemplo de tradução dos controles e nomes acessíveis:
 
 Os eventos `onMinimize`, `onMaximize` e `onRestore` notificam ações da janela, sem exigir que a aplicação controle seu estado. Restaurar uma janela minimizada retorna ao tamanho que ela tinha anteriormente.
 
+### Draggable
+
+<Description of={Stories.Draggable} />
+<Canvas of={Stories.Draggable} />
+
 ### Exemplo de aplicação
 
 <Source dark language="tsx" code={`import { Chat } from "@niar/ui";
@@ -151,3 +156,5 @@ Quando `onSend` rejeita a Promise, o chat exibe uma mensagem de falha e a ação
 ### Acessibilidade
 
 A região utiliza o título como nome acessível, ou `aria-label` quando informado. Os controles têm nomes traduzíveis em `localeText`. Minimizar transfere o foco para restaurar; reabrir transfere o foco para o campo de mensagem. `disabled` impede compor e enviar mensagens.
+
+Quando `draggable` está habilitado, o cabeçalho entra na navegação por Tab. Com foco nele, use as setas esquerda/direita para mudar o lado sem arrastar. Os botões mantêm seus comportamentos próprios.

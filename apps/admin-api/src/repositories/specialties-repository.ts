@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { Prisma, prisma } from "@niar/database";
 import { AppError } from "../errors/app-error.js";
 
@@ -51,9 +52,7 @@ const buildWhere = (filter: Pick<SpecialtyListFilter, "query" | "isActive">): Pr
 const rethrowSpecialtyWriteError = (error: unknown): never => {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
     const target = String(error.meta?.target ?? "").toLowerCase();
-    const field = target.includes("code") ? "código" : "nome";
-
-    throw new AppError(`Já existe uma especialidade com este ${field}`, 409);
+    throw new AppError(target.includes("code") ? API_MESSAGES.specialtyCodeAlreadyExists : API_MESSAGES.specialtyNameAlreadyExists, 409);
   }
 
   throw error;

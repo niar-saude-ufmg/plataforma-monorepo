@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { NextFunction, Request, Response } from "express";
 import { AppError } from "../errors/app-error.js";
 import {
@@ -13,19 +14,19 @@ import { usersService } from "../services/users-service.js";
 
 const parseMultipartJsonField = (value: unknown, fieldName: string) => {
   if (typeof value !== "string") {
-    throw new AppError(`O campo ${fieldName} deve conter um JSON válido`, 400);
+    throw new AppError(API_MESSAGES.invalidMultipartJson(fieldName), 400);
   }
 
   try {
     return JSON.parse(value) as Record<string, unknown>;
   } catch {
-    throw new AppError(`O campo ${fieldName} deve conter um JSON válido`, 400);
+    throw new AppError(API_MESSAGES.invalidMultipartJson(fieldName), 400);
   }
 };
 
 const parseResearcherMultipartRequest = (request: Request) => {
   if (!request.file) {
-    throw new AppError("O documento do COEP é obrigatório", 400);
+    throw new AppError(API_MESSAGES.coepDocumentRequired, 400);
   }
 
   const profile = parseMultipartJsonField(request.body.profile, "profile");
@@ -51,7 +52,7 @@ const parseResearcherMultipartRequest = (request: Request) => {
 export const usersController = {
   updateStatus: async (request: Request, response: Response, next: NextFunction) => {
     try {
-      if (!request.user) throw new AppError('Não autenticado', 401);
+      if (!request.user) throw new AppError(API_MESSAGES.unauthenticated, 401);
       const { user_id } = userAuthEvaluationParamsSchema.parse(request.params);
       const data = updateUserStatusSchema.parse(request.body);
       response.json(await usersService.updateStatus(user_id, data, request.user));
@@ -62,7 +63,7 @@ export const usersController = {
   list: async (request: Request, response: Response, next: NextFunction) => {
     try {
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
 
       const query = listUsersQuerySchema.parse(request.query);
@@ -76,7 +77,7 @@ export const usersController = {
   detail: async (request: Request, response: Response, next: NextFunction) => {
     try {
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
 
       const { user_id } = userAuthEvaluationParamsSchema.parse(request.params);
@@ -100,7 +101,7 @@ export const usersController = {
   createResearcher: async (request: Request, response: Response, next: NextFunction) => {
     try {
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
       const data = parseResearcherMultipartRequest(request);
       const user = await usersService.createResearcher(data, request.file!, request.user.id);
@@ -113,7 +114,7 @@ export const usersController = {
   createCommitteeMember: async (request: Request, response: Response, next: NextFunction) => {
     try {
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
       const data = createCommitteeMemberSchema.parse(request.body);
       const user = await usersService.createCommitteeMember(data, request.user!.id);
@@ -126,7 +127,7 @@ export const usersController = {
   createAdministrator: async (request: Request, response: Response, next: NextFunction) => {
     try {
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
       const data = createAdministratorSchema.parse(request.body);
       const user = await usersService.createAdministrator(data, request.user!.id);
@@ -139,7 +140,7 @@ export const usersController = {
   createAuthEvaluation: async (request: Request, response: Response, next: NextFunction) => {
     try {
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
 
       const { user_id } = userAuthEvaluationParamsSchema.parse(request.params);
@@ -155,7 +156,7 @@ export const usersController = {
     try {
       const { user_id } = userAuthEvaluationParamsSchema.parse(request.params);
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
 
       const document = await usersService.getCoepDocument(user_id, request.user);

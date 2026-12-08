@@ -25,11 +25,11 @@ export function AssistantLayout() {
   return (
     <NiarProvider>
       <div className="assistant-next">
-        <PlatformLayout background="white" tabs={tabs} activeItem={activeItem} onItemChange={navigate}
-          actions={<>
+        <PlatformLayout background="white" tabs={tabs} activeItem={activeItem} onItemChange={navigate}>
+          <PlatformLayout.Actions>
             <Button variant="outlined" color="secondary" size="small" href={researcherPlatformRoute()}>Plataforma</Button>
             <Button variant="outlined" size="small" onClick={() => { logout(); navigate(APP_ROUTES.login, { replace: true }); }}>Sair</Button>
-          </>}>
+          </PlatformLayout.Actions>
           <Outlet />
         </PlatformLayout>
       </div>

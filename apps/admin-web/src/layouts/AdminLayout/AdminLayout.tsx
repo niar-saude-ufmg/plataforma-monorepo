@@ -32,19 +32,17 @@ export function AdminLayout() {
       tabs={navigation.map(({ label, path }) => ({ label, value: path }))}
       activeItem={activeItem}
       onItemChange={(path) => navigate(path)}
-      actions={
-        <>
-          {user.role === "researcher" && (
-            <Button variant="outlined" color="secondary" size="small" href={`${APP_ROUTES.assistant}/novo`}>
-              Assistente
-            </Button>
-          )}
-          <Button variant="outlined" size="small" onClick={handleLogout}>
-            Sair
-          </Button>
-        </>
-      }
     >
+      <PlatformLayout.Actions>
+        {user.role === "researcher" && (
+          <Button variant="outlined" color="secondary" size="small" href={`${APP_ROUTES.assistant}/novo`}>
+            Assistente
+          </Button>
+        )}
+        <Button variant="outlined" size="small" onClick={handleLogout}>
+          Sair
+        </Button>
+      </PlatformLayout.Actions>
       <Outlet />
     </PlatformLayout>
   );

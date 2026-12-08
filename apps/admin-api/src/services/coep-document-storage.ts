@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { constants } from "node:fs";
 import { access, mkdir, realpath, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -32,11 +33,11 @@ const sanitizeFilename = (filename: string) => {
   const sanitized = basename.replace(/[^\p{L}\p{N}._-]+/gu, "_");
 
   if (!sanitized || !sanitized.toLowerCase().endsWith(".pdf")) {
-    throw new AppError("O documento do COEP deve ser um arquivo PDF", 400);
+    throw new AppError(API_MESSAGES.coepPdfRequired, 400);
   }
 
   if (sanitized.length > 255) {
-    throw new AppError("O nome do documento do COEP é muito longo", 400);
+    throw new AppError(API_MESSAGES.coepFilenameTooLong, 400);
   }
 
   return sanitized;
@@ -48,15 +49,15 @@ export const storeCoepDocument = async (
   const filename = sanitizeFilename(file.originalname);
 
   if (file.mimetype !== "application/pdf") {
-    throw new AppError("O documento do COEP deve ser um arquivo PDF", 400);
+    throw new AppError(API_MESSAGES.coepPdfRequired, 400);
   }
 
   if (file.buffer.length === 0 || file.buffer.length > MAX_COEP_DOCUMENT_SIZE) {
-    throw new AppError("O documento do COEP deve ter entre 1 byte e 10 MB", 400);
+    throw new AppError(API_MESSAGES.coepFileSizeInvalid, 400);
   }
 
   if (file.buffer.subarray(0, 5).toString("ascii") !== "%PDF-") {
-    throw new AppError("O arquivo enviado não é um PDF válido", 400);
+    throw new AppError(API_MESSAGES.invalidPdf, 400);
   }
 
   const directory = path.join(getExportsDirectory(), "coep", "usuarios");
@@ -91,6 +92,6 @@ export const resolveStoredCoepDocument = async (storagePath: string) => {
     await access(filePath, constants.R_OK);
     return filePath;
   } catch {
-    throw new AppError("Documento do COEP não encontrado", 404);
+    throw new AppError(API_MESSAGES.coepDocumentNotFound, 404);
   }
 };

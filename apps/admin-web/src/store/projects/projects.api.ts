@@ -1,22 +1,23 @@
+import { toApiError } from '../../services/api/api.service';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import {
   assignProjectEvaluationRequest,
+  getProjectEvaluationRequest,
+  evaluateProjectRequest,
   getProjectsRequest,
   getProjectRequest,
   downloadProjectDocumentRequest,
-  normalizeProjectDocumentApiError,
-  normalizeProjectAssignmentApiError,
-  normalizeProjectApiError,
 } from '../../services/projects/projects.service';
 import { downloadBlob } from '../../utils/download-file';
 import type {
   AssignedProjectEvaluation,
   AssignProjectEvaluationInput,
+  EvaluateProjectInput,
   Project,
   ProjectListParams,
   ProjectListResponse,
 } from '../../types/project.types';
-import type { ApiError } from "../../types/api.types";
+import type { ApiError } from '../../types/api.types';
 
 // * prefix seguindo padrão usado em users.api.ts
 export const getProjects = createAsyncThunk<
@@ -27,32 +28,20 @@ export const getProjects = createAsyncThunk<
   try {
     return await getProjectsRequest(params);
   } catch (error) {
-    if (typeof error === 'object' && error !== null &&
-      'message' in error && typeof (error as { message: unknown }).message === "string" &&
-      "status" in error) {
-      return rejectWithValue(error as ApiError);
-    }
-
-    return rejectWithValue(normalizeProjectApiError('UNKNOWN_ERROR', undefined));
+    return rejectWithValue(toApiError(error));
   }
 });
 
-export const getProject = createAsyncThunk<
-  Project,
-  number,
-  { rejectValue: ApiError }
->("projects/getProject", async (projectId, { rejectWithValue }) => {
-  try {
-    return await getProjectRequest(projectId);
-  } catch (error) {
-    if (typeof error === 'object' && error !== null &&
-      'message' in error && typeof (error as { message: unknown }).message === "string" &&
-      "status" in error) {
-      return rejectWithValue(error as ApiError);
+export const getProject = createAsyncThunk<Project, number, { rejectValue: ApiError }>(
+  'projects/getProject',
+  async (projectId, { rejectWithValue }) => {
+    try {
+      return await getProjectRequest(projectId);
+    } catch (error) {
+      return rejectWithValue(toApiError(error));
     }
-    return rejectWithValue(normalizeProjectApiError("UNKNOWN_ERROR", undefined));
-  }
-});
+  },
+);
 
 export const assignProjectEvaluation = createAsyncThunk<
   AssignedProjectEvaluation,
@@ -62,16 +51,7 @@ export const assignProjectEvaluation = createAsyncThunk<
   try {
     return await assignProjectEvaluationRequest(input);
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'message' in error &&
-      typeof (error as { message: unknown }).message === 'string'
-    ) {
-      return rejectWithValue(error as ApiError);
-    }
-
-    return rejectWithValue(normalizeProjectAssignmentApiError('UNKNOWN_ERROR'));
+    return rejectWithValue(toApiError(error));
   }
 });
 
@@ -84,18 +64,36 @@ export const downloadProjectDocument = createAsyncThunk<
   { filename: string },
   DownloadProjectDocumentInput,
   { rejectValue: ApiError }
->("projects/downloadDocument", async ({ projectId, documentId }, { rejectWithValue }) => {
+>('projects/downloadDocument', async ({ projectId, documentId }, { rejectWithValue }) => {
   try {
     const file = await downloadProjectDocumentRequest(projectId, documentId);
     downloadBlob(file);
     return { filename: file.filename };
   } catch (error) {
-    if (typeof error === 'object' && error !== null &&
-      'message' in error && typeof (error as { message: unknown }).message === "string" &&
-      "status" in error) {
-      return rejectWithValue(error as ApiError);
-    }
+    return rejectWithValue(toApiError(error));
+  }
+});
 
-    return rejectWithValue(normalizeProjectDocumentApiError("UNKNOWN_ERROR"));
+export const getProjectEvaluation = createAsyncThunk<
+  AssignedProjectEvaluation,
+  number,
+  { rejectValue: ApiError }
+>('projects/getEvaluation', async (projectVersionId, { rejectWithValue }) => {
+  try {
+    return await getProjectEvaluationRequest(projectVersionId);
+  } catch (error) {
+    return rejectWithValue(toApiError(error));
+  }
+});
+
+export const evaluateProject = createAsyncThunk<
+  AssignedProjectEvaluation,
+  EvaluateProjectInput,
+  { rejectValue: ApiError }
+>('projects/evaluate', async (input, { rejectWithValue }) => {
+  try {
+    return await evaluateProjectRequest(input);
+  } catch (error) {
+    return rejectWithValue(toApiError(error));
   }
 });

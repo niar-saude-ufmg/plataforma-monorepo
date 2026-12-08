@@ -1,5 +1,7 @@
 import asyncio
 import json
+
+import pytest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -83,3 +85,46 @@ def test_extract_section_endpoint_does_not_persist_section_data():
     assert response["content"] == "Novo rascunho"
     assert session.section_data == original_section_data
     db.commit.assert_not_called()
+
+
+def test_extract_section_without_conversation_includes_user_request():
+    session = SimpleNamespace(section_data=json.dumps({"references": "Referência fornecida pelo pesquisador."}), messages=[])
+    with patch("app.services.wizards.orchestrator.llm_gateway") as gateway:
+        gateway.complete_json = AsyncMock(return_value=(
+            {"content": "", "complete": False, "missing": ["Informações da seção"]},
+            "", 0, 0,
+        ))
+        result = asyncio.run(extract_section_content(MagicMock(), session, "references"))
+
+    messages = gateway.complete_json.call_args.args[0]
+    assert messages[-1]["role"] == "user"
+    assert messages[-1]["content"].strip()
+    assert "Não invente" in messages[-1]["content"]
+    assert result["complete"] is False
+    assert result["missing"] == ["Informações da seção"]
+
+
+def test_extract_section_without_context_does_not_call_llm():
+    from app.services.wizards.orchestrator import InsufficientSectionContextError
+
+    session = SimpleNamespace(section_data="{}", messages=[])
+    with patch("app.services.wizards.orchestrator.llm_gateway") as gateway:
+        gateway.complete_json = AsyncMock()
+        with pytest.raises(InsufficientSectionContextError, match="Não há contexto suficiente"):
+            asyncio.run(extract_section_content(MagicMock(), session, "references"))
+    gateway.complete_json.assert_not_called()
+
+
+def test_extract_endpoint_returns_context_error():
+    from fastapi import HTTPException
+    from app.api import projects as projects_module
+
+    session = SimpleNamespace(section_data="{}", messages=[])
+    db = MagicMock()
+    query_result = MagicMock()
+    query_result.scalar_one_or_none.return_value = session
+    db.execute = AsyncMock(return_value=query_result)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(projects_module.extract_section(8, "references", SimpleNamespace(id=10), db))
+    assert error.value.status_code == 422
+    assert "Não há contexto suficiente" in error.value.detail

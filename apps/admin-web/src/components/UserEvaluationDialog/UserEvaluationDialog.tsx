@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, RadioGroup, Textarea } from '@niar/ui';
-import { FixedDialog } from '../FixedDialog';
+import { FixedDialog } from '@niar/shared';
 import type { UserListItem } from '../../types/user.types';
 import { formatDate } from '../../utils/formatters/date';
 import './UserEvaluationDialog.scss';
@@ -66,16 +66,6 @@ export function UserEvaluationDialog({
       onClose={onClose}
       ariaLabel="Avaliar cadastro de pesquisador"
       minWidth="600px"
-      actions={
-        <>
-          <Button type="button" variant="text" onClick={onClose} disabled={loading}>
-            Cancelar
-          </Button>
-          <Button type="button" variant="contained" color="primary" onClick={handleConfirm} disabled={loading} >
-            {loading ? "Salvando..." : "Salvar avaliação" }
-          </Button>
-        </>
-      }
     >
       <div className="user-evaluation-dialog">
         <p className="user-evaluation-dialog__description">
@@ -144,6 +134,14 @@ export function UserEvaluationDialog({
           />
         </div>
       </div>
+      <FixedDialog.Actions>
+        <Button type="button" variant="text" onClick={onClose} disabled={loading}>
+          Cancelar
+        </Button>
+        <Button type="button" variant="contained" color="primary" onClick={handleConfirm} disabled={loading} >
+          {loading ? "Salvando..." : "Salvar avaliação" }
+        </Button>
+      </FixedDialog.Actions>
     </FixedDialog>
   );
 }

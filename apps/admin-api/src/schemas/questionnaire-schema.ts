@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { z } from "zod";
 import { QUESTIONNAIRE_TEXT_TYPES, QUESTIONNAIRE_CHOICE_TYPES, QUESTIONNAIRE_INFORMATION_SEVERITIES } from "@niar/contracts";
 import type { CreateQuestionnaireInput, QuestionnaireDefinition, QuestionnaireQuestion, QuestionnaireSection, QuestionnaireTable, UpdateQuestionnaireInput } from "@niar/contracts";
@@ -39,7 +40,7 @@ const questionSchema: z.ZodType<QuestionnaireQuestion> = z.union([
   if (question.type !== "radio" && question.type !== "checkbox" && question.type !== "select") return;
   const ids = question.options.map((option) => option.id);
   if (new Set(ids).size !== ids.length) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["options"], message: "Os IDs das alternativas não podem se repetir na questão" });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["options"], message: API_MESSAGES.duplicateOptionIds });
   }
 });
 
@@ -59,12 +60,12 @@ const tableShape = {
 };
 const validateTable = (table: QuestionnaireTable, context: z.RefinementCtx) => {
   const columns = table.columns.map((column) => column.id);
-  if (new Set(columns).size !== columns.length) context.addIssue({ code: z.ZodIssueCode.custom, path: ["columns"], message: "Os IDs das colunas não podem se repetir na tabela" });
+  if (new Set(columns).size !== columns.length) context.addIssue({ code: z.ZodIssueCode.custom, path: ["columns"], message: API_MESSAGES.duplicateColumnIds });
   if (table.reference) {
     for (const key of ["id_column", "value_column"] as const) {
-      if (!columns.includes(table.reference[key])) context.addIssue({ code: z.ZodIssueCode.custom, path: ["reference", key], message: "A coluna deve pertencer à tabela" });
+      if (!columns.includes(table.reference[key])) context.addIssue({ code: z.ZodIssueCode.custom, path: ["reference", key], message: API_MESSAGES.tableColumnInvalid });
     }
-    if (table.reference.id_column === table.reference.value_column) context.addIssue({ code: z.ZodIssueCode.custom, path: ["reference"], message: "Identificação e descrição devem usar colunas distintas" });
+    if (table.reference.id_column === table.reference.value_column) context.addIssue({ code: z.ZodIssueCode.custom, path: ["reference"], message: API_MESSAGES.referenceColumnsMustDiffer });
   }
 };
 const tableSchema = z.object({ ...tableShape, index: questionBase.index, title: questionBase.title }).strict().superRefine(validateTable);
@@ -74,7 +75,7 @@ const childQuestionSchema = z.union([
   z.object({ ...childBase, required: z.boolean().optional(), type: z.enum(QUESTIONNAIRE_CHOICE_TYPES), options: z.array(optionSchema).min(2) }).strict()
 ]).superRefine((question, context) => {
   if (question.type !== "radio" && question.type !== "checkbox" && question.type !== "select") return;
-  if (new Set(question.options.map((option) => option.id)).size !== question.options.length) context.addIssue({ code: z.ZodIssueCode.custom, path: ["options"], message: "Os IDs das alternativas não podem se repetir na questão" });
+  if (new Set(question.options.map((option) => option.id)).size !== question.options.length) context.addIssue({ code: z.ZodIssueCode.custom, path: ["options"], message: API_MESSAGES.duplicateOptionIds });
 });
 const { reference: _reference, ...childTableShape } = tableShape;
 const groupSchema = z.object({
@@ -95,11 +96,11 @@ const sectionSchema: z.ZodType<QuestionnaireSection> = z.object({
 }).strict();
 const sectionsSchema = z.array(sectionSchema).min(1).superRefine((sections, context) => {
   const sectionIds = sections.map((section) => section.id);
-  if (new Set(sectionIds).size !== sectionIds.length) context.addIssue({ code: z.ZodIssueCode.custom, message: "Os IDs das seções não podem se repetir" });
+  if (new Set(sectionIds).size !== sectionIds.length) context.addIssue({ code: z.ZodIssueCode.custom, message: API_MESSAGES.duplicateSectionIds });
   const ids = new Set<string>();
   const tables = new Map<string, { table: QuestionnaireTable; sectionIndex: number }>();
   const checkId = (id: string, path: (string | number)[]) => {
-    if (ids.has(id)) context.addIssue({ code: z.ZodIssueCode.custom, path, message: "Os IDs dos elementos não podem se repetir no questionário" });
+    if (ids.has(id)) context.addIssue({ code: z.ZodIssueCode.custom, path, message: API_MESSAGES.duplicateElementIds });
     ids.add(id);
   };
   for (const [sectionIndex, section] of sections.entries()) {
@@ -117,7 +118,7 @@ const sectionsSchema = z.array(sectionSchema).min(1).superRefine((sections, cont
     if (!section.reference) continue;
     const source = tables.get(section.reference.table_id);
     if (!source?.table.reference || source.sectionIndex >= sectionIndex || sections[source.sectionIndex].reference) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: [sectionIndex, "reference", "table_id"], message: "Use uma tabela disponibilizada como referência em uma seção anterior sem referência" });
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [sectionIndex, "reference", "table_id"], message: API_MESSAGES.referenceTableInvalid });
     }
   }
 });

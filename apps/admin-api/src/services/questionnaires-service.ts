@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import type { CreateQuestionnaireInput, QuestionnaireResponse, QuestionnairesListResponse, UpdateQuestionnaireInput } from "@niar/contracts";
 import { AppError } from "../errors/app-error.js";
 import { questionnairesRepository, type QuestionnaireRecord } from "../repositories/questionnaires-repository.js";
@@ -41,7 +42,7 @@ export const questionnairesService = {
 
   getQuestionnaire: async (id: number): Promise<QuestionnaireResponse> => {
     const item = await questionnairesRepository.findById(id);
-    if (!item) throw new AppError("Questionário não encontrado", 404);
+    if (!item) throw new AppError(API_MESSAGES.questionnaireNotFound, 404);
     return toResponse(item);
   },
 
