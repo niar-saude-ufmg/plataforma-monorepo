@@ -62,7 +62,7 @@ it('preserva a engenharia ao sair da etapa principal e voltar sem mutações', a
   await userEvent.click(within(projectSteps).getByRole('tab', { name: /Engenharia de dados/ }));
   await userEvent.click(screen.getByRole('tab', { name: 'Script' }));
   await userEvent.type(screen.getByRole('textbox', { name: 'Código Python' }), 'print(42)');
-  await userEvent.click(within(projectSteps).getByRole('tab', { name: /Revisão/ }));
+  await userEvent.click(within(projectSteps).getByRole('tab', { name: /Projeto de pesquisa/ }));
   await userEvent.click(within(projectSteps).getByRole('tab', { name: /Engenharia de dados/ }));
   expect(screen.getByRole('textbox', { name: 'Código Python' })).toHaveValue('print(42)');
   expect(api.fetcher.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);

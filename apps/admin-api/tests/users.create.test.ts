@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { afterAll, jest } from "@jest/globals";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -350,7 +351,7 @@ describe("POST /api/admin/users (público)", () => {
     const response = await publicRequest();
 
     expect(response.status).toBe(409);
-    expect(response.body.error).toContain("already exists");
+    expect(response.body.error).toBe(API_MESSAGES.emailAlreadyRegistered);
     expect(createResearcherWithProfile).not.toHaveBeenCalled();
   });
 

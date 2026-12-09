@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ListText } from "./ListText";
+import { niar } from "../../tokens/index";
 
 const meta = {
   title: "Componentes/ListText",
@@ -130,4 +131,24 @@ export const Layout: Story = {
       <ListText items={items} layout="inline" dividers />
     </div>
   ),
+};
+
+export const TextoLongo: Story = {
+  name: "Texto longo",
+  args: {
+    items: [{ label: "Enunciado", value: "Descreva as fontes de dados utilizadas, o período coberto e as limitações conhecidas. O texto deve quebrar sem cortar o conteúdo.\nAs quebras de linha cadastradas também são preservadas." }],
+  },
+  parameters: {
+    layout: "padded",
+    controls: { disable: true },
+    docs: {
+      canvas: { sourceState: "shown" },
+      description: { story: "Texto longo nos layouts stacked e inline, com altura automática e quebra de palavras extensas." },
+      source: { code: '<ListText items={items} />\n<ListText items={items} layout="inline" dividers />' },
+    },
+  },
+  render: (args) => <div style={{ width: 'min(960px, 100%)', display: 'grid', gap: niar.spacing.xl }}>
+    <ListText {...args} />
+    <ListText {...args} layout="inline" dividers />
+  </div>,
 };

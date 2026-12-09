@@ -116,7 +116,7 @@ describe('Nova área do assistente', () => {
     vi.stubGlobal('fetch', fetcher);
     setup('/assistente/novo/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled());
-    expect(screen.getByText('Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.')).toBeInTheDocument();
+    expect(screen.queryByText('Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Próximo' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
@@ -126,6 +126,7 @@ describe('Nova área do assistente', () => {
     }
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/questionnaire/active'), expect.objectContaining({ headers: expect.anything() }));
+    expect(fetcher).not.toHaveBeenCalledWith(expect.stringContaining('/save-draft'), expect.anything());
   });
   it('consulta o formulário sem bloquear a navegação do esqueleto', async () => {
     let finish: (response: Response) => void = () => {};

@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { Prisma, prisma, user_account_status } from "@niar/database";
 import type { StoredUserRole, UserRole } from "@niar/contracts";
 import { AppError } from "../errors/app-error.js";
@@ -258,7 +259,7 @@ export const usersRepository = {
       where: { id: data.userId, accountStatus: data.expectedStatus },
       data: { accountStatus: data.status },
     });
-    if (result.count !== 1) throw new AppError('O status do usuário foi alterado por outra operação', 409);
+    if (result.count !== 1) throw new AppError(API_MESSAGES.userStatusChanged, 409);
     const coep = await transaction.userCoepData.findFirst({
       where: { userId: data.userId },
       select: { id: true },
@@ -347,7 +348,7 @@ export const usersRepository = {
       });
 
       if (!updated) {
-        throw new AppError("Usuário não encontrado", 404);
+        throw new AppError(API_MESSAGES.userNotFound, 404);
       }
 
       return updated;
@@ -399,7 +400,7 @@ export const usersRepository = {
       });
 
       if (updated.count !== 1) {
-        throw new AppError("O status do cadastro foi alterado por outra revisão", 409);
+        throw new AppError(API_MESSAGES.userEvaluationChanged, 409);
       }
 
       const coep = await transaction.userCoepData.findFirst({

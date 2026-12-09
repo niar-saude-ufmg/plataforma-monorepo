@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { Prisma, prisma } from "@niar/database";
 import type { CreateProjectSectionTemplateInput, UpdateProjectSectionTemplateInput } from "@niar/contracts";
 import { AppError } from "../errors/app-error.js";
@@ -32,14 +33,14 @@ const transaction = async <T>(operation: (client: Prisma.TransactionClient) => P
       const conflict = error instanceof Prisma.PrismaClientKnownRequestError
         && (error.code === "P2034" || error.code === "P2002");
       if (!conflict) throw error;
-      if (attempt >= 2) throw new AppError("Conflito ao salvar template. Tente novamente.", 409);
+      if (attempt >= 2) throw new AppError(API_MESSAGES.templateSaveConflict, 409);
     }
   }
 };
 
 const findOrFail = async (client: Prisma.TransactionClient, id: number) => {
   const item = await client.projectSectionTemplate.findUnique({ where: { id } });
-  if (!item) throw new AppError("Template de seção de projeto não encontrado", 404);
+  if (!item) throw new AppError(API_MESSAGES.sectionTemplateNotFound, 404);
   return item;
 };
 
@@ -82,7 +83,7 @@ export const projectSectionTemplatesRepository = {
   update: (id: number, input: UpdateProjectSectionTemplateInput) => transaction(async (client) => {
     const item = await findOrFail(client, id);
     if (item.isActive || item.publishedAt) {
-      throw new AppError("Um template já publicado não pode ser editado. Crie uma nova versão.", 409);
+      throw new AppError(API_MESSAGES.publishedTemplateNotEditable, 409);
     }
 
     const definition = definitionSchema.parse(input.definition_json);
@@ -100,7 +101,7 @@ export const projectSectionTemplatesRepository = {
     const item = await findOrFail(client, id);
     if (item.isActive) return item;
     if (item.publishedAt) {
-      throw new AppError("Uma versão já publicada não pode ser republicada. Crie uma nova versão.", 409);
+      throw new AppError(API_MESSAGES.publishedVersionNotRepublishable, 409);
     }
 
     definitionSchema.parse(item.definitionJson);

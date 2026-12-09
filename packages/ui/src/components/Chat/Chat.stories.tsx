@@ -22,6 +22,11 @@ const meta = {
   component: Chat,
   args: { variant: "fixed", title: "Assistente do projeto", subtitle: "Seção: Contexto", messages, onSend: sendDemoMessage },
   argTypes: {
+    draggable: { control: 'boolean', description: 'Permite arrastar o cabeçalho para encaixar o chat flutuante à esquerda ou direita. Também aceita setas do teclado no cabeçalho. Desativado ao maximizar.', table: { category: 'PROPS', defaultValue: { summary: 'false' } } },
+    onPositionChange: { control: false, description: 'Informa o lado após mover o chat. position define o lado inicial e permite reposicioná-lo quando a prop mudar.', table: { category: 'EVENTS', type: { summary: "(position: 'left' | 'right') => void" } } },
+    open: { control: 'boolean', description: 'Controla abertura do chat flutuante. false minimiza; true abre. Atualize via onMinimize/onRestore. Omitido mantém controle interno.', table: { category: 'PROPS', type: { summary: 'boolean' } } },
+    position: { control: 'select', options: ['left', 'right'], description: 'Lado inicial do chat flutuante. Pode mudar pelo arraste ou pela atualização desta prop.', table: { category: 'PROPS', defaultValue: { summary: 'right' } } },
+    className: { control: 'text', description: 'Classe CSS aplicada à superfície do componente.', table: { category: 'PROPS', type: { summary: 'string' } } },
     variant: { control: "select", options: ["fixed", "floating"], description: "Apresentação fixa no layout ou flutuante no canto da tela.", table: { category: "PROPS", type: { summary: "ChatVariant" }, defaultValue: { summary: "fixed" } } },
     title: { control: "text", description: "Título que identifica a conversa.", table: { category: "PROPS", type: { summary: "string" }, defaultValue: { summary: "Assistente" } } },
     subtitle: { control: "text", description: "Contexto opcional, como a seção selecionada.", table: { category: "PROPS", type: { summary: "string" } } },
@@ -84,6 +89,16 @@ export const Floating: Story = {
     story: { inline: false, iframeHeight: 760 },
     description: { story: "Chat ancorado no canto inferior direito. Minimize, maximize e restaure usando os botões do cabeçalho: o histórico e o rascunho são preservados. A maximização ocupa a área disponível da janela." },
     source: { code: '<Chat variant="floating" title="Assistente consultivo" messages={messages} onSend={sendMessage} onMinimize={handleMinimize} onMaximize={handleMaximize} onRestore={handleRestore} />' },
+  } },
+};
+
+export const Draggable: Story = {
+  name: 'Draggable',
+  args: { variant: 'floating', position: 'left', draggable: true, title: 'Assistente móvel', subtitle: 'Arraste o cabeçalho para mudar de lado' },
+  parameters: { docs: {
+    story: { inline: false, iframeHeight: 760 },
+    description: { story: 'Arraste horizontalmente pelo cabeçalho para encaixar à esquerda ou direita. Também é possível focar o cabeçalho com Tab e usar as setas. O lado escolhido permanece ao minimizar e restaurar. Maximizado, o arraste é desabilitado. draggable não habilita movimento no modo fixed.' },
+    source: { code: '<Chat variant="floating" position="left" draggable title="Assistente móvel" messages={messages} onSend={sendMessage} onPositionChange={handlePositionChange} />' },
   } },
 };
 

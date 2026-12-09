@@ -1,7 +1,7 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { ChatBox } from "@mui/x-chat";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "../IconButton/IconButton";
 import { niar } from "../../tokens";
 import { chatLocaleText, type ChatLocaleText } from "./Chat.locale";
@@ -34,6 +34,11 @@ export type ChatProps = {
   onMaximize?: () => void;
   onRestore?: () => void;
   variant?: ChatVariant;
+  open?: boolean;
+  position?: "left" | "right";
+  draggable?: boolean;
+  onPositionChange?: (position: 'left' | 'right') => void;
+  className?: string;
   title?: string;
   subtitle?: string;
   disabled?: boolean;
@@ -106,6 +111,11 @@ function ChatContent({
 
 export function Chat({
   variant = "fixed",
+  open,
+  position = "right",
+  draggable = false,
+  onPositionChange,
+  className,
   onMinimize,
   onMaximize,
   onRestore,
@@ -117,7 +127,14 @@ export function Chat({
   ...chatProps
 }: ChatProps) {
   const [internalState, setInternalState] = useState<ChatFloatingState>("open");
-  const state = variant === "floating" ? internalState : "open";
+  const [currentPosition, setCurrentPosition] = useState(position);
+  const dragStart = useRef<number | null>(null);
+  const dragOrigin = useRef(0);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const snapFrom = useRef<number | null>(null);
+  useEffect(() => setCurrentPosition(position), [position]);
+  const state = variant !== 'floating' ? 'open' : open === false ? 'minimized' : open === true && internalState === 'minimized' ? 'open' : internalState;
   const minimized = state === "minimized";
   const lastExpanded = useRef<"open" | "maximized">("open");
   const previousState = useRef(state);
@@ -126,6 +143,22 @@ export function Chat({
   const titleId = useId();
   const bodyId = useId();
   const labels = { ...chatLocaleText, ...localeText };
+  const canMove = draggable && variant === 'floating' && state !== 'maximized';
+  useLayoutEffect(() => {
+    const element = surfaceRef.current;
+    const from = snapFrom.current;
+    snapFrom.current = null;
+    if (!element || from === null || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    element.animate?.([
+      { transform: `translateX(${from - element.getBoundingClientRect().left}px)` },
+      { transform: 'translateX(0)' },
+    ], { duration: 220, easing: 'ease-out' });
+  }, [currentPosition, dragging]);
+  const moveTo = (side: 'left' | 'right') => {
+    if (side === currentPosition) return;
+    setCurrentPosition(side);
+    onPositionChange?.(side);
+  };
 
   useEffect(() => {
     if (state !== "minimized") lastExpanded.current = state;
@@ -136,7 +169,7 @@ export function Chat({
   }, [state]);
 
   const changeState = (next: ChatFloatingState) => {
-    setInternalState(next);
+    if (open === undefined || next !== 'minimized') setInternalState(next);
     if (next === "minimized") onMinimize?.();
     else if (state === "minimized" || next === "open") onRestore?.();
     else onMaximize?.();
@@ -144,13 +177,58 @@ export function Chat({
 
   return (
     <Box
+      className={className}
       ref={surfaceRef}
       role="region"
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
-      sx={chatSurfaceStyles(variant, state)}
+      sx={[
+        chatSurfaceStyles(variant, state, currentPosition),
+        { transform: dragging ? `translateX(${dragOffset}px)` : undefined },
+      ].flat()}
     >
-      <Box sx={chatHeaderStyles}>
+      <Box
+        sx={[...(Array.isArray(chatHeaderStyles) ? chatHeaderStyles : [chatHeaderStyles]), ...(canMove ? [{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none', userSelect: 'none' }] : [])]}
+        tabIndex={canMove ? 0 : undefined}
+        aria-label={canMove ? 'Mover chat: use as setas esquerda e direita ou arraste o cabeçalho' : undefined}
+        onKeyDown={(event) => {
+          if (!canMove || event.target !== event.currentTarget) return;
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            moveTo(event.key === 'ArrowLeft' ? 'left' : 'right');
+          }
+        }}
+        onPointerDown={(event) => {
+          if (!canMove || event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+          dragStart.current = event.clientX;
+          surfaceRef.current?.getAnimations?.().forEach((animation) => animation.cancel());
+          dragOrigin.current = surfaceRef.current?.getBoundingClientRect().left ?? 0;
+          setDragging(true);
+          setDragOffset(0);
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (dragStart.current === null || !canMove) return;
+          const width = surfaceRef.current?.getBoundingClientRect().width ?? 0;
+          const nextLeft = Math.max(0, Math.min(window.innerWidth - width, dragOrigin.current + event.clientX - dragStart.current));
+          setDragOffset(nextLeft - dragOrigin.current);
+        }}
+        onPointerUp={(event) => {
+          const start = dragStart.current;
+          dragStart.current = null;
+          snapFrom.current = surfaceRef.current?.getBoundingClientRect().left ?? null;
+          setDragging(false);
+          setDragOffset(0);
+          if (start === null || !canMove || Math.abs(event.clientX - start) < 40) return;
+          moveTo(event.clientX > start ? 'right' : 'left');
+        }}
+        onPointerCancel={() => {
+          dragStart.current = null;
+          snapFrom.current = surfaceRef.current?.getBoundingClientRect().left ?? null;
+          setDragging(false);
+          setDragOffset(0);
+        }}
+      >
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography id={titleId} component="h2" variant="subtitle1" noWrap>
             {title}

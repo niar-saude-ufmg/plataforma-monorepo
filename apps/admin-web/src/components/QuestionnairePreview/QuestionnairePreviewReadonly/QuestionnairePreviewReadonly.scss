@@ -1,0 +1,26 @@
+@use '@niar/ui/typography.scss' as typography;
+
+.questionnaire-readonly-preview {
+  display: grid;
+  gap: var(--niar-spacing-xl);
+  min-width: 0;
+}
+.questionnaire-readonly-section.MuiCard-root > .MuiCardContent-root,
+.questionnaire-readonly-section.MuiCard-root > .MuiCardContent-root:last-child {
+  display: grid;
+  gap: var(--niar-spacing-xl);
+  padding: var(--niar-spacing-xl);
+  min-width: 0;
+}
+.questionnaire-readonly-item,
+.questionnaire-readonly-group { display: grid; gap: var(--niar-spacing-md); min-width: 0; }
+.questionnaire-readonly-section h2 { @include typography.typography-title; color: var(--niar-colors-text-heading); margin: 0; }
+.questionnaire-readonly-section h3,
+.questionnaire-readonly-field-label { @include typography.typography-subtitle; color: var(--niar-colors-text-heading); margin: 0; }
+.questionnaire-readonly-text { @include typography.typography-body; color: var(--niar-colors-text-body); margin: 0; }
+.questionnaire-readonly-section p,
+.questionnaire-readonly-section span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.questionnaire-readonly-table { min-width: 0; max-width: 100%; }
+.questionnaire-readonly-table table { table-layout: fixed; }
+.questionnaire-readonly-table th { white-space: normal; overflow-wrap: anywhere; }
+.questionnaire-readonly-table td { height: var(--niar-spacing-4xl); }

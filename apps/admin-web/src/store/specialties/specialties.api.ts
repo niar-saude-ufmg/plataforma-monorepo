@@ -1,3 +1,4 @@
+import { toApiError } from '../../services/api/api.service';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import type { AppDispatch, RootState } from '../index';
 import {
@@ -18,29 +19,22 @@ import type { SpecialtyApiError } from '../../types/specialty.types';
 
 type ThunkConfig = { rejectValue: SpecialtyApiError; state: RootState; dispatch: AppDispatch };
 
-const toApiError = (error: unknown): SpecialtyApiError => {
-  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
-    return error as SpecialtyApiError;
-  }
-
-  return { message: 'Não foi possível concluir a operação.' };
-};
-
 const refreshSpecialties = async (dispatch: AppDispatch, getState: () => RootState) => {
   const { filters, page, pageSize } = getState().specialties.list;
   await dispatch(fetchSpecialties({ ...filters, page, pageSize }));
 };
 
-export const fetchSpecialties = createAsyncThunk<SpecialtyListResponse, SpecialtyListParams | undefined, ThunkConfig>(
-  'specialties/fetchSpecialties',
-  async (params, { rejectWithValue }) => {
-    try {
-      return await listSpecialties(params);
-    } catch (error) {
-      return rejectWithValue(toApiError(error));
-    }
-  },
-);
+export const fetchSpecialties = createAsyncThunk<
+  SpecialtyListResponse,
+  SpecialtyListParams | undefined,
+  ThunkConfig
+>('specialties/fetchSpecialties', async (params, { rejectWithValue }) => {
+  try {
+    return await listSpecialties(params);
+  } catch (error) {
+    return rejectWithValue(toApiError(error));
+  }
+});
 
 export const createSpecialty = createAsyncThunk<Specialty, CreateSpecialtyInput, ThunkConfig>(
   'specialties/createSpecialty',
@@ -68,7 +62,11 @@ export const updateSpecialty = createAsyncThunk<Specialty, UpdateSpecialtyReques
   },
 );
 
-export const updateSpecialtyStatus = createAsyncThunk<Specialty, UpdateSpecialtyStatusRequest, ThunkConfig>(
+export const updateSpecialtyStatus = createAsyncThunk<
+  Specialty,
+  UpdateSpecialtyStatusRequest,
+  ThunkConfig
+>(
   'specialties/updateSpecialtyStatus',
   async ({ id, isActive }, { rejectWithValue, dispatch, getState }) => {
     try {

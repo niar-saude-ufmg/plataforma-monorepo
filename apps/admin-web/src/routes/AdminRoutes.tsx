@@ -12,6 +12,8 @@ import { Profile } from "../pages/Profile/Profile";
 import { Projects } from "../pages/Projects/Projects";
 import { RoleHome } from "../pages/RoleHome/RoleHome";
 import { Specialties } from "../pages/Specialties/Specialties";
+import { ProjectTemplates } from "../pages/ProjectTemplates/ProjectTemplates";
+import { Questionnaires } from "../pages/Questionnaires/Questionnaires";
 import { Settings } from "../pages/Settings/Settings";
 import { Specialty } from "../pages/Specialty/Specialty";
 import { User } from "../pages/User/User";
@@ -103,7 +105,8 @@ export const ADMIN_ROUTES: RouteObject[] = [
           {
             path: "artefatos-fiar",
             children: [
-              { index: true, element: null },
+              { index: true, element: <Questionnaires /> },
+              { path: "visualizar/:id", element: null },
               { path: "novo", element: null },
               { path: "editar/:id", element: null },
             ],
@@ -111,7 +114,8 @@ export const ADMIN_ROUTES: RouteObject[] = [
           {
             path: "templates-projeto",
             children: [
-              { index: true, element: null },
+              { index: true, element: <ProjectTemplates /> },
+              { path: "visualizar/:id", element: null },
               { path: "novo", element: null },
               { path: "editar/:id", element: null },
             ],

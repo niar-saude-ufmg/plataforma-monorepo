@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { z } from "zod";
 
 export const projectStatusSchema = z.enum([
@@ -70,11 +71,11 @@ export const listProjectsQuerySchema = z
     order_direction: z.enum(["asc", "desc"]).default("desc")
   })
   .refine((query) => !query.submitted_from || !query.submitted_to || query.submitted_from <= query.submitted_to, {
-    message: "submitted_from deve ser anterior ou igual a submitted_to",
+    message: API_MESSAGES.submittedDateRangeInvalid,
     path: ["submitted_to"]
   })
   .refine((query) => !query.updated_from || !query.updated_to || query.updated_from <= query.updated_to, {
-    message: "updated_from deve ser anterior ou igual a updated_to",
+    message: API_MESSAGES.updatedDateRangeInvalid,
     path: ["updated_to"]
   });
 
@@ -119,6 +120,7 @@ export type ProjectResearcherResponse = {
 };
 
 export type ProjectEvaluationResponse = {
+  assigned_to_user_id: number | null;
   round_number: number;
   delivery_number: number;
   id: number;

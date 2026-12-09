@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { compare, hash } from "bcryptjs";
 import { AppError } from "../errors/app-error.js";
 import { signAccessToken } from "../middlewares/auth.js";
@@ -10,7 +11,7 @@ const PASSWORD_HASH_ROUNDS = 10;
 
 // Único lugar que monta a resposta da sessão: GET e PATCH /auth/me usam este formato.
 const toSessionUser = (user: SessionUserRecord): SessionUserResponse => {
-  if (user.role === "auditor") throw new AppError("Papel legado sem acesso à plataforma", 403);
+  if (user.role === "auditor") throw new AppError(API_MESSAGES.legacyRoleForbidden, 403);
   const response: SessionUserResponse = {
     id: user.id,
     email: user.email,
@@ -68,16 +69,16 @@ export const authService = {
     // errada). Não dá pra alguém descobrir se um email está cadastrado
     // só tentando logar com ele.
     if (!user) {
-      throw new AppError("Credenciais incorretas", 401);
+      throw new AppError(API_MESSAGES.invalidCredentials, 401);
     }
 
     const passwordMatches = await compare(data.password, user.hashedPassword);
     if (!passwordMatches) {
-      throw new AppError("Credenciais incorretas", 401);
+      throw new AppError(API_MESSAGES.invalidCredentials, 401);
     }
 
     if (user.accountStatus !== "active" || user.role === "auditor") {
-      throw new AppError("Conta desativada", 403);
+      throw new AppError(API_MESSAGES.disabledAccount, 403);
     }
 
     return {
@@ -89,7 +90,7 @@ export const authService = {
   getSession: async (userId: number): Promise<SessionUserResponse> => {
     const user = await usersRepository.findSessionById(userId);
     if (!user) {
-      throw new AppError("Usuário não encontrado", 401);
+      throw new AppError(API_MESSAGES.userNotFound, 401);
     }
     return toSessionUser(user);
   },
@@ -100,14 +101,14 @@ export const authService = {
 
     // Usuário sumiu do banco entre o authenticate e aqui.
     if (!current) {
-      throw new AppError("Usuário não encontrado", 401);
+      throw new AppError(API_MESSAGES.userNotFound, 401);
     }
 
     // Só checa conflito se o e-mail realmente mudou. Reenviar o próprio e-mail não é conflito.
     if (data.email && data.email !== current.email) {
       const emailOwner = await usersRepository.findByEmail(data.email);
       if (emailOwner && emailOwner.id !== userId) {
-        throw new AppError("E-mail já utilizado por outro usuário", 409);
+        throw new AppError(API_MESSAGES.emailAlreadyInUse, 409);
       }
     }
 
@@ -119,14 +120,14 @@ export const authService = {
         current.hashedPassword
       );
       if (!currentPasswordMatches) {
-        throw new AppError("Senha atual incorreta", 400);
+        throw new AppError(API_MESSAGES.incorrectCurrentPassword, 400);
       }
 
       hashedPassword = await hash(data.password, PASSWORD_HASH_ROUNDS);
     }
 
     if (data.phone !== undefined && current.role !== "researcher") {
-      throw new AppError("Apenas pesquisadores podem alterar telefone", 400);
+      throw new AppError(API_MESSAGES.phoneResearcherOnly, 400);
     }
 
     const updated = await usersRepository.updateBasicData(userId, {

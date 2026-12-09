@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { NextFunction, Request, Response } from "express";
 import { AppError } from "../errors/app-error.js";
 import { authService } from "../services/auth-service.js";
@@ -17,7 +18,7 @@ export const authController = {
   me: async (request: Request, response: Response, next: NextFunction) => {
     try {
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
 
       response.status(200).json(await authService.getSession(request.user.id));
@@ -29,7 +30,7 @@ export const authController = {
   updateMe: async (request: Request, response: Response, next: NextFunction) => {
     try {
       if (!request.user) {
-        throw new AppError("Não autenticado", 401);
+        throw new AppError(API_MESSAGES.unauthenticated, 401);
       }
 
       // O id usado na edição é o do token. O corpo só traz os campos editáveis — e o schema recusa qualquer outro.

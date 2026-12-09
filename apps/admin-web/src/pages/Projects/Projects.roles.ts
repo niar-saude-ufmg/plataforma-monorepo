@@ -1,4 +1,5 @@
 import type { UserRole } from "@niar/contracts";
+import type { AssignedProjectEvaluation, Project, ProjectEvaluation, ProjectStatus } from "../../types/project.types";
 import type { RoleListConfig } from "../../types/role-list.types";
 
 export type ProjectColumnId =
@@ -14,7 +15,7 @@ export type ProjectFilterKey =
   | "status"
   | "evaluationStatus";
 
-export type ProjectActionId = "assign" | "history" | "documents";
+export type ProjectActionId = "assign" | "evaluate" | "history" | "documents";
 
 export type ProjectListRoleConfig = RoleListConfig<ProjectColumnId, ProjectFilterKey> & {
   actions: readonly ProjectActionId[];
@@ -61,7 +62,7 @@ export const PROJECT_LIST_CONFIG: Record<UserRole, ProjectListRoleConfig> = {
       "actions",
     ],
     filters: ["search", "status", "evaluationStatus"],
-    actions: ["assign", "history", "documents"],
+    actions: ["assign", "evaluate", "history", "documents"],
     columnLabels: {
       status: "Status do projeto",
       evaluationStatus: "Status da avaliação",
@@ -72,3 +73,21 @@ export const PROJECT_LIST_CONFIG: Record<UserRole, ProjectListRoleConfig> = {
     },
   },
 };
+
+const evaluationPhase = (status: ProjectStatus | undefined) => status === 'under_review' || status === 'report_under_review';
+
+export function canEvaluateProject(project: Project, user: { id: number; role: UserRole } | null): boolean {
+  if (user?.role !== 'committee' || !project.projectVersionId || !evaluationPhase(project.status.at(-1)?.code)) return false;
+  const latest = project.evaluations?.filter(item => item.projectVersionId === project.projectVersionId)
+    .reduce<ProjectEvaluation | undefined>((current, item) => !current || item.id > current.id ? item : current, undefined);
+  return latest?.status === 'to_review' && latest.assignedToUserId === user.id;
+}
+
+export function canDecideEvaluation(evaluation: AssignedProjectEvaluation | null, project: Project | null, user: { id: number; role: UserRole } | null): boolean {
+  return Boolean(evaluation && project && user?.role === 'committee'
+    && evaluation.projectVersion.id === project.projectVersionId
+    && evaluation.project.id === project.id
+    && evaluation.status === 'to_review'
+    && evaluation.assignedTo?.userId === user.id
+    && evaluationPhase(evaluation.projectVersion.status));
+}

@@ -3,7 +3,7 @@ import ListItem from "@mui/material/ListItem";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
-import { listTextLayoutStyles, listTextValueStyles } from "./ListText.styles";
+import { listTextLabelStyles, listTextLayoutStyles, listTextValueStyles } from "./ListText.styles";
 
 export type ListTextItem = {
   label: ReactNode;
@@ -40,7 +40,7 @@ export function ListText({
               display: layout === "inline" ? "grid" : "flex",
             }}
           >
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="text.secondary" variant="body2" sx={listTextLabelStyles}>
               {item.label}
             </Typography>
             <Typography

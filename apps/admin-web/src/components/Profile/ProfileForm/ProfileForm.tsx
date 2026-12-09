@@ -10,7 +10,7 @@ export type ProfileFormProps = {
   fields: ProfileFormFields;
   showPhone: boolean;
   /** Botões do cabeçalho em readonly; a página decide quais ações o papel tem. */
-  actions?: ReactNode;
+  children?: ReactNode;
   submitting?: boolean;
   onSubmit: () => void;
   onCancel: () => void;
@@ -20,7 +20,7 @@ export function ProfileForm({
   mode,
   fields,
   showPhone,
-  actions,
+  children,
   submitting = false,
   onSubmit,
   onCancel,
@@ -33,8 +33,8 @@ export function ProfileForm({
         <div className="profile-form__content">
           <div className="profile-form__header">
             <h2 className="profile-form__title">Dados da conta</h2>
-            {isReadonly && actions ? (
-              <div className="profile-form__actions">{actions}</div>
+            {isReadonly && children ? (
+              <div className="profile-form__actions">{children}</div>
             ) : null}
           </div>
 

@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { z } from "zod";import type {
   CreateProjectSectionTemplateInput,
   UpdateProjectSectionTemplateInput,
@@ -21,7 +22,7 @@ export const definitionSchema = z.object({
     if (new Set(keys).size !== keys.length) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "As chaves (keys) das seções não podem se repetir"
+        message: API_MESSAGES.duplicateSectionKeys
       });
     }
   })

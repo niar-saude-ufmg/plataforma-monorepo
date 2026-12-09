@@ -1,0 +1,45 @@
+.project-evaluation-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--niar-spacing-lg);
+
+  &__description {
+    margin: 0;
+    color: var(--niar-colors-text-body);
+  }
+  &__summary {
+    padding: var(--niar-spacing-lg);
+    border: var(--niar-border-width-default) solid var(--niar-colors-border);
+    border-radius: var(--niar-radius-small);
+    h3 {
+      margin: 0 0 var(--niar-spacing-sm);
+      font-size: var(--niar-font-size-body);
+      font-weight: var(--niar-font-weight-regular);
+      color: var(--niar-colors-text-subtitle);
+    }
+    ul {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--niar-spacing-sm) var(--niar-spacing-md);
+    }
+  }
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--niar-spacing-md);
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  &__error {
+    display: block;
+    color: var(--niar-colors-feedback-error);
+    font-size: var(--niar-font-size-caption);
+  }
+  @media (max-width: 640px) {
+    &__summary ul {
+      grid-template-columns: 1fr;
+    }
+  }
+}

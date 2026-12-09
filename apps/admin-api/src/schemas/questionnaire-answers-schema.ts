@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { z } from "zod";
 import { getQuestionnaireReferenceOccurrences } from "@niar/contracts";
 import type { QuestionnaireDefinition, QuestionnaireDraftAnswersInput, QuestionnaireItem, QuestionnaireGroupField, QuestionnaireTable } from "@niar/contracts";
@@ -11,14 +12,14 @@ const tableAnswerSchema = (table: QuestionnaireTable) => z.array(z.object({
   const ids = new Set<string>();
   const displayIds = new Set<string>();
   rows.forEach((row, index) => {
-    if (ids.has(row.id)) context.addIssue({ code: z.ZodIssueCode.custom, path: [index, "id"], message: "As linhas precisam ter IDs únicos" });
+    if (ids.has(row.id)) context.addIssue({ code: z.ZodIssueCode.custom, path: [index, "id"], message: API_MESSAGES.duplicateRowIds });
     ids.add(row.id);
     if (!table.reference) return;
     const identity = row.values[table.reference.id_column]?.trim();
     const value = row.values[table.reference.value_column]?.trim();
-    if (identity && displayIds.has(identity)) context.addIssue({ code: z.ZodIssueCode.custom, path: [index, "values", table.reference.id_column], message: "A identificação não pode se repetir na tabela" });
+    if (identity && displayIds.has(identity)) context.addIssue({ code: z.ZodIssueCode.custom, path: [index, "values", table.reference.id_column], message: API_MESSAGES.duplicateTableIdentifiers });
     if (identity) displayIds.add(identity);
-    if (row.selected && (!identity || !value)) context.addIssue({ code: z.ZodIssueCode.custom, path: [index, "values"], message: "Preencha identificação e descrição antes de selecionar a linha" });
+    if (row.selected && (!identity || !value)) context.addIssue({ code: z.ZodIssueCode.custom, path: [index, "values"], message: API_MESSAGES.selectedRowDataRequired });
   });
 });
 const itemAnswerSchema = (item: QuestionnaireItem | QuestionnaireGroupField): z.ZodTypeAny => {
@@ -56,9 +57,9 @@ export const createQuestionnaireDraftAnswersSchema = (
       const selected = new Map(getQuestionnaireReferenceOccurrences(definition, input.sections, section.id).map((item) => [item.id, item.description]));
       const seen = new Set<string>();
       occurrences.forEach((occurrence, index) => {
-        if (seen.has(occurrence.id) || !selected.has(occurrence.id)) context.addIssue({ code: z.ZodIssueCode.custom, path: ["sections", section.id, index, "id"], message: "A ocorrência deve corresponder a uma linha selecionada e não pode se repetir" });
+        if (seen.has(occurrence.id) || !selected.has(occurrence.id)) context.addIssue({ code: z.ZodIssueCode.custom, path: ["sections", section.id, index, "id"], message: API_MESSAGES.referenceOccurrenceInvalid });
         seen.add(occurrence.id);
-        if (selected.has(occurrence.id) && selected.get(occurrence.id) !== occurrence.description) context.addIssue({ code: z.ZodIssueCode.custom, path: ["sections", section.id, index, "description"], message: "A descrição deve corresponder à coluna configurada na tabela de origem" });
+        if (selected.has(occurrence.id) && selected.get(occurrence.id) !== occurrence.description) context.addIssue({ code: z.ZodIssueCode.custom, path: ["sections", section.id, index, "description"], message: API_MESSAGES.referenceDescriptionMismatch });
       });
     }
   });
