@@ -21,7 +21,14 @@ export default defineConfig(({ mode }) => {
         exposes: {
           "./App": "./src/RemoteApp.tsx",
         },
-        shared: ["react", "react-dom", "react-router-dom", "react-redux"],
+        shared: {
+          react: {},
+          "react-dom": {},
+          "react-router-dom": {},
+          "react-redux": {},
+          "use-sync-external-store/shim": { version: "1.7.0", requiredVersion: "^1.7.0" },
+          "use-sync-external-store/shim/with-selector": { version: "1.7.0", requiredVersion: "^1.7.0" },
+        },
       }),
     ],
     server: {

@@ -10,7 +10,7 @@ import { ProjectReview } from '../../components/ProjectReview';
 import { DataEngineering } from '../../components/DataEngineering';
 import { StepNavigation } from '../../components/StepNavigation';
 import { ProjectQuestionnaire } from '../../components/ProjectQuestionnaire';
-import { newAssistantRoute } from '../../routes/assistant-routes';
+import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire } from '../../store/projects/projects.api';
 import { selectActiveProjectQuestionnaire, selectProjectQuestionnaireOperation } from '../../store/projects/projects.selectors';
@@ -70,6 +70,7 @@ export function Project() {
   const steps = PROJECT_STEPS.filter(({ key }) => key !== 'questionnaire' || includeForm);
   const activeStep = Math.max(0, steps.findIndex(({ key }) => key === activeKey));
   const currentStep = steps[activeStep];
+  const engineering = currentStep.key === 'data_engineering';
   const readOnly = false;
   const formError = !id && operation.status === 'failed' ? operation.error?.message : undefined;
 
@@ -99,16 +100,16 @@ export function Project() {
   };
 
   return <div className="assistant-next-page assistant-next-page--project">
-    <PageIntro title={currentStep.key === 'questionnaire' ? 'Formulário FIAR' : session ? title || 'Projeto' : 'Novo projeto'} description={currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
+    <PageIntro title={engineering ? 'Engenharia de dados' : currentStep.key === 'questionnaire' ? 'Formulário FIAR' : session ? title || 'Projeto' : 'Novo projeto'} description={engineering ? title || 'Projeto sem título' : currentStep.key === 'questionnaire' ? 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.' : 'Estruture seu projeto de pesquisa com o apoio do assistente.'} />
     <div className="assistant-next-project-stepper">
       <Stepper variant="clickable" aria-label="Etapas do projeto" activeStep={activeStep}
         steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: loading }))}
         onStepChange={(index) => { void goTo(steps[index].key); }} />
     </div>
-    {!loading && <Alert severity="info" role="status">Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.</Alert>}
+    {!loading && !engineering && <Alert severity="info" role="status">Prévia em desenvolvimento: navegação liberada, sem salvar rascunho.</Alert>}
     {(error || formError) && <Alert severity="error" action={formError || (id && !session) ? <Button size="small" onClick={() => setRetry((value) => value + 1)}>Tentar novamente</Button> : undefined}>{error || formError}</Alert>}
-    <Card variant="outlined" className="assistant-next-project-card">
-      <div id="assistant-next-project-step" aria-busy={loading || saving}>
+    <div id="assistant-next-project-step" aria-busy={loading || saving}>
+      <Card hidden={engineering} variant="outlined" className="assistant-next-project-card">
         {loading ? <p role="status">Carregando o projeto e seu formulário...</p>
           : currentStep.key === 'questionnaire' && boundForm && answers
             ? <ProjectQuestionnaire key={`${session?.id}-${boundForm.id}`} questionnaire={boundForm} answers={answers} saving={saving} readOnly={readOnly}
@@ -118,17 +119,20 @@ export function Project() {
                 onExit={async (sectionId, itemId) => { await updateLocalDraft('questionnaire', sectionId, itemId); navigate(newAssistantRoute('/projetos')); }}
                 onBack={async () => { await updateLocalDraft('start'); setActiveKey('start'); }}
                 onContinue={async () => { await updateLocalDraft('project'); setActiveKey('project'); }} />
-            : <div className="assistant-next-project-placeholder">
+            : currentStep.key !== 'data_engineering' ? <div className="assistant-next-project-placeholder">
                 {currentStep.key === 'start' && <ProjectStart title={title} disabled={readOnly || saving}
                   onTitleChange={setTitle} />}
                 {currentStep.key === 'questionnaire' && <Alert severity="info">Esta etapa está em desenvolvimento.</Alert>}
                 {currentStep.key === 'project' && <ProjectWriting />}
                 {currentStep.key === 'review' && <ProjectReview disabled={saving} onReviewQuestionnaire={includeForm ? () => { void goTo('questionnaire'); } : undefined} />}
-                {currentStep.key === 'data_engineering' && <DataEngineering />}
-              </div>}
+              </div> : null}
+      </Card>
+      <div hidden={loading || currentStep.key !== 'data_engineering'}>
+          <DataEngineering key={id ?? 'new'} includeForm={includeForm} projectTitle={title} onBack={() => { void goTo('review'); }}
+            onExit={() => navigate(newAssistantRoute('/projetos'))} onTrack={() => navigate(researcherPlatformRoute('projetos'))} />
       </div>
-    </Card>
-    {currentStep.key !== 'questionnaire' && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
+    </div>
+    {currentStep.key !== 'questionnaire' && currentStep.key !== 'data_engineering' && <StepNavigation disabled={saving} nextDisabled={loading || activeStep === steps.length - 1}
       onBack={() => activeStep === 0 ? navigate(newAssistantRoute('/projetos')) : void goTo(steps[activeStep - 1].key)}
       onSaveAndExit={session && !readOnly ? () => { void (async () => { try { await updateLocalDraft(currentStep.key); navigate(newAssistantRoute('/projetos')); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); } })(); } : undefined}
       onNext={() => { void goTo(steps[Math.min(activeStep + 1, steps.length - 1)].key); }} />}

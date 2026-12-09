@@ -25,7 +25,9 @@ export default defineConfig(({ mode }) => {
           react: { requiredVersion: "^18.3.1" },
           "react-dom": { requiredVersion: "^18.3.1" },
           "react-router-dom": { requiredVersion: "^6.28.0" },
-          "react-redux": { requiredVersion: "^9.3.0" }
+          "react-redux": { requiredVersion: "^9.3.0" },
+          "use-sync-external-store/shim": { version: "1.7.0", requiredVersion: "^1.7.0" },
+          "use-sync-external-store/shim/with-selector": { version: "1.7.0", requiredVersion: "^1.7.0" }
         }
       })
     ],

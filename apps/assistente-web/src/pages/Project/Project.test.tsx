@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -53,4 +53,17 @@ describe('Prévia local do formulário', () => {
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
     expect(api.fetcher).toHaveBeenCalledTimes(2);
   });
+});
+
+it('preserva a engenharia ao sair da etapa principal e voltar sem mutações', async () => {
+  const api = backend(); vi.stubGlobal('fetch', api.fetcher); setup();
+  await screen.findByRole('textbox', { name: /Finalidade/ });
+  const projectSteps = screen.getByRole('tablist', { name: 'Etapas do projeto' });
+  await userEvent.click(within(projectSteps).getByRole('tab', { name: /Engenharia de dados/ }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Script' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Código Python' }), 'print(42)');
+  await userEvent.click(within(projectSteps).getByRole('tab', { name: /Revisão/ }));
+  await userEvent.click(within(projectSteps).getByRole('tab', { name: /Engenharia de dados/ }));
+  expect(screen.getByRole('textbox', { name: 'Código Python' })).toHaveValue('print(42)');
+  expect(api.fetcher.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
 });
