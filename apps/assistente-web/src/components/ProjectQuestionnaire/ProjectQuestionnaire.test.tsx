@@ -96,20 +96,29 @@ describe('Formulário FIAR gerado pela definição', () => {
 
   it('abre a Parte B pela lista das tarefas aplicadas', async () => {
     render(<Harness initial={withTasks()} />);
-    await userEvent.click(screen.getAllByRole('tab', { name: /Parte B · Tarefa de IA/ })[0]);
+    const overview = screen.getAllByRole('tab', { name: /Parte B · Tarefa de IA/ })[0];
+    expect(overview.querySelector('[data-testid="CheckCircleIcon"]')).not.toBeInTheDocument();
+    await userEvent.click(overview);
 
     expect(screen.getByText('Seção atual: Parte B · Tarefa de IA')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Tarefas selecionadas' })).toBeInTheDocument();
     expect(screen.getByText(/Esta seção será preenchida para as 2 tarefas marcadas em A3\. Tarefas de IA/)).toBeInTheDocument();
     const list = within(screen.getByRole('list', { name: 'Tarefas selecionadas' })).getAllByRole('listitem');
     expect(list.map((item) => item.textContent)).toEqual(['T-01 · Predição de internação', 'T-02 · Dados sintéticos']);
+    expect(overview.querySelector('[data-testid="CheckCircleIcon"]')).not.toBeInTheDocument();
+
+    await userEvent.click(step(/A1\. Identificação/));
+    expect(overview.querySelector('[data-testid="CheckCircleIcon"]')).toBeInTheDocument();
   });
 
   it('avisa quando nenhuma tarefa foi aplicada', async () => {
     render(<Harness />);
-    await userEvent.click(screen.getAllByRole('tab', { name: /Parte B · Tarefa de IA/ })[0]);
+    const overview = screen.getAllByRole('tab', { name: /Parte B · Tarefa de IA/ })[0];
+    await userEvent.click(overview);
 
     expect(screen.getByText('Nenhum item aplicado em A3. Tarefas de IA. Volte à tabela e marque a coluna Aplicar.')).toBeInTheDocument();
+    await userEvent.click(step(/A1\. Identificação/));
+    expect(overview.querySelector('[data-testid="CheckCircleIcon"]')).not.toBeInTheDocument();
   });
 
   it('marca na navegação os itens que já têm resposta', async () => {

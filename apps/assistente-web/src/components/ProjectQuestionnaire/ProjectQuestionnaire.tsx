@@ -72,6 +72,7 @@ export function ProjectQuestionnaire({ questionnaire, answers, initialSectionId,
     return section.reference ? [{ section, item: undefined }, ...entries] : entries;
   });
   const [index, setIndex] = useState(() => Math.max(0, items.findIndex(({ section, item }) => section.id === initialSectionId && (!initialItemId || item?.id === initialItemId))));
+  const [visitedReferenceOverviews, setVisitedReferenceOverviews] = useState<Set<string>>(() => new Set());
   const current = items[index];
   const next = items[index + 1];
   const [error, setError] = useState('');
@@ -84,6 +85,9 @@ export function ProjectQuestionnaire({ questionnaire, answers, initialSectionId,
     if (!destination || saving) return;
     void run(async () => {
       if (!readOnly) await onSave(destination.section.id, destination.item?.id);
+      if (current?.section.reference && !current.item && position !== index) {
+        setVisitedReferenceOverviews((visited) => new Set(visited).add(current.section.id));
+      }
       setIndex(position);
     });
   };
@@ -100,7 +104,9 @@ export function ProjectQuestionnaire({ questionnaire, answers, initialSectionId,
         <Stepper variant="clickable" orientation="vertical" aria-label="Itens do formulário" activeStep={index} onStepChange={changeItem}
           steps={items.map((entry) => ({
             label: sectionTitle(entry.section), description: stepDescription(entry), disabled: saving, controls: panelId,
-            completed: isQuestionnaireItemAnswered(definition, answers, entry.section, entry.item),
+            completed: entry.section.reference && !entry.item
+              ? visitedReferenceOverviews.has(entry.section.id) && isQuestionnaireItemAnswered(definition, answers, entry.section, entry.item)
+              : isQuestionnaireItemAnswered(definition, answers, entry.section, entry.item),
           }))} />
       </AssistantStepLayout.Navigation>
       <AssistantStepLayout.Content id={panelId}>
