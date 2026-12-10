@@ -26,7 +26,23 @@ export type DraftPreview = {
   content: string;
 } | null;
 
+export type ProjectWritingTexts = {
+  introduction: string;
+  navigationTitle: string;
+  position: (index: number, total: number) => string;
+  empty: string;
+  sectionHint: string;
+  sectionChatTitle: string;
+  sectionChatSubtitle: (label: string) => string;
+  generate: string;
+  generating: string;
+  suggestionHint: string;
+  generalChatTitle: string;
+  generalChatSubtitle: string;
+};
+
 export type ProjectWritingProps = {
+  texts: ProjectWritingTexts;
   preview: WritingPreview;
   chats: WritingChats,
   generalChatOpen: boolean;

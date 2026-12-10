@@ -6,7 +6,13 @@ import { reconcileQuestionnaireAnswers } from '@niar/shared';
 import type { QuestionnaireDraftAnswersInput } from '@niar/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectQuestionnaire } from './ProjectQuestionnaire';
-import { FIAR_DEFINITION, FIAR_QUESTIONNAIRE } from './questionnaire.fixture';
+import {
+  getQuestionnaireNavigationIndex,
+  getQuestionnaireNavigationItems,
+  getQuestionnaireNavigationView,
+} from '../../hooks/use-project-questionnaire/use-project-questionnaire.steps';
+import { PROJECT_STEP_CONFIG, PROJECT_QUESTIONNAIRE_TEXTS } from '../../pages/Project/Project.steps';
+import { FIAR_DEFINITION, FIAR_QUESTIONNAIRE } from '../../tests/fixtures/questionnaire.fixture';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -29,11 +35,35 @@ function Harness({ initial = empty, initialItemId, initialSectionId }: {
   initial?: QuestionnaireDraftAnswersInput; initialSectionId?: string; initialItemId?: string;
 }) {
   const [answers, setAnswers] = useState(initial);
-  const noop = () => Promise.resolve();
+  const items = getQuestionnaireNavigationItems(FIAR_DEFINITION);
+  const [activeIndex, setActiveIndex] = useState(() => getQuestionnaireNavigationIndex(items, initialSectionId, initialItemId));
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
+  const navigationItems = getQuestionnaireNavigationView(FIAR_DEFINITION, answers, visited);
+  const presentationItems = navigationItems;
+  const presentationConfig = PROJECT_STEP_CONFIG.questionnaire.navigationPresentation!;
+  const current = presentationItems[activeIndex];
+  const next = presentationItems[activeIndex + 1];
+  const presentation = {
+    currentLabel: current ? presentationConfig.currentLabel?.(current) ?? '' : '',
+    nextLabel: next ? presentationConfig.next.label : presentationConfig.next.lastLabel,
+    nextDescription: next
+      ? presentationConfig.next.description?.(next) ?? ''
+      : presentationConfig.next.lastDescription ?? '',
+  };
+  const changeStep = (index: number) => {
+    const current = items[activeIndex];
+    if (current?.section.reference && !current.item && index !== activeIndex) {
+      setVisited((value) => new Set(value).add(current.section.id));
+    }
+    setActiveIndex(index);
+  };
+  const noop = () => undefined;
   return <NiarProvider>
-    <ProjectQuestionnaire questionnaire={FIAR_QUESTIONNAIRE} answers={answers} saving={false}
-      initialSectionId={initialSectionId} initialItemId={initialItemId}
-      onChange={setAnswers} onSave={noop} onExit={noop} onBack={noop} onContinue={noop} />
+    <ProjectQuestionnaire texts={PROJECT_QUESTIONNAIRE_TEXTS} questionnaire={FIAR_QUESTIONNAIRE} answers={answers}
+      navigationItems={navigationItems} activeIndex={activeIndex}
+      currentLabel={presentation.currentLabel} nextLabel={presentation.nextLabel}
+      nextDescription={presentation.nextDescription} saving={false}
+      onChange={setAnswers} onStepChange={changeStep} onBack={noop} onNext={noop} onExit={noop} />
     <output aria-label="Respostas">{JSON.stringify(answers)}</output>
   </NiarProvider>;
 }
@@ -90,7 +120,7 @@ describe('Formulário FIAR gerado pela definição', () => {
     await userEvent.click(step(/Confirmação/));
 
     expect(screen.getByRole('textbox', { name: 'Nome de quem preencheu ou atualizou' })).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Salvar e continuar' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled();
     expect(saved().sections).toEqual({});
   });
 
