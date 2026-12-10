@@ -1,68 +1,130 @@
-import { useId, useState } from 'react';
-import { formatQuestionnaireVersion, type ProjectQuestionnaireResponse, type QuestionnaireDraftAnswersInput, type QuestionnaireSection as SectionDefinition, type QuestionnaireItem as ItemDefinition } from '@niar/contracts';
-import { QuestionnaireInformation, QuestionnaireSection } from '@niar/shared';
-import { Alert, PageIntro, Stepper } from '@niar/ui';
+import { useId } from 'react';
+import { type ProjectQuestionnaireResponse, type QuestionnaireDraftAnswersInput, type QuestionnaireItem, type QuestionnaireSection as SectionDefinition } from '@niar/contracts';
+import { getQuestionnaireOccurrenceLabels, QuestionnaireInformation, QuestionnaireSection } from '@niar/shared';
+import { Alert, Card, PageIntro, Stepper } from '@niar/ui';
 import { AssistantStepLayout } from '../../layouts/AssistantStepLayout/AssistantStepLayout';
 import { StepNavigation } from '../StepNavigation';
 import './ProjectQuestionnaire.scss';
 
-export type ProjectQuestionnaireProps = {
-  questionnaire: ProjectQuestionnaireResponse; answers: QuestionnaireDraftAnswersInput;
-  initialSectionId?: string; initialItemId?: string; readOnly?: boolean; saving: boolean;
-  onChange: (answers: QuestionnaireDraftAnswersInput) => void;
-  onSave: (sectionId: string, itemId?: string) => Promise<void>;
-  onExit: (sectionId: string, itemId?: string) => Promise<void>;
-  onBack: () => Promise<void>; onContinue: () => Promise<void>;
+type QuestionnaireNavigationViewItem = {
+  section: SectionDefinition;
+  item?: QuestionnaireItem;
+  label: string;
+  description?: string;
+  completed: boolean;
+  sourceName?: string;
 };
 
-type NavigationItem = { section: SectionDefinition; item?: ItemDefinition };
+export type ProjectQuestionnaireTexts = {
+  version: (version: number) => string;
+  navigationTitle: string;
+  selectedTasks: string;
+  empty: string;
+  noTasks: (source: string) => string;
+  taskDescription: (count: number, source: string) => string;
+  taskHint: (source: string) => string;
+};
 
-const itemTitle = (item: { index?: string; title?: string; label?: string }) => [item.index?.replace(/\.$/, ''), item.title || item.label].filter(Boolean).join('. ');
+export type ProjectQuestionnaireProps = {
+  texts: ProjectQuestionnaireTexts;
+  questionnaire: ProjectQuestionnaireResponse;
+  answers: QuestionnaireDraftAnswersInput;
+  navigationItems: QuestionnaireNavigationViewItem[];
+  activeIndex: number;
+  currentLabel: string;
+  nextLabel: string;
+  nextDescription: string;
+  readOnly?: boolean;
+  saving: boolean;
+  onChange: (answers: QuestionnaireDraftAnswersInput) => void;
+  onStepChange: (index: number) => void;
+  onBack: () => void;
+  onNext: () => void;
+  onExit: () => void;
+};
 
-export function ProjectQuestionnaire({ questionnaire, answers, initialSectionId, initialItemId, readOnly = false, saving, onChange, onSave, onExit, onBack, onContinue }: ProjectQuestionnaireProps) {
+/** Seção por referência abre com a lista das linhas aplicadas na tabela de origem. */
+function ReferenceOverview({ definition, section, answers, sourceName, texts }: {
+  definition: ProjectQuestionnaireResponse['definition_json'];
+  section: SectionDefinition;
+  answers: QuestionnaireDraftAnswersInput;
+  sourceName: string;
+  texts: ProjectQuestionnaireTexts;
+}) {
+  const labels = getQuestionnaireOccurrenceLabels(definition, answers.sections, section.id);
+
+  return <>
+    <h3>{texts.selectedTasks}</h3>
+    {labels.length === 0
+      ? <Alert severity="info">{texts.noTasks(sourceName)}</Alert>
+      : <>
+          <p>
+            {texts.taskDescription(labels.length, sourceName)}
+          </p>
+          <Card variant="outlined" className="project-questionnaire__reference">
+            <ul aria-label={texts.selectedTasks}>
+              {labels.map(({ id, label }) => <li key={id}>{label}</li>)}
+            </ul>
+          </Card>
+          <p className="project-questionnaire__reference-hint">
+            {texts.taskHint(sourceName)}
+          </p>
+        </>}
+  </>;
+}
+
+export function ProjectQuestionnaire({
+  texts,
+  questionnaire,
+  answers,
+  navigationItems,
+  activeIndex,
+  currentLabel,
+  nextLabel,
+  nextDescription,
+  readOnly = false,
+  saving,
+  onChange,
+  onStepChange,
+  onBack,
+  onNext,
+  onExit,
+}: ProjectQuestionnaireProps) {
   const panelId = useId();
-  const items = questionnaire.definition_json.sections.flatMap<NavigationItem>((section) => section.questions.length
-    ? section.questions.map((item) => ({ section, item })) : [{ section, item: undefined }]);
-  const [index, setIndex] = useState(() => Math.max(0, items.findIndex(({ section, item }) => section.id === initialSectionId && (!initialItemId || item?.id === initialItemId))));
-  const current = items[index];
-  const next = items[index + 1];
-  const [error, setError] = useState('');
-  const run = async (action: () => Promise<void>) => {
-    setError('');
-    try { await action(); } catch (error) { setError(error instanceof Error ? error.message : 'Não foi possível salvar o formulário.'); }
-  };
-  const changeItem = (position: number) => {
-    const destination = items[position];
-    if (!destination || saving) return;
-    void run(async () => {
-      if (!readOnly) await onSave(destination.section.id, destination.item?.id);
-      setIndex(position);
-    });
-  };
+  const definition = questionnaire.definition_json;
+  const current = navigationItems[activeIndex];
+
   return <div className="project-questionnaire">
-    <PageIntro title={questionnaire.title} description={`Modelo ${formatQuestionnaireVersion(questionnaire.version)}`} aria-level={2} />
-    <QuestionnaireInformation information={questionnaire.definition_json.information} />
-    {error && <Alert severity="error">{error}</Alert>}
+    <PageIntro title={questionnaire.title} description={texts.version(questionnaire.version)} aria-level={2} />
+    <QuestionnaireInformation information={definition.information} />
     {current ? <AssistantStepLayout>
-      <AssistantStepLayout.Navigation aria-label="Itens do formulário">
-        <p className="project-questionnaire__navigation-title">Itens do formulário</p>
-        <p className="project-questionnaire__current">Item atual: {current.item ? itemTitle(current.item) : current.section.title}</p>
-        <Stepper variant="clickable" orientation="vertical" aria-label="Itens do formulário" activeStep={index} onStepChange={changeItem}
-          steps={items.map(({ section, item }) => ({ label: [section.index, section.title].filter(Boolean).join(' · '), description: item ? itemTitle(item) : section.description, disabled: saving, controls: panelId }))} />
+      <AssistantStepLayout.Navigation aria-label={texts.navigationTitle}>
+        <p className="project-questionnaire__navigation-title">{texts.navigationTitle}</p>
+        <p className="project-questionnaire__current">{currentLabel}</p>
+        <Stepper variant="clickable" orientation="vertical" aria-label={texts.navigationTitle} activeStep={activeIndex} onStepChange={onStepChange}
+          steps={navigationItems.map((entry) => ({
+            label: entry.label,
+            description: entry.description,
+            disabled: saving,
+            controls: panelId,
+            completed: entry.completed,
+          }))} />
       </AssistantStepLayout.Navigation>
       <AssistantStepLayout.Content id={panelId}>
         <fieldset className="project-questionnaire__fields" disabled={saving}>
-          <QuestionnaireSection definition={questionnaire.definition_json} section={current.section} itemId={current.item?.id} answers={answers} readOnly={readOnly} onChange={onChange} />
+          {current.section.reference && !current.item
+            ? <ReferenceOverview definition={definition} section={current.section} answers={answers} sourceName={current.sourceName ?? ''} texts={texts} />
+            : <QuestionnaireSection definition={definition} section={current.section} itemId={current.item?.id} answers={answers} readOnly={readOnly} onChange={onChange} />}
         </fieldset>
       </AssistantStepLayout.Content>
       <AssistantStepLayout.Actions>
         <StepNavigation disabled={saving}
-        nextDescription={next ? `Próximo item: ${next.item ? itemTitle(next.item) : next.section.title}` : undefined}
-        nextLabel={next ? 'Próximo item' : readOnly ? 'Continuar' : 'Salvar e continuar'}
-        onBack={() => index > 0 ? changeItem(index - 1) : void run(onBack)}
-        onSaveAndExit={!readOnly && next ? () => void run(() => onExit(current.section.id, current.item?.id)) : undefined}
-        onNext={() => next ? changeItem(index + 1) : void run(onContinue)} />
+          nextDescription={nextDescription}
+          nextLabel={nextLabel}
+          onBack={onBack}
+          onSaveAndExit={!readOnly ? onExit : undefined}
+          onNext={onNext} />
       </AssistantStepLayout.Actions>
-    </AssistantStepLayout> : <Alert severity="info">Este formulário ainda não possui seções.</Alert>}
+    </AssistantStepLayout> : <Alert severity="info">{texts.empty}</Alert>}
   </div>;
 }

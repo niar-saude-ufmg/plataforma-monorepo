@@ -5,6 +5,7 @@ import { NiarProvider } from '@niar/ui';
 import type { QuestionnaireDefinition, QuestionnaireDraftAnswersInput } from '@niar/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { QuestionnaireSection, reconcileQuestionnaireAnswers } from './QuestionnaireSection';
+import { questionnaireItemHeading } from './QuestionnaireItem';
 
 const definition: QuestionnaireDefinition = {
   key: 'generic', version: 1, title: 'Artefato configurado', sections: [
@@ -86,6 +87,12 @@ describe('QuestionnaireSection', () => {
     expect(JSON.parse(screen.getByLabelText('Respostas').textContent ?? '{}').sections.b).toEqual([
       { id: 'r1', description: 'Predição', answers: { goal: 'Resposta 1' } }, { id: 'r2', description: 'Geração', answers: { goal: 'Resposta 2' } },
     ]);
+  });
+  it('apresenta índice e título iguais uma vez só no cabeçalho', () => {
+    expect(questionnaireItemHeading({ index: 'Confirmação', title: 'Confirmação' })).toBe('Confirmação');
+    expect(questionnaireItemHeading({ index: 'A1.', title: 'Identificação' })).toBe('A1. Identificação');
+    expect(questionnaireItemHeading({ title: 'Somente título' })).toBe('Somente título');
+    expect(questionnaireItemHeading({})).toBe('');
   });
   it('oferece o mesmo renderizador em leitura, sem ações de edição', () => {
     render(<Harness readOnly initial={{ questionnaire_id: 1, sections: { a: { name: 'Projeto salvo', status: 'existing', choices: ['a'], level: 'two' } } }} />);

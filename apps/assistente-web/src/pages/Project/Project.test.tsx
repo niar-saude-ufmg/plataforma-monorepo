@@ -49,7 +49,7 @@ describe('Prévia local do formulário', () => {
     await userEvent.clear(input);
     await userEvent.click(screen.getByRole('button', { name: 'Próximo item' }));
     expect(await screen.findByRole('radio', { name: 'Confirmado' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
     expect(api.fetcher).toHaveBeenCalledTimes(2);
   });

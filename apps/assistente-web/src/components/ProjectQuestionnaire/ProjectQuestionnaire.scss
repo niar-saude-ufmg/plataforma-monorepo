@@ -1,7 +1,14 @@
 .project-questionnaire { display: grid; gap: var(--niar-spacing-xl); min-width: 0; }
 .project-questionnaire > .MuiBox-root [role="heading"] { color: var(--niar-colors-brand-descriptive); }
 .project-questionnaire > .MuiBox-root p { color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-caption); }
-.project-questionnaire__fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.project-questionnaire__fields { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--niar-spacing-md); }
 
 .project-questionnaire__navigation-title { margin: 0; color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-body); font-weight: var(--niar-font-weight-medium); }
 .project-questionnaire__current { margin: var(--niar-spacing-2xs) 0 var(--niar-spacing-xs); color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-caption); }
+
+.project-questionnaire__reference .MuiCardContent-root { padding: var(--niar-spacing-lg) var(--niar-spacing-xl); }
+.project-questionnaire__reference ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--niar-spacing-md); }
+.project-questionnaire__reference li { color: var(--niar-colors-brand-deep); font-size: var(--niar-font-size-body); }
+.project-questionnaire__reference-hint { margin: 0; color: var(--niar-colors-neutral-charcoal); font-size: var(--niar-font-size-caption); }
+.project-questionnaire__fields > h3 { margin: 0; color: var(--niar-colors-brand-descriptive); font-size: var(--niar-font-size-subtitle); font-weight: var(--niar-font-weight-medium); }
+.project-questionnaire__fields > p { margin: 0; font-size: var(--niar-font-size-body); line-height: var(--niar-line-height-relaxed); }
