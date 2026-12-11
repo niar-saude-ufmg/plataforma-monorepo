@@ -558,10 +558,7 @@ export const team: TeamMember[] = [
 	{
 		initials: 'BA',
 		name: 'Bernardo Loeser Amaral',
-		info: {
-			pt: 'Graduando em Engenharia de Controle e Automação',
-			en: 'Undergraduate in Control and Automation Engineering'
-		},
+		info: { pt: 'Graduando em Ciência da Computação', en: 'Undergraduate in Computer Science' },
 		metas: ['3'],
 		group: 'Alunos de Iniciação Científica',
 		photo: bernardoImg
