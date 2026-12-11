@@ -150,10 +150,7 @@ export function useProjectDataEngineering() {
   }, [chatFail]);
 
   return {
-    DATA_ENGINEERING_STEPS,
-    panelId,
-    step,
-    setStep,
+    props: {
     dataset,
     catalog,
     setCatalog,
@@ -198,6 +195,15 @@ export function useProjectDataEngineering() {
     validate,
     submit,
     formatVersionDate,
+    },
+    navigation: {
+      steps: DATA_ENGINEERING_STEPS,
+      panelId,
+      activeStep: step,
+      onStepChange: setStep,
+      goToStep: setStep,
+      goBack: () => setStep((current) => Math.max(0, current - 1)),
+    },
   };
 }
 

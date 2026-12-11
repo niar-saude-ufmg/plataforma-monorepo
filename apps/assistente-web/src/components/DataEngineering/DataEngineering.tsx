@@ -21,20 +21,24 @@ export type DataEngineeringProps = {
 };
 
 export function DataEngineering({ controller, includeForm = false, projectTitle = '', onBack, onExit, onTrack }: DataEngineeringProps) {
+  const { props, navigation } = controller;
   const {
-    DATA_ENGINEERING_STEPS: steps, panelId, step, setStep, dataset, catalog, setCatalog, selectDataset,
+    dataset, catalog, setCatalog, selectDataset,
     attributes, setAttributes, messages, setMessages, chatFail, setChatFail, chatError, setChatError,
     sendPlanningMessage, script, changeScript, validation, stale, currentValidation, validationScenario,
     setValidationScenario, validating, versions, reference, changed, restorable, target, setTarget,
     restoreTarget, scriptStatus, dialog, setDialog, busy, locked, notice, setNotice, submission,
     submissionFail, setSubmissionFail, saveVersion, openRestore, confirm, validate, submit, formatVersionDate,
-  } = controller;
+  } = props;
+  const { steps, panelId, activeStep, onStepChange, goToStep } = navigation;
+  const step = activeStep;
+  const setStep = goToStep;
 
   return <div className="data-engineering">
     <AssistantStepLayout>
       <AssistantStepLayout.Navigation aria-label="Subetapas de engenharia de dados">
         <p className="data-engineering__navigation-title">Etapas da engenharia</p>
-        <Stepper variant="clickable" orientation="vertical" activeStep={step} steps={steps.map((label) => ({ label, controls: panelId, disabled: locked }))} onStepChange={setStep} />
+        <Stepper variant="clickable" orientation="vertical" activeStep={step} steps={steps.map((label) => ({ label, controls: panelId, disabled: locked }))} onStepChange={onStepChange} />
       </AssistantStepLayout.Navigation>
       <AssistantStepLayout.Content id={panelId} role="region" aria-label={steps[step]} tabIndex={-1} aria-busy={locked}>
         <Card variant="outlined" className="data-engineering__card" sx={{ '& > .MuiCardContent-root': { padding: { xs: 'var(--niar-spacing-md)', sm: 'var(--niar-spacing-2xl)' } } }}>
