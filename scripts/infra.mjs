@@ -416,7 +416,7 @@ async function main() {
       });
       await applySql(["--env-file", ".env.production"]);
       await withInfraLock(() => {
-        runCompose([...prodComposeArgs, "up", "-d", "--build", "--force-recreate", "--remove-orphans"]);
+        runCompose([...prodComposeArgs, "up", "-d", "--build", "--force-recreate", "--remove-orphans", "--wait", "--wait-timeout", "120"]);
       });
       return;
 

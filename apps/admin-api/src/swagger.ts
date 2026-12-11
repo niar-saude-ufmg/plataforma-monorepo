@@ -476,6 +476,7 @@ const options = {
           type: 'object',
           required: ['id', 'version_number', 'status', 'justification', 'evaluated_at', 'updated_at'],
           properties: {
+            assigned_to_user_id: { type: 'integer', nullable: true, description: 'Responsável pela rodada de avaliação' },
             id: { type: 'integer', example: 8 },
             project_version_id: { type: 'integer' },
             round_number: { type: 'integer', minimum: 1 },

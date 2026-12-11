@@ -48,6 +48,8 @@ export interface ProjectDocument {
 /** Avaliação unificada de uma versão. */
 export interface ProjectEvaluation {
   id: number;
+  projectVersionId: number;
+  assignedToUserId: number | null;
   versionNumber: number;
   status: EvaluationStatus;
   justification: string | null;
@@ -150,3 +152,17 @@ export interface ProjectListResponse {
   items: ProjectListItem[];
   pagination: ProjectListPagination;
 }
+
+export type ProjectEvaluationDecision = Extract<EvaluationStatus,
+  | "project_approved" | "project_rejected" | "project_changes_requested"
+  | "report_approved" | "report_rejected" | "report_changes_requested"
+>;
+
+export type EvaluateProjectInput = {
+  projectVersionId: number;
+  evaluationId: number;
+  status: ProjectEvaluationDecision;
+  justification?: string;
+  certificationDecision?: "granted" | "not_granted";
+  certificationReason?: string;
+};

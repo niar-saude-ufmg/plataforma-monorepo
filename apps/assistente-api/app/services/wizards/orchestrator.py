@@ -203,6 +203,10 @@ async def run_advisory_chat(
     return reply
 
 
+class InsufficientSectionContextError(ValueError):
+    pass
+
+
 async def extract_section_content(
     db: AsyncSession,
     session: WizardSession,
@@ -210,6 +214,12 @@ async def extract_section_content(
 ) -> dict:
     section_data = migrate_section_data(json.loads(session.section_data or "{}"))
     existing = str(section_data.get(section_key, "") or "").strip()
+    section_messages = messages_for_channel(session.messages, "intake", section_key=section_key)
+    if not existing and not any(msg.role == "user" and msg.content.strip() for msg in section_messages):
+        raise InsufficientSectionContextError(
+            "Não há contexto suficiente para gerar esta seção. "
+            "Preencha o texto da seção ou converse com o assistente sobre ela antes de gerar."
+        )
     messages = [
         {"role": "system", "content": DOC_SYSTEM_PROMPT},
         {
@@ -220,8 +230,16 @@ async def extract_section_content(
             ),
         },
     ]
-    for msg in messages_for_channel(session.messages, "intake", section_key=section_key):
+    for msg in section_messages:
         messages.append({"role": msg.role, "content": msg.content})
+    messages.append({
+        "role": "user",
+        "content": (
+            "Elabore o texto desta seção a partir do conteúdo e da conversa fornecidos, "
+            "seguindo as instruções de formato. Não invente informações; "
+            "indique as lacunas quando os dados forem insuficientes."
+        ),
+    })
 
     result, _, _, _ = await llm_gateway.complete_json(
         messages,

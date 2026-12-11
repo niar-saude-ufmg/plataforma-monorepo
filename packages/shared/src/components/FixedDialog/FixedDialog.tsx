@@ -1,25 +1,31 @@
 import { Dialog } from '@niar/ui';
-import type { ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 
 export type FixedDialogProps = {
   open: boolean;
   title: ReactNode;
   children: ReactNode;
   onClose: () => void;
-  actions: ReactNode;
   ariaLabel?: string;
   minWidth?: string;
 };
+
+function Actions({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
 
 export function FixedDialog({
   open,
   title,
   children,
   onClose,
-  actions,
   ariaLabel = 'Ação obrigatória',
   minWidth = '360px',
 }: FixedDialogProps) {
+  const items = Children.toArray(children);
+  const isActions = (child: ReactNode) => isValidElement(child) && child.type === Actions;
+  const actions = items.filter(isActions);
+  const content = items.filter((child) => !isActions(child));
   return (
     <Dialog
       open={open}
@@ -32,7 +38,9 @@ export function FixedDialog({
       disableEscapeKeyDown={true}
       actions={actions}
     >
-      {children}
+      {content}
     </Dialog>
   );
 }
+
+FixedDialog.Actions = Actions;

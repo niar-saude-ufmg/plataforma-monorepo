@@ -6,7 +6,7 @@ import Close from "@mui/icons-material/Close";
 import Check from "@mui/icons-material/Check";
 import Add from "@mui/icons-material/Add";
 import Edit from "@mui/icons-material/Edit";
-import Delete from "@mui/icons-material/Delete";
+import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import Search from "@mui/icons-material/Search";
 import FilterList from "@mui/icons-material/FilterList";
 import MoreVert from "@mui/icons-material/MoreVert";
@@ -60,7 +60,7 @@ const icons = {
   check: Check,
   add: Add,
   edit: Edit,
-  delete: Delete,
+  delete: DeleteOutline,
   search: Search,
   filter: FilterList,
   moreVert: MoreVert,

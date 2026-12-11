@@ -9,7 +9,7 @@ import {
   downloadUserCoepDocument,
   getActiveCommitteeMembers,
   getUsers,
-  createUserAuthEvaluation
+  createUserAuthEvaluation,
 } from './users.api';
 import usersReducer from './users.slice';
 
@@ -57,16 +57,19 @@ describe('users api', () => {
 
   it('envia o cadastro como multipart e normaliza a resposta', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({
-        id: 7,
-        full_name: 'Ana Beatriz Souza',
-        email: 'ana.souza@niar-saude.org',
-        role: 'researcher',
-        created_at: '2026-09-04T10:00:00.000Z',
-      }), {
-        status: 201,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({
+          id: 7,
+          full_name: 'Ana Beatriz Souza',
+          email: 'ana.souza@niar-saude.org',
+          role: 'researcher',
+          created_at: '2026-09-04T10:00:00.000Z',
+        }),
+        {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     );
     const store = createTestStore();
     const result = await store.dispatch(createUser(input));
@@ -91,52 +94,63 @@ describe('users api', () => {
 
   it('normaliza o erro no estado do domínio', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({
-        error: 'User with this email already exists',
-      }), { status: 409 }),
+      new Response(
+        JSON.stringify({
+          error: 'Este e-mail já está cadastrado.',
+        }),
+        { status: 409 },
+      ),
     );
     const store = createTestStore();
 
     await store.dispatch(createUser(input));
 
-    expect(store.getState().users).toEqual(expect.objectContaining({
-      mutation: {
-        operation: 'create',
-        status: 'failed',
-        error: {
-          status: 409,
-          message: 'Este e-mail já está cadastrado.',
-          fieldErrors: { email: 'Este e-mail já está cadastrado.' },
+    expect(store.getState().users).toEqual(
+      expect.objectContaining({
+        mutation: {
+          operation: 'create',
+          status: 'failed',
+          error: {
+            status: 409,
+            message: 'Este e-mail já está cadastrado.',
+          },
         },
-      },
-    }));
+      }),
+    );
   });
 
   it('carrega a lista consolidada com filtros e paginação', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({
-        items: [{
-          id: 8,
-          full_name: 'Bruno Lima',
-          email: 'bruno.lima@niar-saude.org',
-          role: 'admin',
-          account_status: 'active',
-          created_at: '2026-09-04T10:00:00.000Z',
-          profile: null,
-          researcher_profile: null,
-          committee_profile: null,
-          coep: null,
-          latest_auth_evaluation: null,
-        }],
-        pagination: { page: 2, page_size: 10, total_items: 11, total_pages: 2 },
-      }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: 8,
+              full_name: 'Bruno Lima',
+              email: 'bruno.lima@niar-saude.org',
+              role: 'admin',
+              account_status: 'active',
+              created_at: '2026-09-04T10:00:00.000Z',
+              profile: null,
+              researcher_profile: null,
+              committee_profile: null,
+              coep: null,
+              latest_auth_evaluation: null,
+            },
+          ],
+          pagination: { page: 2, page_size: 10, total_items: 11, total_pages: 2 },
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     );
     const store = createTestStore();
 
-    await store.dispatch(getUsers({ search: 'Bruno', role: 'admin', accountStatus: 'active', page: 2, pageSize: 10 }));
+    await store.dispatch(
+      getUsers({ search: 'Bruno', role: 'admin', accountStatus: 'active', page: 2, pageSize: 10 }),
+    );
 
     expect(store.getState().users).toMatchObject({
       list: {
@@ -145,15 +159,19 @@ describe('users api', () => {
         page: 2,
         pageSize: 10,
         pagination: { page: 2, pageSize: 10, totalItems: 11, totalPages: 2 },
-        items: [{
-          id: 8,
-          fullName: 'Bruno Lima',
-          accountStatus: 'active',
-        }],
+        items: [
+          {
+            id: 8,
+            fullName: 'Bruno Lima',
+            accountStatus: 'active',
+          },
+        ],
       },
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/api/admin/users?search=Bruno&role=admin&account_status=active&page=2&page_size=10'),
+      expect.stringContaining(
+        '/api/admin/users?search=Bruno&role=admin&account_status=active&page=2&page_size=10',
+      ),
       expect.anything(),
     );
   });
@@ -173,14 +191,24 @@ describe('users api', () => {
       latest_auth_evaluation: null,
     });
     fetchMock
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        items: [committeeMember(12)],
-        pagination: { page: 1, page_size: 100, total_items: 2, total_pages: 2 },
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        items: [committeeMember(13)],
-        pagination: { page: 2, page_size: 100, total_items: 2, total_pages: 2 },
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            items: [committeeMember(12)],
+            pagination: { page: 1, page_size: 100, total_items: 2, total_pages: 2 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            items: [committeeMember(13)],
+            pagination: { page: 2, page_size: 100, total_items: 2, total_pages: 2 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
     const store = createTestStore();
 
     const result = await store.dispatch(getActiveCommitteeMembers({ search: 'Membro' })).unwrap();
@@ -188,7 +216,9 @@ describe('users api', () => {
     expect(result.map((member) => member.id)).toEqual([12, 13]);
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      expect.stringContaining('search=Membro&role=committee&account_status=active&page=1&page_size=100'),
+      expect.stringContaining(
+        'search=Membro&role=committee&account_status=active&page=1&page_size=100',
+      ),
       expect.anything(),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
@@ -223,16 +253,19 @@ describe('users api', () => {
 
   it('createResearcher despacha multipart para o endpoint privado', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({
-        id: 7,
-        full_name: 'Ana Beatriz Souza',
-        email: 'ana.souza@niar-saude.org',
-        role: 'researcher',
-        created_at: '2026-09-04T10:00:00.000Z',
-      }), {
-        status: 201,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({
+          id: 7,
+          full_name: 'Ana Beatriz Souza',
+          email: 'ana.souza@niar-saude.org',
+          role: 'researcher',
+          created_at: '2026-09-04T10:00:00.000Z',
+        }),
+        {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     );
     const store = createTestStore();
     const result = await store.dispatch(createResearcher(input));
@@ -257,127 +290,161 @@ describe('users api', () => {
 
   it('createAdministrator envia JSON e atualiza mutation, não list', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({
-        id: 9,
-        full_name: "Bruno Admin",
-        email: "bruno@niar-saude.org",
-        role: "admin",
-        created_at: "2026-09-04T10:00:00.000Z",
-      }), { status: 201, headers: { "Content-Type": "application/json" } }),
+      new Response(
+        JSON.stringify({
+          id: 9,
+          full_name: 'Bruno Admin',
+          email: 'bruno@niar-saude.org',
+          role: 'admin',
+          created_at: '2026-09-04T10:00:00.000Z',
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
     );
     const store = createTestStore();
 
-    await store.dispatch(createAdministrator({
-      fullName: "Bruno Admin",
-      email: "bruno@niar-saude.org",
-      password: "senhaforte1",
-    }));
+    await store.dispatch(
+      createAdministrator({
+        fullName: 'Bruno Admin',
+        email: 'bruno@niar-saude.org',
+        password: 'senhaforte1',
+      }),
+    );
     const [url, request] = fetchMock.mock.calls[0] as [string, RequestInit];
 
-    expect(url).toContain("/users/administrators");
+    expect(url).toContain('/users/administrators');
     expect(JSON.parse(String(request.body))).toEqual({
-      full_name: "Bruno Admin",
-      email: "bruno@niar-saude.org",
-      password: "senhaforte1",
+      full_name: 'Bruno Admin',
+      email: 'bruno@niar-saude.org',
+      password: 'senhaforte1',
     });
-    expect(store.getState().users.mutation.status).toBe("succeeded");
-    expect(store.getState().users.list.status).toBe("idle");  // separação
+    expect(store.getState().users.mutation.status).toBe('succeeded');
+    expect(store.getState().users.list.status).toBe('idle'); // separação
   });
 
-  it("createCommitteeMember envia specialty_id numérico em snake_case", async () => {
+  it('createCommitteeMember envia specialty_id numérico em snake_case', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({
-        id: 11,
-        full_name: "Diego Membro",
-        email: "diego@niar-saude.org",
-        role: "committee",
-        created_at: "2026-09-04T10:00:00.000Z",
-      }), { status: 201, headers: { "Content-Type": "application/json" } }),
+      new Response(
+        JSON.stringify({
+          id: 11,
+          full_name: 'Diego Membro',
+          email: 'diego@niar-saude.org',
+          role: 'committee',
+          created_at: '2026-09-04T10:00:00.000Z',
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
     );
     const store = createTestStore();
 
-    await store.dispatch(createCommitteeMember({
-      fullName: "Diego Membro",
-      email: "diego@niar-saude.org",
-      password: "senhaforte1",
-      specialtyId: 42,
-    }));
+    await store.dispatch(
+      createCommitteeMember({
+        fullName: 'Diego Membro',
+        email: 'diego@niar-saude.org',
+        password: 'senhaforte1',
+        specialtyId: 42,
+      }),
+    );
     const [url, request] = fetchMock.mock.calls[0] as [string, RequestInit];
 
     expect(JSON.parse(String(request.body))).toEqual({
-      full_name: "Diego Membro",
-      email: "diego@niar-saude.org",
-      password: "senhaforte1",
+      full_name: 'Diego Membro',
+      email: 'diego@niar-saude.org',
+      password: 'senhaforte1',
       specialty_id: 42,
     });
-    expect(url).toContain("/users/committee-members");
+    expect(url).toContain('/users/committee-members');
     expect(JSON.parse(String(request.body))).toMatchObject({
       specialty_id: 42,
     });
   });
 
-  it("createX.pending não altera list.status (separação list/mutation)", async () => {
+  it('createX.pending não altera list.status (separação list/mutation)', async () => {
     let resolveFetch: ((r: Response) => void) | undefined;
-    fetchMock.mockImplementation(() => new Promise<Response>((r) => { resolveFetch = r; }));
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((r) => {
+          resolveFetch = r;
+        }),
+    );
     const store = createTestStore();
 
-    const pending = store.dispatch(createAdministrator({
-      fullName: "X", email: "x@x.org", password: "senhaforte1",
-    }));
+    const pending = store.dispatch(
+      createAdministrator({
+        fullName: 'X',
+        email: 'x@x.org',
+        password: 'senhaforte1',
+      }),
+    );
 
     expect(store.getState().users.mutation).toEqual({
-      operation: "create",
-      status: "pending",
+      operation: 'create',
+      status: 'pending',
       error: null,
     });
-    expect(store.getState().users.list.status).toBe("idle");
+    expect(store.getState().users.list.status).toBe('idle');
 
-    resolveFetch!(new Response(JSON.stringify({
-      id: 1, full_name: "X", email: "x@x.org", role: "admin",
-      created_at: "2026-09-04T10:00:00.000Z",
-    }), { status: 201 }));
+    resolveFetch!(
+      new Response(
+        JSON.stringify({
+          id: 1,
+          full_name: 'X',
+          email: 'x@x.org',
+          role: 'admin',
+          created_at: '2026-09-04T10:00:00.000Z',
+        }),
+        { status: 201 },
+      ),
+    );
     await pending;
   });
 
-  it("createAdministrator.rejected usa a mensagem específica do role", async () => {
+  it('createAdministrator.rejected preserva a mensagem da API', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ error: "internal" }), { status: 500 }),
+      new Response(JSON.stringify({ error: 'internal' }), { status: 500 }),
     );
     const store = createTestStore();
 
-    await store.dispatch(createAdministrator({
-      fullName: "X", email: "x@x.org", password: "senhaforte1",
-    }));
-
-    expect(store.getState().users.mutation.status).toBe("failed");
-    expect(store.getState().users.mutation.error?.message).toContain(
-      "cadastrar o administrador",
+    await store.dispatch(
+      createAdministrator({
+        fullName: 'X',
+        email: 'x@x.org',
+        password: 'senhaforte1',
+      }),
     );
+
+    expect(store.getState().users.mutation.status).toBe('failed');
+    expect(store.getState().users.mutation.error?.message).toBe('internal');
     // e list permanece intacta
-    expect(store.getState().users.list.status).toBe("idle");
+    expect(store.getState().users.list.status).toBe('idle');
     expect(store.getState().users.list.error).toBeNull();
   });
 
   it('createUserAuthEvaluation envia POST para /auth-evaluation e atualiza mutation', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({
-        id: 1,
-        user_id: 3,
-        status: 'active',
-        justification: 'Aprovado',
-        evaluated_by_user_id: 1,
-        evaluated_at: '2026-01-01T00:00:00Z',
-        created_at: '2026-01-01T00:00:00Z',
-        user_coep_data_id: null,
-      }), { status: 201, headers: { 'Content-Type': 'application/json' } }),
+      new Response(
+        JSON.stringify({
+          id: 1,
+          user_id: 3,
+          status: 'active',
+          justification: 'Aprovado',
+          evaluated_by_user_id: 1,
+          evaluated_at: '2026-01-01T00:00:00Z',
+          created_at: '2026-01-01T00:00:00Z',
+          user_coep_data_id: null,
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
     );
     const store = createTestStore();
 
-    const result = await store.dispatch(createUserAuthEvaluation({
-      userId: 3,
-      status: 'active',
-      justification: 'Aprovado'
-    }));
+    const result = await store.dispatch(
+      createUserAuthEvaluation({
+        userId: 3,
+        status: 'active',
+        justification: 'Aprovado',
+      }),
+    );
 
     const [url, request] = fetchMock.mock.calls[0] as [string, RequestInit];
 
@@ -385,7 +452,7 @@ describe('users api', () => {
     expect(request.method).toBe('POST');
     expect(JSON.parse(String(request.body))).toEqual({
       status: 'active',
-      justification: 'Aprovado'
+      justification: 'Aprovado',
     });
 
     expect(store.getState().users.mutation).toEqual({
@@ -402,15 +469,17 @@ describe('users api', () => {
     );
     const store = createTestStore();
 
-    await store.dispatch(createUserAuthEvaluation({
-      userId: 3,
-      status: 'active'
-    }));
+    await store.dispatch(
+      createUserAuthEvaluation({
+        userId: 3,
+        status: 'active',
+      }),
+    );
 
     expect(store.getState().users.mutation).toMatchObject({
       operation: 'update',
       status: 'failed',
-      error: expect.objectContaining({ status: 400 })
+      error: expect.objectContaining({ status: 400 }),
     });
   });
 });

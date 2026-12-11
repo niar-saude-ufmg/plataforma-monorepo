@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import type { UserAccountStatus, UserRole } from "@niar/contracts";
@@ -47,7 +48,7 @@ export const signAccessToken = (userId: number): string =>
 export const authenticate = async (request: Request, _response: Response, next: NextFunction) => {
   const authHeader = request.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
-    next(new AppError("Token não informado", 401));
+    next(new AppError(API_MESSAGES.missingToken, 401));
     return;
   }
 
@@ -70,14 +71,14 @@ export const authenticate = async (request: Request, _response: Response, next: 
       throw new Error("sub inválido");
     }
   } catch {
-    next(new AppError("Token inválido", 401));
+    next(new AppError(API_MESSAGES.invalidToken, 401));
     return;
   }
 
   try {
     const user = await usersRepository.findById(userId);
     if (!user || user.accountStatus !== "active" || user.role === "auditor") {
-      throw new AppError("Usuário não encontrado", 401);
+      throw new AppError(API_MESSAGES.userNotFound, 401);
     }
 
     request.user = {
@@ -99,12 +100,12 @@ export const authenticate = async (request: Request, _response: Response, next: 
 export const restrictTo = (...allowedRoles: UserRole[]) => {
   return (request: Request, _response: Response, next: NextFunction) => {
     if (!request.user) {
-      next(new AppError("Não autenticado", 401));
+      next(new AppError(API_MESSAGES.unauthenticated, 401));
       return;
     }
 
     if (!allowedRoles.includes(request.user.role)) {
-      next(new AppError("Acesso negado para este papel", 403));
+      next(new AppError(API_MESSAGES.roleForbidden, 403));
       return;
     }
 

@@ -1,12 +1,10 @@
-import { ACCESS_TOKEN_STORAGE_KEY } from '@niar/auth';
-import { getAdminApiBaseUrl } from '../auth/auth.service';
+import { requestJson } from '../api/api.service';
+
 import type {
   CreateSpecialtyInput,
   SpecialtyListParams,
   SpecialtyListResponse,
   Specialty,
-  SpecialtyApiError,
-  SpecialtyField,
   UpdateSpecialtyInput,
 } from '../../types/specialty.types';
 
@@ -31,24 +29,6 @@ type SpecialtyListApiResponse = {
   };
 };
 
-type ApiValidationIssue = {
-  message: string;
-  path?: Array<string | number>;
-};
-
-type ApiErrorBody = {
-  error?: string;
-  errors?: ApiValidationIssue[];
-};
-
-const specialtyFieldByApiField: Record<string, SpecialtyField> = {
-  code: 'code',
-  name: 'name',
-  description: 'description',
-  guidance_context: 'guidanceContext',
-  is_active: 'isActive',
-};
-
 const toSpecialty = (response: SpecialtyApiResponse): Specialty => ({
   id: response.id,
   code: response.code,
@@ -60,83 +40,9 @@ const toSpecialty = (response: SpecialtyApiResponse): Specialty => ({
   updatedAt: response.updated_at,
 });
 
-const readJsonBody = async (response: Response): Promise<ApiErrorBody | SpecialtyApiResponse | SpecialtyListApiResponse | null> => {
-  if (!response.headers.get('content-type')?.includes('application/json')) {
-    return null;
-  }
-
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-};
-
-const validationError = (status: number, issues: ApiValidationIssue[]): SpecialtyApiError => {
-  const fieldErrors: SpecialtyApiError['fieldErrors'] = {};
-
-  for (const issue of issues) {
-    const field = specialtyFieldByApiField[String(issue.path?.[0])];
-    if (field) {
-      fieldErrors[field] = issue.message;
-    }
-  }
-
-  return { status, message: 'Revise os campos informados.', fieldErrors };
-};
-
-const httpError = (status: number, body: ApiErrorBody | null): SpecialtyApiError => {
-  if ((status === 400 || status === 422) && Array.isArray(body?.errors)) {
-    return validationError(status, body.errors);
-  }
-
-  if (status === 401) return { status, message: 'Sua sessão expirou. Entre novamente.' };
-  if (status === 403) return { status, message: 'Você não tem permissão para gerenciar especialidades.' };
-  if (status === 404) return { status, message: 'Especialidade não encontrada.' };
-
-  if (status === 409) {
-    const message = body?.error ?? 'Já existe uma especialidade com estes dados.';
-    const normalizedMessage = message.toLocaleLowerCase('pt-BR');
-    const field = normalizedMessage.includes('código') ? 'code' : normalizedMessage.includes('nome') ? 'name' : undefined;
-
-    return {
-      status,
-      message,
-      ...(field ? { fieldErrors: { [field]: message } } : {}),
-    };
-  }
-
-  return {
-    status,
-    message: status >= 500
-      ? 'Não foi possível concluir a operação. Tente novamente.'
-      : body?.error ?? 'Não foi possível concluir a operação.',
-  };
-};
-
-const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-  const token = typeof window === 'undefined' ? null : window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-  const headers = new Headers(init.headers);
-
-  if (init.body) headers.set('Content-Type', 'application/json');
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-
-  let response: Response;
-  try {
-    response = await fetch(`${getAdminApiBaseUrl()}${path}`, { ...init, headers });
-  } catch {
-    throw { message: 'Não foi possível conectar ao servidor.' } satisfies SpecialtyApiError;
-  }
-
-  const body = await readJsonBody(response);
-  if (!response.ok) {
-    throw httpError(response.status, body as ApiErrorBody | null);
-  }
-
-  return body as T;
-};
-
-export const listSpecialties = async (params: SpecialtyListParams = {}): Promise<SpecialtyListResponse> => {
+export const listSpecialties = async (
+  params: SpecialtyListParams = {},
+): Promise<SpecialtyListResponse> => {
   const searchParams = new URLSearchParams();
 
   if (params.query) searchParams.set('query', params.query);
@@ -145,7 +51,9 @@ export const listSpecialties = async (params: SpecialtyListParams = {}): Promise
   if (params.pageSize !== undefined) searchParams.set('page_size', String(params.pageSize));
 
   const queryString = searchParams.toString();
-  const response = await request<SpecialtyListApiResponse>(`/specialties${queryString ? `?${queryString}` : ''}`);
+  const response = await requestJson<SpecialtyListApiResponse>(
+    `/specialties${queryString ? `?${queryString}` : ''}`,
+  );
 
   return {
     items: response.items.map(toSpecialty),
@@ -159,7 +67,7 @@ export const listSpecialties = async (params: SpecialtyListParams = {}): Promise
 };
 
 export const createSpecialty = async (input: CreateSpecialtyInput): Promise<Specialty> => {
-  const response = await request<SpecialtyApiResponse>('/specialties', {
+  const response = await requestJson<SpecialtyApiResponse>('/specialties', {
     method: 'POST',
     body: JSON.stringify({
       code: input.code.trim(),
@@ -172,8 +80,11 @@ export const createSpecialty = async (input: CreateSpecialtyInput): Promise<Spec
   return toSpecialty(response);
 };
 
-export const updateSpecialty = async (id: number, input: UpdateSpecialtyInput): Promise<Specialty> => {
-  const response = await request<SpecialtyApiResponse>(`/specialties/${id}`, {
+export const updateSpecialty = async (
+  id: number,
+  input: UpdateSpecialtyInput,
+): Promise<Specialty> => {
+  const response = await requestJson<SpecialtyApiResponse>(`/specialties/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({
       name: input.name?.trim(),
@@ -186,7 +97,7 @@ export const updateSpecialty = async (id: number, input: UpdateSpecialtyInput): 
 };
 
 export const updateSpecialtyStatus = async (id: number, isActive: boolean): Promise<Specialty> => {
-  const response = await request<SpecialtyApiResponse>(`/specialties/${id}/status`, {
+  const response = await requestJson<SpecialtyApiResponse>(`/specialties/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ is_active: isActive }),
   });

@@ -1,6 +1,17 @@
+import { API_MESSAGES } from '@niar/contracts';
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { UserApiError, UserListFilters, UserListItem, UserListPagination } from '../../types/user.types';
-import type { AsyncStatus, FileState, MutationState, ResourceState } from '../../types/resource.types';
+import type {
+  UserApiError,
+  UserListFilters,
+  UserListItem,
+  UserListPagination,
+} from '../../types/user.types';
+import type {
+  AsyncStatus,
+  FileState,
+  MutationState,
+  ResourceState,
+} from '../../types/resource.types';
 import {
   createUser,
   updateUserStatus,
@@ -120,11 +131,17 @@ const usersSlice = createSlice({
     });
     builder.addCase(updateUserStatus.fulfilled, (state, action) => {
       state.mutation = { operation: 'status', status: 'succeeded', error: null };
-      state.list.items = state.list.items.map((user) => user.id === action.payload.id ? action.payload : user);
+      state.list.items = state.list.items.map((user) =>
+        user.id === action.payload.id ? action.payload : user,
+      );
       if (state.selected?.id === action.payload.id) state.selected = action.payload;
     });
     builder.addCase(updateUserStatus.rejected, (state, action) => {
-      state.mutation = { operation: 'status', status: 'failed', error: action.payload ?? { message: 'Não foi possível alterar o status.' } };
+      state.mutation = {
+        operation: 'status',
+        status: 'failed',
+        error: action.payload ?? { message: API_MESSAGES.operationFailed },
+      };
     });
     builder.addCase(getUsers.pending, (state, action) => {
       state.list.status = 'pending';
@@ -146,7 +163,7 @@ const usersSlice = createSlice({
     builder.addCase(getUsers.rejected, (state, action) => {
       state.list.status = 'failed';
       state.list.error = action.payload ?? {
-        message: 'Não foi possível carregar os usuários. Tente novamente.',
+        message: API_MESSAGES.operationFailed,
       };
     });
 
@@ -168,7 +185,7 @@ const usersSlice = createSlice({
           operation: 'create',
           status: 'failed',
           error: action.payload ?? {
-            message: 'Não foi possível cadastrar o usuário. Tente novamente.',
+            message: API_MESSAGES.operationFailed,
           },
         };
       });
@@ -184,7 +201,7 @@ const usersSlice = createSlice({
       state.download = {
         status: 'failed',
         error: action.payload ?? {
-          message: 'Não foi possível baixar o documento do COEP. Tente novamente.',
+          message: API_MESSAGES.operationFailed,
         },
         filename: null,
       };
@@ -204,7 +221,7 @@ const usersSlice = createSlice({
     builder.addCase(createUserAuthEvaluation.rejected, (state, action) => {
       state.mutation.status = 'failed';
       state.mutation.error = action.payload ?? {
-        message: 'Não foi possível atualizar status. Tente novamente.',
+        message: API_MESSAGES.operationFailed,
       };
     });
   },
@@ -221,6 +238,6 @@ export const {
   clearUsersError,
   clearUsersListError,
   clearUsersMutationError,
-  clearUsersDownloadError
+  clearUsersDownloadError,
 } = usersSlice.actions;
 export default usersSlice.reducer;

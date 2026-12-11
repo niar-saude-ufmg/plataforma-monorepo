@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
@@ -6,6 +7,7 @@ import federation from "@originjs/vite-plugin-federation";
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(appDir, "../..");
+const externalStoreVersion: string = createRequire(import.meta.url)("use-sync-external-store/package.json").version;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, workspaceRoot, "");
@@ -25,7 +27,11 @@ export default defineConfig(({ mode }) => {
           react: { requiredVersion: "^18.3.1" },
           "react-dom": { requiredVersion: "^18.3.1" },
           "react-router-dom": { requiredVersion: "^6.28.0" },
-          "react-redux": { requiredVersion: "^9.3.0" }
+          "react-redux": { requiredVersion: "^9.3.0" },
+          // Os adaptadores CommonJS devem usar os hooks providos pela shell.
+          "use-sync-external-store/shim": { version: externalStoreVersion, requiredVersion: "^1.6.0" },
+          "use-sync-external-store/with-selector": { version: externalStoreVersion, requiredVersion: "^1.6.0" },
+          "use-sync-external-store/shim/with-selector": { version: externalStoreVersion, requiredVersion: "^1.6.0" }
         }
       })
     ],
@@ -51,6 +57,9 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true
         }
       }
+    },
+    optimizeDeps: {
+      include: ["use-sync-external-store/shim", "use-sync-external-store/with-selector", "use-sync-external-store/shim/with-selector"],
     },
     build: {
       target: "esnext"

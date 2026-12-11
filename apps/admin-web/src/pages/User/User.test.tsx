@@ -431,9 +431,9 @@ describe('User — loading e sucesso', () => {
 });
 
 describe('User — erros da API', () => {
-  it('409 de e-mail duplicado mostra snackbar e erro no campo', async () => {
+  it('409 exibe a mensagem recebida sem produzir validação do campo', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ error: 'User with this email already exists' }, 409),
+      jsonResponse({ error: 'Este e-mail já está cadastrado.' }, 409),
     );
 
     renderUser();
@@ -451,15 +451,15 @@ describe('User — erros da API', () => {
         'Este e-mail já está cadastrado.',
       );
     });
-    expect(screen.getAllByText('Este e-mail já está cadastrado.').length).toBeGreaterThan(1);
+    expect(screen.getAllByText('Este e-mail já está cadastrado.')).toHaveLength(1);
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
-  it('400 com fieldErrors aplica erro nos campos', async () => {
+  it('400 preserva a mensagem de rejeição sem aplicar validação de campo', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(
         {
-          errors: [{ path: ['email'], message: 'Invalid email address' }],
+          errors: [{ path: ['email'], message: 'Dados recusados pela API' }],
         },
         400,
       ),
@@ -477,7 +477,7 @@ describe('User — erros da API', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('Informe um e-mail válido, como nome@instituicao.org.'),
+        screen.getByText('Dados recusados pela API'),
       ).toBeInTheDocument();
     });
   });

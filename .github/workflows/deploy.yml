@@ -58,7 +58,7 @@ jobs:
           DEPLOY_PORT="${DEPLOY_PORT:-22}"
           ssh -i ~/.ssh/niar-plataforma -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH'"
           printf '%s\n' "$PRODUCTION_ENV_FILE" | \
-            ssh -i ~/.ssh/niar-plataforma -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/.env.production'"
+            ssh -i ~/.ssh/niar-plataforma -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "umask 077; cat > '$DEPLOY_PATH/.env.production' && chmod 600 '$DEPLOY_PATH/.env.production'"
 
       - name: Run deployment on VM
         shell: bash
@@ -70,5 +70,7 @@ jobs:
             . \"\$NVM_DIR/nvm.sh\" && \
             nvm use 22 >/dev/null && \
             cd '$DEPLOY_PATH' && \
+            bash scripts/production-cleanup.sh before && \
             pnpm install --frozen-lockfile && \
-            pnpm prod:deploy"
+            pnpm prod:deploy && \
+            bash scripts/production-cleanup.sh after"

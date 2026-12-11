@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { Prisma, prisma } from "@niar/database";
 import type { UserRole } from "@niar/contracts";
 import { resolveProjectDocumentPath } from "../storage/project-document-storage.js";
@@ -93,36 +94,36 @@ const statusForDecision = (status: DecisionStatus) => {
 
 const assertDecisionForPhase = (status: DecisionStatus, projectStatus: string) => {
   if (status.startsWith("project_") && projectStatus !== "under_review") {
-    throw new AppError("O projeto não está disponível para avaliação inicial", 409);
+    throw new AppError(API_MESSAGES.projectNotUnderReview, 409);
   }
   if (status.startsWith("report_") && projectStatus !== "report_under_review") {
-    throw new AppError("O relatório não está disponível para avaliação", 409);
+    throw new AppError(API_MESSAGES.reportNotUnderReview, 409);
   }
 };
 
 const assertDecision = (data: DecisionData) => {
   if ((data.status.endsWith("rejected") || data.status.endsWith("changes_requested")) && !data.justification.trim()) {
-    throw new AppError("Justificativa é obrigatória para esta decisão", 400);
+    throw new AppError(API_MESSAGES.decisionJustificationRequired, 400);
   }
   if (data.status !== "report_approved" && (data.certificationDecision !== undefined || data.certificationReason?.trim())) {
-    throw new AppError("A decisão sobre o selo só pode ser registrada ao aprovar o relatório", 400);
+    throw new AppError(API_MESSAGES.certificationOnlyForApprovedReport, 400);
   }
   if (data.status === "report_approved" && !data.certificationDecision) {
-    throw new AppError("A decisão sobre o selo é obrigatória ao aprovar o relatório", 400);
+    throw new AppError(API_MESSAGES.certificationRequired, 400);
   }
   if (data.certificationDecision === "not_granted" && !data.certificationReason?.trim()) {
-    throw new AppError("A justificativa é obrigatória quando o selo não é concedido", 400);
+    throw new AppError(API_MESSAGES.certificationReasonRequired, 400);
   }
 };
 
 const lockCurrentVersion = async (transaction: Prisma.TransactionClient, projectVersionId: number) => {
   const linked = await transaction.projectVersion.findUnique({ where: { id: projectVersionId }, select: { projectId: true } });
-  if (!linked) throw new AppError("Versão do projeto não encontrada", 404);
+  if (!linked) throw new AppError(API_MESSAGES.projectVersionNotFound, 404);
   await transaction.$queryRaw`SELECT id FROM admin.projects WHERE id = ${linked.projectId} FOR UPDATE`;
   const latest = await transaction.projectVersion.findFirst({
     where: { projectId: linked.projectId }, orderBy: { versionNumber: "desc" }, select: { id: true }
   });
-  if (latest?.id !== projectVersionId) throw new AppError("Esta versão do projeto não é a atual", 409);
+  if (latest?.id !== projectVersionId) throw new AppError(API_MESSAGES.projectVersionOutdated, 409);
 };
 
 export const evaluationsRepository = {
@@ -132,7 +133,7 @@ export const evaluationsRepository = {
       orderBy: [{ roundNumber: "desc" }, { id: "desc" }],
       select: evaluationDetailsSelect
     });
-    if (!evaluation) throw new AppError("Avaliação não encontrada", 404);
+    if (!evaluation) throw new AppError(API_MESSAGES.evaluationNotFound, 404);
     return evaluation;
   },
 
@@ -142,9 +143,9 @@ export const evaluationsRepository = {
       where: { id: data.projectVersionId },
       select: { id: true, status: true, projectId: true, evaluations: { orderBy: { roundNumber: "desc" }, take: 1, select: { id: true } } }
     });
-    if (!version) throw new AppError("Versão do projeto não encontrada", 404);
+    if (!version) throw new AppError(API_MESSAGES.projectVersionNotFound, 404);
     if (data.actorRole !== "admin" && data.assignedToUserId !== data.actorUserId) {
-      throw new AppError("O membro do comitê só pode assumir o próprio projeto", 403);
+      throw new AppError(API_MESSAGES.selfAssignmentOnly, 403);
     }
 
     const member = await transaction.user.findUnique({
@@ -152,11 +153,11 @@ export const evaluationsRepository = {
       select: { role: true, accountStatus: true, committeeProfile: { select: { userId: true } } }
     });
     if (member?.role !== "committee" || member.accountStatus !== "active" || !member.committeeProfile) {
-      throw new AppError("O responsável precisa ser um membro ativo do comitê", 400);
+      throw new AppError(API_MESSAGES.activeCommitteeRequired, 400);
     }
-    if (version.evaluations[0]) throw new AppError("Esta versão já possui uma avaliação atribuída", 409);
+    if (version.evaluations[0]) throw new AppError(API_MESSAGES.evaluationAlreadyAssigned, 409);
     if (!["submitted_for_review", "resubmitted_for_review", "submitted_to_committee", "resubmitted_to_committee"].includes(version.status)) {
-      throw new AppError("Versão indisponível para atribuição; entregas de relatório preservam o responsável", 409);
+      throw new AppError(API_MESSAGES.versionNotAssignable, 409);
     }
 
     const evaluation = await transaction.evaluation.create({
@@ -190,51 +191,51 @@ export const evaluationsRepository = {
         where: { id: data.projectVersionId }, include: { project: true }
       });
       if (data.actorRole !== "admin" && (data.actorRole !== "researcher" || version.project.ownerUserId !== data.actorUserId)) {
-        throw new AppError("Usuário não autorizado para entregar relatório", 403);
+        throw new AppError(API_MESSAGES.reportDeliveryForbidden, 403);
       }
       const previous = await transaction.evaluation.findFirst({
         where: { projectVersionId: data.projectVersionId }, orderBy: { roundNumber: "desc" }, select: evaluationDetailsSelect
       });
-      if (!previous?.committeeMemberUserId) throw new AppError("Projeto sem responsável do Comitê", 409);
+      if (!previous?.committeeMemberUserId) throw new AppError(API_MESSAGES.committeeResponsibleRequired, 409);
       const first = previous.deliveryNumber === 0;
       if (data.deliveryNumber !== previous.deliveryNumber + 1 ||
           !(first ? ["under_safe_room"] : ["safe_room_reuse_requested", "under_safe_room", "reapproved_for_safe_room"]).includes(version.status) ||
           (!first && !["report_changes_requested", "needs_changes", "needs_changes_by_committee"].includes(previous.status))) {
-        throw new AppError("Entrega duplicada, fora de sequência ou sem solicitação vigente", 409);
+        throw new AppError(API_MESSAGES.invalidReportDelivery, 409);
       }
       const artifacts = await transaction.exportArtifact.findMany({
         where: { id: { in: data.documents.map((doc) => doc.sourceExportArtifactId) },
           session: { userId: version.project.ownerUserId, OR: [{ id: version.sourceWizardSessionId }, { linkedProjectId: version.sourceWizardSessionId, wizardType: "data_clean" }] } }
       });
       if (artifacts.length !== data.documents.length || artifacts.some((artifact) => !["report", "report_artifact", "filled_questionnaire"].includes(artifact.artifactType))) {
-        throw new AppError("Artefatos de relatório inválidos ou fora do projeto", 400);
+        throw new AppError(API_MESSAGES.invalidReportArtifacts, 400);
       }
       let storagePaths: string[];
       try {
         storagePaths = await Promise.all(artifacts.map((artifact) => resolveProjectDocumentPath(artifact.filePath)));
       } catch (error) {
         if (error instanceof AppError && error.statusCode === 404) {
-          throw new AppError("Arquivo do artefato não encontrado ou indisponível no diretório de exports", 400);
+          throw new AppError(API_MESSAGES.artifactFileUnavailable, 400);
         }
         throw error;
       }
       if (new Set(storagePaths).size !== storagePaths.length) {
-        throw new AppError("A entrega contém referências ao mesmo arquivo", 400);
+        throw new AppError(API_MESSAGES.duplicateReportFile, 400);
       }
       if (await transaction.projectDocument.count({ where: { OR: [{ sourceExportArtifactId: { in: artifacts.map((artifact) => artifact.id) } }, { storagePath: { in: [...storagePaths, ...artifacts.map((artifact) => artifact.filePath)] } }] } })) {
-        throw new AppError("Artefato já entregue; gere um novo arquivo para a revisão", 409);
+        throw new AppError(API_MESSAGES.artifactAlreadyDelivered, 409);
       }
       for (const [index, artifact] of artifacts.entries()) {
         const input = data.documents.find((doc) => doc.sourceExportArtifactId === artifact.id)!;
         if (artifact.artifactType === "filled_questionnaire" && !artifact.questionnaireId) {
-          throw new AppError("Questionário preenchido exige a definição e versão exatas", 400);
+          throw new AppError(API_MESSAGES.questionnaireVersionRequired, 400);
         }
         if (input.questionnaireId !== undefined && input.questionnaireId !== artifact.questionnaireId) {
-          throw new AppError("A definição deve corresponder ao questionário utilizado no artefato", 400);
+          throw new AppError(API_MESSAGES.questionnaireDefinitionMismatch, 400);
         }
         if (artifact.questionnaireId) {
           const questionnaire = await transaction.questionnaire.findUnique({ where: { id: artifact.questionnaireId } });
-          if (!questionnaire?.publishedAt) throw new AppError("Artefato exige definição de questionário publicada", 400);
+          if (!questionnaire?.publishedAt) throw new AppError(API_MESSAGES.publishedQuestionnaireRequired, 400);
         }
         await transaction.projectDocument.create({ data: {
           projectVersionId: version.id, deliveryNumber: data.deliveryNumber,
@@ -281,21 +282,21 @@ export const evaluationsRepository = {
         where: { id: data.projectVersionId },
         select: { id: true, status: true, evaluations: { orderBy: { roundNumber: "desc" }, take: 1, select: { id: true, assignedToUserId: true, assignedByUserId: true, committeeMemberUserId: true, status: true, roundNumber: true, deliveryNumber: true } } }
       });
-      if (!version) throw new AppError("Versão do projeto não encontrada", 404);
+      if (!version) throw new AppError(API_MESSAGES.projectVersionNotFound, 404);
       const evaluation = version.evaluations[0];
-      if (!evaluation) throw new AppError("Avaliação não encontrada", 404);
+      if (!evaluation) throw new AppError(API_MESSAGES.evaluationNotFound, 404);
       if (evaluation.assignedToUserId !== data.actorUserId) {
-        throw new AppError("O projeto está atribuído a outro membro do comitê", 403);
+        throw new AppError(API_MESSAGES.evaluationAssignedElsewhere, 403);
       }
       if (data.evaluationId !== undefined && data.evaluationId !== evaluation.id) {
-        throw new AppError("A avaliação foi alterada por outra solicitação", 409);
+        throw new AppError(API_MESSAGES.evaluationChanged, 409);
       }
       if (data.status.startsWith("report_") && data.evaluationId === undefined) {
-        throw new AppError("evaluation_id é obrigatório para avaliar a entrega de relatório", 400);
+        throw new AppError(API_MESSAGES.reportEvaluationIdRequired, 400);
       }
-      if (evaluation.status !== "to_review") throw new AppError("Esta rodada já foi avaliada", 409);
+      if (evaluation.status !== "to_review") throw new AppError(API_MESSAGES.evaluationAlreadyCompleted, 409);
       if (data.status.startsWith("report_") !== (evaluation.deliveryNumber > 0)) {
-        throw new AppError("A decisão não corresponde à entrega avaliada", 409);
+        throw new AppError(API_MESSAGES.evaluationDeliveryMismatch, 409);
       }
       assertDecisionForPhase(data.status, version.status);
 

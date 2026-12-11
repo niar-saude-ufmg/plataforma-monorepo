@@ -50,7 +50,10 @@ jobs:
         run: pnpm setup
 
       - name: Check monorepo
-        run: pnpm check
+        run: |
+          pnpm check
+          bash -n scripts/production-cleanup.sh
+          node --test scripts/tests/production-cleanup.test.mjs
 
       - name: Build monorepo
         run: pnpm build
@@ -59,4 +62,5 @@ jobs:
         run: DATABASE_URL="$TEST_DATABASE_URL" pnpm db:apply:sql
 
       - name: Run tests
-        run: pnpm test --env-mode=loose
+        # Build monorepo já preparou os artefatos das dependências neste job.
+        run: pnpm test --only --env-mode=loose

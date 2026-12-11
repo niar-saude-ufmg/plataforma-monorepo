@@ -1,0 +1,10 @@
+@use '@niar/ui/typography.scss' as typography;
+
+.questionnaire-preview-fields { display: grid; gap: var(--niar-spacing-xl); min-width: 0; }
+.questionnaire-preview-fields__header { display: grid; gap: var(--niar-spacing-md); }
+.questionnaire-preview-fields__header h2 { @include typography.typography-title; margin: 0; color: var(--niar-colors-text-heading); }
+.questionnaire-preview-fields__header p { @include typography.typography-caption; margin: 0; color: var(--niar-colors-text-heading); }
+.questionnaire-preview-fields__layout { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: var(--niar-spacing-2xl); align-items: start; }
+.questionnaire-preview-fields__navigation, .questionnaire-preview-fields__content { min-width: 0; }
+.questionnaire-preview-fields__navigation > p { @include typography.typography-body; margin: 0 0 var(--niar-spacing-md); color: var(--niar-colors-text-heading); }
+@media (max-width: 640px) { .questionnaire-preview-fields__layout { grid-template-columns: minmax(0, 1fr); } }

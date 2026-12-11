@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { z } from "zod";
 import type { ReportDeliveryInput } from "@niar/contracts";
 
@@ -24,19 +25,19 @@ export const updateEvaluationSchema = z.object({
   certification_reason: z.string().trim().optional()
 }).superRefine((data, context) => {
   if (data.status.startsWith("report_") && data.evaluation_id === undefined) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["evaluation_id"], message: "evaluation_id é obrigatório para avaliar a entrega de relatório" });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["evaluation_id"], message: API_MESSAGES.reportEvaluationIdRequired });
   }
   if ((data.status.endsWith("rejected") || data.status.endsWith("changes_requested")) && !data.justification) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["justification"], message: "A justificativa é obrigatória para rejeitar ou solicitar alterações" });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["justification"], message: API_MESSAGES.evaluationJustificationRequired });
   }
   if (data.status === "report_approved" && !data.certification_decision) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["certification_decision"], message: "A decisão sobre o selo é obrigatória ao aprovar o relatório" });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["certification_decision"], message: API_MESSAGES.certificationRequired });
   }
   if (data.status !== "report_approved" && (data.certification_decision || data.certification_reason)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["certification_decision"], message: "A decisão sobre o selo só pode ser registrada ao aprovar o relatório" });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["certification_decision"], message: API_MESSAGES.certificationOnlyForApprovedReport });
   }
   if (data.certification_decision === "not_granted" && !data.certification_reason) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["certification_reason"], message: "A justificativa é obrigatória quando o selo não é concedido" });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["certification_reason"], message: API_MESSAGES.certificationReasonRequired });
   }
 });
 
@@ -47,7 +48,7 @@ export const receiveReportSchema: z.ZodType<ReportDeliveryInput> = z.object({
     questionnaire_id: z.number().int().positive().optional()
   }).strict()).min(1).max(50)
 }).strict().refine((data) => new Set(data.documents.map((doc) => doc.source_export_artifact_id)).size === data.documents.length, {
-  message: "Artefatos duplicados na entrega"
+  message: API_MESSAGES.duplicateDeliveryArtifacts
 });
 
 export type ReceiveReportInput = z.infer<typeof receiveReportSchema>;

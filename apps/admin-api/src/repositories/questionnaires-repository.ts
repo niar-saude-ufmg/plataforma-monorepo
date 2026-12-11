@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { Prisma, prisma } from "@niar/database";
 import type { CreateQuestionnaireInput, QuestionnaireDefinition, UpdateQuestionnaireInput } from "@niar/contracts";
 import { AppError } from "../errors/app-error.js";
@@ -33,14 +34,14 @@ const transaction = async <T>(operation: (client: Prisma.TransactionClient) => P
       const conflict = error instanceof Prisma.PrismaClientKnownRequestError
         && (error.code === "P2034" || error.code === "P2002");
       if (!conflict) throw error;
-      if (attempt >= 2) throw new AppError("Conflito ao salvar questionário. Tente novamente.", 409);
+      if (attempt >= 2) throw new AppError(API_MESSAGES.questionnaireSaveConflict, 409);
     }
   }
 };
 
 const findOrFail = async (client: Prisma.TransactionClient, id: number) => {
   const item = await client.questionnaire.findUnique({ where: { id } });
-  if (!item) throw new AppError("Questionário não encontrado", 404);
+  if (!item) throw new AppError(API_MESSAGES.questionnaireNotFound, 404);
   return item;
 };
 
@@ -75,10 +76,10 @@ export const questionnairesRepository = {
       orderBy: { version: "desc" }
     });
     if (previous && previous.title !== input.title) {
-      throw new AppError("Uma nova versão deve manter o título da família do questionário", 400);
+      throw new AppError(API_MESSAGES.questionnaireFamilyTitleMismatch, 400);
     }
     const version = (previous?.version ?? 0) + 1;
-    if (version > 2147483647) throw new AppError("Limite de versões atingido", 409);
+    if (version > 2147483647) throw new AppError(API_MESSAGES.versionLimitReached, 409);
     const definition: QuestionnaireDefinition = { ...input, version };
     return client.questionnaire.create({
       data: {
@@ -93,7 +94,7 @@ export const questionnairesRepository = {
   update: (id: number, input: UpdateQuestionnaireInput) => transaction(async (client) => {
     const current = await findOrFail(client, id);
     if (current.publishedAt || current.isActive) {
-      throw new AppError("Uma versão já publicada não pode ser editada. Crie uma nova versão.", 409);
+      throw new AppError(API_MESSAGES.publishedQuestionnaireNotEditable, 409);
     }
     const previousDefinition = questionnaireDefinitionSchema.parse(current.definitionJson);
     const previousInformation = previousDefinition.information;
@@ -117,12 +118,12 @@ export const questionnairesRepository = {
     const current = await findOrFail(client, id);
     if (current.isActive) return current;
     if (current.publishedAt) {
-      throw new AppError("Uma versão publicada anteriormente não pode ser republicada. Crie uma nova versão.", 409);
+      throw new AppError(API_MESSAGES.publishedQuestionnaireNotRepublishable, 409);
     }
     // Valida também o JSON persistido, não apenas o body recebido na criação.
     const definition = questionnaireDefinitionSchema.parse(current.definitionJson);
     if (definition.key !== current.questionnaireKey || definition.version !== current.version || definition.title !== current.title) {
-      throw new AppError("A definição do questionário não corresponde à sua identificação", 409);
+      throw new AppError(API_MESSAGES.questionnaireIdentityMismatch, 409);
     }
     if (definition.use_in_project) {
       const other = await client.questionnaire.findFirst({
@@ -132,7 +133,7 @@ export const questionnairesRepository = {
           definitionJson: { path: ["use_in_project"], equals: true }
         }
       });
-      if (other) throw new AppError("Já existe outro artefato ativo usado no processo do projeto", 409);
+      if (other) throw new AppError(API_MESSAGES.projectArtifactAlreadyActive, 409);
     }
     await client.questionnaire.updateMany({
       where: { questionnaireKey: current.questionnaireKey, isActive: true, id: { not: id } },

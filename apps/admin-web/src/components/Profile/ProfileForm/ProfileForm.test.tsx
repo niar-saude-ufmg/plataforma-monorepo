@@ -95,10 +95,11 @@ describe('ProfileForm', () => {
         mode="readonly"
         fields={adminFields}
         showPhone={false}
-        actions={<button>Editar perfil</button>}
         onSubmit={vi.fn()}
         onCancel={vi.fn()}
-      />,
+      >
+        <button>Editar perfil</button>
+      </ProfileForm>,
     );
 
     expect(screen.getByRole('button', { name: 'Editar perfil' })).toBeInTheDocument();
@@ -109,10 +110,11 @@ describe('ProfileForm', () => {
         mode="edit"
         fields={adminFields}
         showPhone={false}
-        actions={<button>Editar perfil</button>}
         onSubmit={vi.fn()}
         onCancel={vi.fn()}
-      />,
+      >
+        <button>Editar perfil</button>
+      </ProfileForm>,
     );
 
     expect(screen.queryByRole('button', { name: 'Editar perfil' })).not.toBeInTheDocument();

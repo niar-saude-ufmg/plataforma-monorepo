@@ -1,3 +1,4 @@
+import { API_MESSAGES } from '@niar/contracts';
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { AuthApiError, AuthUser } from '../../types/user.types';
 import type { MutationState } from '../../types/resource.types';
@@ -58,7 +59,7 @@ const authSlice = createSlice({
       state.mutation = {
         operation: 'updateProfile',
         status: 'failed',
-        error: action.payload ?? { message: 'Não foi possível salvar o perfil. Tente novamente.' },
+        error: action.payload ?? { message: API_MESSAGES.operationFailed },
       };
     });
     builder.addCase(changePassword.pending, (state) => {
@@ -72,15 +73,11 @@ const authSlice = createSlice({
       state.mutation = {
         operation: 'changePassword',
         status: 'failed',
-        error: action.payload ?? { message: 'Não foi possível trocar a senha. Tente novamente.' },
+        error: action.payload ?? { message: API_MESSAGES.operationFailed },
       };
     });
   },
 });
 
-export const {
-  setSelectedAuthUser,
-  clearSelectedAuthUser,
-  clearAuthMutation,
-} = authSlice.actions;
+export const { setSelectedAuthUser, clearSelectedAuthUser, clearAuthMutation } = authSlice.actions;
 export default authSlice.reducer;

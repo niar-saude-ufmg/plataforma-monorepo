@@ -1,3 +1,4 @@
+import { toApiError } from '../../services/api/api.service';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import {
   createUserRequest,
@@ -8,9 +9,6 @@ import {
   downloadUserCoepDocumentRequest,
   getUsersRequest,
   getActiveCommitteeMembersRequest,
-  normalizeUserApiError,
-  normalizeUserDocumentApiError,
-  normalizeUserListApiError,
   createUserAuthEvaluationRequest,
 } from '../../services/users/users.service';
 import { downloadBlob } from '../../utils/download-file';
@@ -37,16 +35,7 @@ export const getUsers = createAsyncThunk<
   try {
     return await getUsersRequest(params);
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'message' in error &&
-      typeof (error as { message: unknown }).message === 'string'
-    ) {
-      return rejectWithValue(error as ApiError);
-    }
-
-    return rejectWithValue(normalizeUserListApiError('UNKNOWN_ERROR', undefined));
+    return rejectWithValue(toApiError(error));
   }
 });
 
@@ -58,36 +47,22 @@ export const getActiveCommitteeMembers = createAsyncThunk<
   try {
     return await getActiveCommitteeMembersRequest(search);
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'message' in error &&
-      typeof (error as { message: unknown }).message === 'string'
-    ) {
-      return rejectWithValue(error as ApiError);
-    }
-
-    return rejectWithValue(normalizeUserListApiError('UNKNOWN_ERROR', undefined));
+    return rejectWithValue(toApiError(error));
   }
 });
 
 // ! Se possível melhorar o nome da função.
 /** Cadastro público de Pesquisador. Endpoint público, sem auth. */
-export const createUser = createAsyncThunk<
-  User,
-  CreateUserInput,
-  { rejectValue: UserApiError }
->('users/createUser', async (input, { rejectWithValue }) => {
-  try {
-    return await createUserRequest(input);
-  } catch (error) {
-    if (typeof error === 'object' && error !== null && 'message' in error) {
-      return rejectWithValue(error as UserApiError);
+export const createUser = createAsyncThunk<User, CreateUserInput, { rejectValue: UserApiError }>(
+  'users/createUser',
+  async (input, { rejectWithValue }) => {
+    try {
+      return await createUserRequest(input);
+    } catch (error) {
+      return rejectWithValue(toApiError(error));
     }
-
-    return rejectWithValue(normalizeUserApiError('UNKNOWN_ERROR', undefined));
-  }
-});
+  },
+);
 
 /** Cadastro privado de Pesquisador. Endpoint autenticado. */
 export const createResearcher = createAsyncThunk<
@@ -98,16 +73,7 @@ export const createResearcher = createAsyncThunk<
   try {
     return await createResearcherRequest(input);
   } catch (error) {
-    if (typeof error === 'object' && error !== null && 'message' in error) {
-      return rejectWithValue(error as UserApiError);
-    }
-    return rejectWithValue(
-      normalizeUserApiError(
-        'UNKNOWN_ERROR',
-        undefined,
-        'Não foi possível cadastrar o pesquisador.',
-      ),
-    );
+    return rejectWithValue(toApiError(error));
   }
 });
 
@@ -120,16 +86,7 @@ export const createAdministrator = createAsyncThunk<
   try {
     return await createAdministratorRequest(input);
   } catch (error) {
-    if (typeof error === 'object' && error !== null && 'message' in error) {
-      return rejectWithValue(error as UserApiError);
-    }
-    return rejectWithValue(
-      normalizeUserApiError(
-        'UNKNOWN_ERROR',
-        undefined,
-        'Não foi possível cadastrar o administrador.',
-      ),
-    );
+    return rejectWithValue(toApiError(error));
   }
 });
 
@@ -142,16 +99,7 @@ export const createCommitteeMember = createAsyncThunk<
   try {
     return await createCommitteeMemberRequest(input);
   } catch (error) {
-    if (typeof error === 'object' && error !== null && 'message' in error) {
-      return rejectWithValue(error as UserApiError);
-    }
-    return rejectWithValue(
-      normalizeUserApiError(
-        'UNKNOWN_ERROR',
-        undefined,
-        'Não foi possível cadastrar o membro do comitê.',
-      ),
-    );
+    return rejectWithValue(toApiError(error));
   }
 });
 
@@ -165,16 +113,7 @@ export const downloadUserCoepDocument = createAsyncThunk<
     downloadBlob(file);
     return { filename: file.filename };
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'message' in error &&
-      typeof (error as { message: unknown }).message === 'string'
-    ) {
-      return rejectWithValue(error as ApiError);
-    }
-
-    return rejectWithValue(normalizeUserDocumentApiError('UNKNOWN_ERROR'));
+    return rejectWithValue(toApiError(error));
   }
 });
 
@@ -186,18 +125,7 @@ export const updateUserStatus = createAsyncThunk<
   try {
     return await updateUserStatusRequest(input);
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'message' in error &&
-      typeof (error as { message: unknown }).message === 'string'
-    ) {
-      return rejectWithValue(error as ApiError);
-    }
-
-    return rejectWithValue({
-      message: 'Não foi possível alterar o status do usuário. Tente novamente.',
-    });
+    return rejectWithValue(toApiError(error));
   }
 });
 
@@ -205,19 +133,13 @@ export const createUserAuthEvaluation = createAsyncThunk<
   UserAuthEvaluation,
   { userId: number } & UserAuthEvaluationInput,
   { rejectValue: ApiError }
->('users/createUserAuthEvaluation', async ({ userId, status, justification }, { rejectWithValue }) => {
-  try {
-    return await createUserAuthEvaluationRequest(userId, status, justification);
-  } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'message' in error &&
-      typeof (error as { message: unknown }).message === 'string'
-    ) {
-      return rejectWithValue(error as ApiError);
+>(
+  'users/createUserAuthEvaluation',
+  async ({ userId, status, justification }, { rejectWithValue }) => {
+    try {
+      return await createUserAuthEvaluationRequest(userId, status, justification);
+    } catch (error) {
+      return rejectWithValue(toApiError(error));
     }
-
-    return rejectWithValue(normalizeUserApiError('UNKNOWN_ERROR', undefined));
-  }
-});
+  },
+);

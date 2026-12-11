@@ -1,3 +1,4 @@
+import { API_MESSAGES } from "@niar/contracts";
 import { constants, existsSync } from "node:fs";
 import { access, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -45,6 +46,6 @@ export const resolveProjectDocumentPath = async (storagePath: string) => {
     await access(filePath, constants.R_OK);
     return filePath;
   } catch {
-    throw new AppError("Arquivo do documento não encontrado", 404);
+    throw new AppError(API_MESSAGES.documentFileNotFound, 404);
   }
 };

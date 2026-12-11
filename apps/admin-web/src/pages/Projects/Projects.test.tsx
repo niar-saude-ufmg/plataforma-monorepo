@@ -92,8 +92,9 @@ vi.mock("@niar/ui", async (importOriginal) => {
                 value={pagination.rowsPerPage}
                 onChange={pagination.onRowsPerPageChange}
               >
-                <option value="10">10</option>
-                <option value="20">20</option>
+                {(pagination.rowsPerPageOptions ?? [10, 25, 50, 100]).map((size: number) => (
+                  <option key={size} value={size}>{size}</option>
+                ))}
               </select>
               <button
                 type="button"
@@ -469,6 +470,8 @@ describe("Projects — Redux, filtros e paginação", () => {
 
     expect(screen.getByTestId("pagination-page")).toHaveTextContent("0");
     expect(screen.getByTestId("pagination-count")).toHaveTextContent("41");
+    expect(screen.getByLabelText("Itens por página")).toHaveValue("20");
+    expect(screen.getByRole("option", { name: "20" })).toHaveProperty("selected", true);
 
     await user.click(screen.getByRole("button", { name: "Próxima página" }));
     await waitFor(() => expect(lastProjectUrl().searchParams.get("page")).toBe("2"));
@@ -492,7 +495,7 @@ describe("Projects — estados e tabela", () => {
     fetchMock.mockResolvedValue(jsonResponse({ error: "Falha" }, 500));
     renderProjects();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Erro no servidor. Tente novamente.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Falha");
     await userEvent.click(screen.getByRole("button", { name: "Fechar erro" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -574,7 +577,7 @@ describe("Projects — estados e tabela", () => {
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Você não tem acesso a este documento.",
+      "Acesso negado",
     );
   });
 
@@ -871,7 +874,7 @@ describe("Projects — atribuição de avaliação", () => {
     const row = await screen.findByTestId("project-row-42");
     await user.click(within(row).getByRole("button", { name: "Atribuir" }));
 
-    expect(await screen.findByText("Erro no servidor. Tente novamente.")).toBeInTheDocument();
+    expect(await screen.findByText("Não foi possível concluir a operação. Tente novamente.")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Atribuir projeto" })).toBeInTheDocument();
   });
 
@@ -961,7 +964,7 @@ describe("Projects — atribuição de avaliação", () => {
     await user.selectOptions(memberSelect, "12");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
-    expect(await screen.findByText("Esta avaliação já foi atribuída. A lista foi atualizada.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta versão já possui uma avaliação atribuída")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Atribuir projeto" })).toBeInTheDocument();
     expect(memberSelect).toHaveValue("12");
     await waitFor(() => expect(projectCalls().length).toBeGreaterThanOrEqual(2));
@@ -1001,5 +1004,50 @@ describe("Projects — rotas e navegação por papel", () => {
     );
     expect(await screen.findByRole("heading", { name: "Boas vindas, Maria." })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Projetos" })).not.toBeInTheDocument();
+  });
+});
+
+
+describe("Projects — disponibilidade da avaliação", () => {
+  const responseFor = (assignedTo = 1, phase = "under_review", decision = "to_review") => ({
+    ...PROJECT_RESPONSE,
+    items: [{
+      ...PROJECT_RESPONSE.items[0],
+      status: [{ code: phase, label: "Em avaliação", version_number: 1, created_at: "2026-10-02T12:00:00.000Z", notes: null }],
+      evaluations: [{ id: 50, project_version_id: 84, assigned_to_user_id: assignedTo, version_number: 1, status: decision,
+        justification: null, certification_decision: null, certification_reason: null, evaluated_at: null, updated_at: "2026-10-02T12:00:00.000Z" }],
+    }],
+  });
+
+  it.each(["under_review", "report_under_review"])("oferece Avaliar ao responsável na fase %s", async (phase) => {
+    fetchMock.mockResolvedValue(jsonResponse(responseFor(1, phase)));
+    renderProjects("committee");
+    const row = await screen.findByTestId("project-row-42");
+    expect(within(row).getByRole("button", { name: "Avaliar" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["committee", 12, "under_review", "to_review"],
+    ["admin", 1, "under_review", "to_review"],
+    ["researcher", 1, "under_review", "to_review"],
+    ["committee", 1, "approved", "report_approved"],
+    ["committee", 1, "under_review", "project_rejected"],
+  ] as const)("não oferece Avaliar para %s, responsável %s, fase %s e decisão %s", async (role, assignedTo, phase, decision) => {
+    fetchMock.mockResolvedValue(jsonResponse(responseFor(assignedTo, phase, decision)));
+    renderProjects(role);
+    const row = await screen.findByTestId("project-row-42");
+    expect(within(row).queryByRole("button", { name: "Avaliar" })).not.toBeInTheDocument();
+  });
+
+  it("revalida a atribuição ao abrir e não apresenta o formulário se outro membro assumiu", async () => {
+    fetchMock.mockImplementation((input) => Promise.resolve(jsonResponse(
+      String(input).includes("/project-versions/84/evaluation") ? ASSIGNMENT_RESPONSE : responseFor(),
+    )));
+    renderProjects("committee");
+    const row = await screen.findByTestId("project-row-42");
+    await userEvent.click(within(row).getByRole("button", { name: "Avaliar" }));
+    await screen.findByText("Não foi possível concluir a operação. Tente novamente.");
+    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Justificativa")).not.toBeInTheDocument();
   });
 });

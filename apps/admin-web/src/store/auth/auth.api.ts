@@ -1,9 +1,7 @@
+import { toApiError } from '../../services/api/api.service';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { writePlatformSession } from '@niar/auth';
-import {
-  normalizeAuthApiError,
-  updateAuthUserRequest,
-} from '../../services/auth/auth.service';
+import { updateAuthUserRequest } from '../../services/auth/auth.service';
 import type {
   AuthApiError,
   AuthUser,
@@ -17,32 +15,15 @@ function syncPlatformSession(user: AuthUser) {
   return user;
 }
 
-function toAuthApiError(error: unknown, fallback: AuthApiError): AuthApiError {
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'message' in error &&
-    typeof (error as { message: unknown }).message === 'string'
-  ) {
-    return error as AuthApiError;
-  }
-
-  return fallback;
-}
-
 export const updateProfile = createAsyncThunk<
   AuthUser,
   UpdateProfileInput,
   { rejectValue: AuthApiError }
 >('auth/updateProfile', async (data, { rejectWithValue }) => {
   try {
-    return syncPlatformSession(
-      await updateAuthUserRequest({ operation: 'updateProfile', data }),
-    );
+    return syncPlatformSession(await updateAuthUserRequest({ operation: 'updateProfile', data }));
   } catch (error) {
-    return rejectWithValue(
-      toAuthApiError(error, normalizeAuthApiError('UNKNOWN_ERROR', undefined, 'updateProfile')),
-    );
+    return rejectWithValue(toApiError(error));
   }
 });
 
@@ -52,12 +33,8 @@ export const changePassword = createAsyncThunk<
   { rejectValue: AuthApiError }
 >('auth/changePassword', async (data, { rejectWithValue }) => {
   try {
-    return syncPlatformSession(
-      await updateAuthUserRequest({ operation: 'changePassword', data }),
-    );
+    return syncPlatformSession(await updateAuthUserRequest({ operation: 'changePassword', data }));
   } catch (error) {
-    return rejectWithValue(
-      toAuthApiError(error, normalizeAuthApiError('UNKNOWN_ERROR', undefined, 'changePassword')),
-    );
+    return rejectWithValue(toApiError(error));
   }
 });

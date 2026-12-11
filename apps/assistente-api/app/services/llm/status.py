@@ -9,8 +9,8 @@ async def check_llm_status() -> dict:
     status = {
         "model": llm_gateway.model,
         "gemini_api_key_set": bool(settings.assistant_google_api_key),
-        "env_file": str(_ENV_FILE),
-        "env_file_exists": _ENV_FILE.exists(),
+        "env_file": str(_ENV_FILE) if _ENV_FILE is not None else None,
+        "env_file_exists": _ENV_FILE is not None and _ENV_FILE.is_file(),
         "ok": False,
         "error": None,
         "test_response": None,

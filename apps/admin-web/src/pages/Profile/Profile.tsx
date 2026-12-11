@@ -315,14 +315,15 @@ export function Profile() {
             mode={mode}
             fields={profileForm.fields}
             showPhone={roleConfig.fields.phone.visible}
-            actions={headerActions}
             submitting={savingProfile}
             onSubmit={() => { void submitProfile(); }}
             onCancel={() => {
               profileForm.reset();
               setMode('readonly');
             }}
-          />
+          >
+            {headerActions}
+          </ProfileForm>
         )}
 
         {passwordOpen && (
