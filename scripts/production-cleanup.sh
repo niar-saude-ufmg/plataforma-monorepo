@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Stop the production stack only during low-disk recovery. The compose down
+# intentionally does not use --volumes, so database data is preserved.
+stop_stack() {
+  docker compose -f docker-compose.prod.yml --env-file .env.production down --remove-orphans
+}
+
 # Only unused images and build cache are eligible. Never prune volumes.
 cleanup() {
   local result=0
-  docker image prune -af --filter 'until=168h' || result=1
-  docker builder prune -af --keep-storage 2GB || result=1
+  docker image prune -af || result=1
+  docker builder prune -af --reserved-space 2GB || result=1
   return "$result"
 }
 
@@ -18,7 +24,8 @@ case "${1:-}" in
     # Reserve 6 GiB for temporary build layers on the deployment filesystem.
     minimum_kib=$((6 * 1024 * 1024))
     if (( $(free_kib) < minimum_kib )); then
-      echo 'Espaço abaixo de 6 GiB; limpando recursos Docker sem uso.'
+      echo 'Espaço abaixo de 6 GiB; parando a stack e limpando recursos Docker.'
+      stop_stack
       cleanup
     fi
     if (( $(free_kib) < minimum_kib )); then

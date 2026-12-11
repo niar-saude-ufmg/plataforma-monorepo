@@ -1,13 +1,13 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectQuestionnaireResponse } from '@niar/contracts';
-import type { WizardSession } from '../../types/assistant.types';
 import { rootReducer } from '../../store';
 import { AssistantRoutes } from '../../routes/AssistantRoutes';
+import { projectBackend, projectSession } from '../../tests/fixtures/project-api.fixture';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 1, role: 'researcher' }, loading: false, logout: vi.fn() }) }));
 const questionnaire: ProjectQuestionnaireResponse = {
@@ -19,51 +19,92 @@ const questionnaire: ProjectQuestionnaireResponse = {
     ],
   },
 };
-function backend() {
-  const record: WizardSession = { id: 12, wizard_type: 'project_doc', current_step: 'start', title: 'Pesquisa piloto', dataset_id: null, linked_project_id: null,
-    section_data: { _assistant_step: 'questionnaire', _project_form_enabled: true, background: 'Projeto preservado', _questionnaire: { questionnaire_id: 7, sections: { identification: { purpose: 'Texto inicial' } } } },
-    script_content: '', validation_result: {}, quality_checklist: {}, llm_model_used: '', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', messages: [] };
-  const fetcher = vi.fn().mockImplementation((url: string, _options?: RequestInit) => Promise.resolve(Response.json(url.endsWith('/12/questionnaire') ? questionnaire : record)));
-  return { fetcher };
+function setup(path = '/assistente/novo/projetos/12') {
+  const store = configureStore({ reducer: rootReducer });
+  render(<Provider store={store}><MemoryRouter initialEntries={[path]}><Routes><Route path="/assistente/novo/*" element={<AssistantRoutes />} /></Routes></MemoryRouter></Provider>);
+  return store;
 }
-
-function setup() {
-  return render(<Provider store={configureStore({ reducer: rootReducer })}><MemoryRouter initialEntries={['/assistente/novo/projetos/12']}><Routes><Route path="/assistente/novo/*" element={<AssistantRoutes />} /></Routes></MemoryRouter></Provider>);
+function existingBackend(saveError?: string) {
+  return projectBackend({ form: questionnaire, saveError, session: projectSession({
+    section_data: { _assistant_step: 'questionnaire', background: 'Projeto preservado',
+      _questionnaire: { questionnaire_id: 7, sections: { identification: { purpose: 'Texto inicial' } } } },
+  }) });
+}
+async function chooseStep(label: string) {
+  await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: new RegExp(label) }));
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-describe('Prévia local do formulário', () => {
-  it('mantém as alterações ao navegar entre itens sem persistir no backend', async () => {
-    const api = backend(); vi.stubGlobal('fetch', api.fetcher); setup();
+describe('Salvamento comum do projeto', () => {
+  it('salva respostas e posição pelo Redux antes de navegar, preservando outras seções', async () => {
+    const api = existingBackend(); vi.stubGlobal('fetch', api.fetcher); const store = setup();
     const input = await screen.findByRole('textbox', { name: /Finalidade/ });
     expect(input).toHaveValue('Texto inicial');
     await userEvent.clear(input); await userEvent.click(input); await userEvent.paste('Preenchimento parcial');
     await userEvent.click(screen.getByRole('button', { name: 'Próximo item' }));
     expect(await screen.findByRole('radio', { name: 'Confirmado' })).toBeInTheDocument();
+    expect(store.getState().projects.selected?.section_data._questionnaire?.sections.identification).toEqual({ purpose: 'Preenchimento parcial' });
+    expect(api.getSession().section_data.background).toBe('Projeto preservado');
+    expect(store.getState().projects.operations.save.status).toBe('succeeded');
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(await screen.findByRole('textbox', { name: /Finalidade/ })).toHaveValue('Preenchimento parcial');
-    expect(api.fetcher.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
   });
-  it('permite continuar mesmo com campo obrigatório vazio nesta fase de construção das telas', async () => {
-    const api = backend(); vi.stubGlobal('fetch', api.fetcher); setup();
-    const input = await screen.findByRole('textbox', { name: /Finalidade/ });
-    await userEvent.clear(input);
+  it('permite continuar e salvar mesmo com campo obrigatório vazio', async () => {
+    const api = existingBackend(); vi.stubGlobal('fetch', api.fetcher); setup();
+    await userEvent.clear(await screen.findByRole('textbox', { name: /Finalidade/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Próximo item' }));
     expect(await screen.findByRole('radio', { name: 'Confirmado' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
-    expect(api.fetcher).toHaveBeenCalledTimes(2);
+    expect(api.getSession().section_data._assistant_step).toBe('project');
   });
-});
-
-it('preserva a engenharia ao sair da etapa principal e voltar sem mutações', async () => {
-  const api = backend(); vi.stubGlobal('fetch', api.fetcher); setup();
-  await screen.findByRole('textbox', { name: /Finalidade/ });
-  const projectSteps = screen.getByRole('tablist', { name: 'Etapas do projeto' });
-  await userEvent.click(within(projectSteps).getByRole('tab', { name: /Engenharia de dados/ }));
-  await userEvent.click(screen.getByRole('tab', { name: 'Script' }));
-  await userEvent.type(screen.getByRole('textbox', { name: 'Código Python' }), 'print(42)');
-  await userEvent.click(within(projectSteps).getByRole('tab', { name: /Projeto de pesquisa/ }));
-  await userEvent.click(within(projectSteps).getByRole('tab', { name: /Engenharia de dados/ }));
-  expect(screen.getByRole('textbox', { name: 'Código Python' })).toHaveValue('print(42)');
-  expect(api.fetcher.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
+  it('permanece no item atual e exibe o erro do Redux quando o salvamento falha', async () => {
+    const api = existingBackend('Não foi possível salvar'); vi.stubGlobal('fetch', api.fetcher); const store = setup();
+    const input = await screen.findByRole('textbox', { name: /Finalidade/ });
+    await userEvent.type(input, ' alterado');
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo item' }));
+    expect(await screen.findByText('Não foi possível salvar')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Finalidade/ })).toHaveValue('Texto inicial alterado');
+    expect(screen.queryByRole('radio', { name: 'Confirmado' })).not.toBeInTheDocument();
+    expect(store.getState().projects.operations.save).toMatchObject({ status: 'failed', error: { status: 503 } });
+  });
+  it('cria uma única sessão no primeiro avanço e salva o texto escrito nas próximas etapas', async () => {
+    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); const store = setup('/assistente/novo/projetos/novo');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
+    await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
+    expect(api.fetcher.mock.calls.filter(([url, options]) => url.endsWith('/projects') && options?.method === 'POST')).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Escreva ou edite esta seção' }), 'Texto da pesquisa');
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima seção' }));
+    await waitFor(() => expect(store.getState().projects.selected?.section_data.background).toBe('Texto da pesquisa'));
+    await chooseStep('Revisão');
+    expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
+    expect(store.getState().projects.selected?.section_data.background).toBe('Texto da pesquisa');
+    expect(api.fetcher.mock.calls.filter(([url, options]) => url.endsWith('/projects') && options?.method === 'POST')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Executar lista de verificação' }));
+    expect(await screen.findByRole('region', { name: 'Resultado da verificação' })).toBeInTheDocument();
+  });
+  it('mantém título e texto de importação ao retornar ao início', async () => {
+    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/novo/projetos/novo');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
+    await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
+    await userEvent.click(screen.getByRole('tab', { name: 'Importar texto' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Texto completo do projeto' }), 'Resumo');
+    await userEvent.click(screen.getByRole('button', { name: 'Importar e continuar' }));
+    expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(await screen.findByRole('textbox', { name: /Título do projeto/ })).toHaveValue('Pesquisa piloto');
+    expect(screen.getByRole('textbox', { name: 'Texto completo do projeto' })).toHaveValue('Resumo');
+  });
+  it('usa Sair na revisão sem disparar um novo salvamento', async () => {
+    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/novo/projetos/novo');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
+    await chooseStep('Revisão');
+    expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
+    const footer = document.querySelector('.step-navigation') as HTMLElement;
+    expect(within(footer).queryByRole('button', { name: 'Salvar e sair' })).not.toBeInTheDocument();
+    const saves = api.fetcher.mock.calls.filter(([url]) => url.endsWith('/save-draft')).length;
+    await userEvent.click(within(footer).getByRole('button', { name: 'Sair' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Revisão' })).not.toBeInTheDocument());
+    expect(api.fetcher.mock.calls.filter(([url]) => url.endsWith('/save-draft'))).toHaveLength(saves);
+  });
 });

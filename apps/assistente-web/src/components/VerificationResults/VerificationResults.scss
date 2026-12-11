@@ -1,6 +1,7 @@
 .verification-results {
   color: var(--niar-colors-brand-descriptive);
-  h3 { margin: 0 0 var(--niar-spacing-md); font-size: var(--niar-font-size-body); font-weight: var(--niar-font-weight-medium); }
+  h3 { margin: 0 0 var(--niar-spacing-2xs); font-size: var(--niar-font-size-body); font-weight: var(--niar-font-weight-medium); }
+  > .verification-results__description { margin: 0 0 var(--niar-spacing-md); font-size: var(--niar-font-size-caption); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--niar-spacing-md); }
   p { margin: 0; font-size: var(--niar-font-size-body); overflow-wrap: anywhere; }
 }

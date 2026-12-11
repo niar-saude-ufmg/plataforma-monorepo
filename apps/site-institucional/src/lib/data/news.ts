@@ -160,6 +160,29 @@ export function isInternalArticle(item: NewsItem): boolean {
 
 const items: NewsInput[] = [
 	{
+		id: 'entrevista-wagner-meira-iii-simposio',
+		date: '2026-12-10',
+		category: 'media',
+		title: {
+			pt: 'Wagner Meira fala sobre interdisciplinaridade entre computação e saúde no III Simpósio do CI-IA Saúde',
+			en: 'Wagner Meira discusses interdisciplinarity between computing and health at the III CI-IA Saúde Symposium'
+		},
+		excerpt: {
+			pt: 'Em entrevista gravada no III Simpósio do CI-IA Saúde, em setembro de 2025, o diretor executivo do centro aborda os desafios de aproximar as duas áreas e os caminhos para fortalecer a colaboração nas pesquisas.',
+			en: 'In an interview recorded at the III CI-IA Saúde Symposium, in September 2025, the centre’s executive director discusses the challenges of bringing the two fields together and the paths to strengthening research collaboration.'
+		},
+		photos: [
+			{
+				alt: {
+					pt: 'Wagner Meira Jr. responde a um entrevistador que segura um microfone, diante de um banner do CI-IA Saúde',
+					en: 'Wagner Meira Jr. answers an interviewer holding a microphone, in front of a CI-IA Saúde banner'
+				},
+				position: 'center 25%'
+			}
+		],
+		link: 'https://www.instagram.com/reel/DgyBfnHIIAL/'
+	},
+	{
 		id: 'leme-webmedia',
 		date: '2026-10-27',
 		category: 'event',

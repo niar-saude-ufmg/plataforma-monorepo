@@ -98,8 +98,10 @@ Se a VM ja foi usada com `Podman` antes desta padronizacao:
 
 ## Limpeza automática no deploy
 
-O workflow verifica espaço no filesystem do projeto antes da instalação: abaixo de 6 GiB livres, tenta limpar imagens sem uso com mais de sete dias e cache de build removível, mantendo até 2 GB. Se continuar abaixo do mínimo, interrompe antes do build. Esse mínimo é uma reserva inicial, não uma garantia de capacidade para todo build.
+A VM de produção possui disco limitado. Como o deploy constrói várias imagens Docker no próprio host, o build precisa de espaço temporário para camadas intermediárias além do espaço ocupado pela stack em execução. Por isso, o workflow verifica o filesystem do projeto antes da instalação e usa 6 GiB livres como reserva mínima inicial. Esse valor não representa a capacidade total necessária para todo build; é um limite operacional para evitar iniciar um deploy que já não tenha espaço suficiente.
 
-Depois de `prod:deploy` aguardar os serviços iniciarem (e healthchecks quando disponíveis), a mesma limpeza é executada. Uma falha nessa limpeza gera aviso sem invalidar o deploy concluído. Volumes e containers não são removidos. Cache ainda em uso não é elegível para limpeza.
+Quando o espaço fica abaixo de 6 GiB, o script encerra a stack com `docker compose down --remove-orphans` e limpa imagens não utilizadas e cache de build. O comando não usa `--volumes`, portanto os volumes do PostgreSQL são preservados. Depois da limpeza, o espaço é verificado novamente; se continuar abaixo do mínimo, o deploy é interrompido antes do build.
+
+Depois de `prod:deploy` aguardar os serviços iniciarem (e healthchecks quando disponíveis), a mesma limpeza é executada. Uma falha nessa limpeza gera aviso sem invalidar o deploy concluído. Fora da recuperação por falta de espaço, a limpeza não derruba containers; volumes nunca são removidos. Cache ainda em uso não é elegível para limpeza.
 
 O script é `scripts/production-cleanup.sh`; seus testes isolados podem ser executados com `node --test scripts/tests/production-cleanup.test.mjs`.

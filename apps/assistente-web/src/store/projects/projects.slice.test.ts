@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WizardSession } from '../../types/assistant.types';
-import { getProject, getProjectCleaning, getProjects, importProjectText, runProjectQualityCheck } from './projects.api';
+import { getProject, getProjectCleaning, getProjectQuestionnaire, getProjects, importProjectText, runProjectQualityCheck, saveProjectDraft } from './projects.api';
+import { FIAR_QUESTIONNAIRE } from '../../tests/fixtures/questionnaire.fixture';
 import reducer, { setLinkedCleaning, setSelectedProject } from './projects.slice';
 
 function session(id = 1): WizardSession {
@@ -75,4 +76,36 @@ describe('projects slice', () => {
     expect(state.selected).toBeNull();
     expect(state.linkedCleaning).toBeNull();
   });
+  it('armazena o formulário vinculado e o estado da consulta no Redux', () => {
+    const project = session();
+    let state = reducer(undefined, setSelectedProject(project));
+    state = reducer(state, getProjectQuestionnaire.pending('questionnaire', project.id));
+    expect(state.operations.questionnaire.status).toBe('pending');
+    state = reducer(state, getProjectQuestionnaire.fulfilled(FIAR_QUESTIONNAIRE, 'questionnaire', project.id));
+    expect(state.questionnaire).toEqual(FIAR_QUESTIONNAIRE);
+    expect(state.operations.questionnaire.status).toBe('succeeded');
+    state = reducer(state, setSelectedProject(session(2)));
+    expect(state.questionnaire).toBeNull();
+    state = reducer(state, getProjectQuestionnaire.fulfilled(FIAR_QUESTIONNAIRE, 'old-request', project.id));
+    expect(state.questionnaire).toBeNull();
+  });
+
+  it('mantém o rascunho confirmado e o erro da API se um novo salvamento falhar', () => {
+    const saved = { ...session(), section_data: { background: 'Texto confirmado' } };
+    const argument = { id: saved.id, data: { section_data: { background: 'Alteração' } } };
+    let state = reducer(undefined, setSelectedProject(saved));
+    state = reducer(state, saveProjectDraft.pending('save', argument));
+    expect(state.operations.save.status).toBe('pending');
+    state = reducer(state, saveProjectDraft.rejected(new Error('Falha'), 'save', argument, { message: 'API indisponível', status: 503 }));
+    expect(state.selected).toEqual(saved);
+    expect(state.operations.save).toMatchObject({ status: 'failed', error: { message: 'API indisponível', status: 503 } });
+  });
+
+  it('atualiza a sessão selecionada com o rascunho devolvido pela API', () => {
+    const saved = { ...session(), section_data: { background: 'Texto salvo', _questionnaire: { questionnaire_id: 7, sections: {} } } };
+    const state = reducer(undefined, saveProjectDraft.fulfilled(saved, 'save', { id: saved.id, data: {} }));
+    expect(state.selected).toEqual(saved);
+    expect(state.operations.save.status).toBe('succeeded');
+  });
+
 });

@@ -32,7 +32,8 @@ if [ "$MOCK_FAIL" = 1 ]; then exit 1; fi
   }
 }
 
-const cleanupCalls = ["image prune -af --filter until=168h", "builder prune -af --keep-storage 2GB"];
+const stopStackCall = "compose -f docker-compose.prod.yml --env-file .env.production down --remove-orphans";
+const cleanupCalls = ["image prune -af", "builder prune -af --reserved-space 2GB"];
 
 test("does not prune when sufficient space is available", () => {
   const result = run("before");
@@ -43,13 +44,14 @@ test("does not prune when sufficient space is available", () => {
 test("cleans unused resources when space is low and continues after recovery", () => {
   const result = run("before", { MOCK_LOW: "1", MOCK_RECOVER: "1" });
   assert.equal(result.status, 0);
-  assert.deepEqual(result.calls, cleanupCalls);
+  assert.deepEqual(result.calls, [stopStackCall, ...cleanupCalls]);
 });
 
 test("blocks build when cleanup cannot recover sufficient space", () => {
   const result = run("before", { MOCK_LOW: "1" });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Espaço insuficiente/);
+  assert.deepEqual(result.calls, [stopStackCall, ...cleanupCalls]);
 });
 
 test("post-deploy cleanup only prunes unused images and build cache", () => {
