@@ -24,6 +24,8 @@ export function createProjectContext(overrides: Partial<ProjectContext> = {}): P
     activeStep: 0,
     currentStep,
     goToStep: async () => undefined,
+    goBack: () => undefined,
+    goNext: () => undefined,
     goToPreviousStep: () => undefined,
     onSaveDraft: async () => undefined,
     onActivateStep: () => undefined,

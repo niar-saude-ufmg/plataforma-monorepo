@@ -1,97 +1,60 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NiarProvider } from '@niar/ui';
-import type { QuestionnaireDefinition } from '@niar/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectReview, type ProjectReviewProps } from './ProjectReview';
+import { PROJECT_REVIEW_TEXTS } from '../../pages/Project/Project.steps';
 
 afterEach(cleanup);
-
-const definition: QuestionnaireDefinition = {
-  key: 'entrada', version: 1, title: 'Formulário de entrada', sections: [
-    { id: 'identification', title: 'Identificação', questions: [] },
-    { id: 'risks', title: 'Riscos', questions: [] },
-  ],
-};
-
-function setup(props: Partial<ProjectReviewProps> = {}) {
+function setup(overrides: Partial<ProjectReviewProps> = {}) {
+  const props: ProjectReviewProps = {
+    status: 'idle', results: [], progress: null, hasProjectContent: false, disabled: false,
+    texts: PROJECT_REVIEW_TEXTS, onReviewProject: vi.fn(), onRunChecklist: vi.fn(), ...overrides,
+  };
   render(<NiarProvider><ProjectReview {...props} /></NiarProvider>);
+  return props;
 }
-
 describe('Revisão do projeto', () => {
-  it('não oferece revisão de formulário quando essa etapa não faz parte do projeto', () => {
+  it('omite todo o bloco FIAR quando o callback está ausente', () => {
     setup();
-    expect(screen.queryByRole('button', { name: 'Revisar formulário' })).not.toBeInTheDocument();
     expect(screen.queryByText('Formulário FIAR')).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Completude do formulário' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revisar formulário' })).not.toBeInTheDocument();
   });
-
-  it('permite retornar ao formulário quando a etapa faz parte do projeto', async () => {
-    const onReviewQuestionnaire = vi.fn();
-    setup({ onReviewQuestionnaire });
+  it('retorna ao formulário e ao projeto pelos eventos recebidos', async () => {
+    const props = setup({ onReviewQuestionnaire: vi.fn(), progress: { pending: ['Riscos'] } });
+    expect(screen.getByText('Seções sem resposta: Riscos.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Revisar formulário' }));
-    expect(onReviewQuestionnaire).toHaveBeenCalledOnce();
-  });
-
-  it('lista as seções sem resposta em um único aviso, não um alerta por item', () => {
-    setup({
-      onReviewQuestionnaire: vi.fn(),
-      questionnaire: { definition, answers: { questionnaire_id: 12, sections: { identification: { purpose: 'Texto' } } } },
-    });
-    const alerts = screen.getAllByRole('alert');
-    expect(alerts).toHaveLength(2);
-    expect(alerts[0]).toHaveTextContent('Seções sem resposta: Riscos.');
-  });
-
-  it('não conta como respondida a seção que só tem linha de tabela vazia', () => {
-    setup({
-      onReviewQuestionnaire: vi.fn(),
-      questionnaire: {
-        definition,
-        answers: { questionnaire_id: 12, sections: { identification: { tabela: [{ id: 'linha', values: { coluna: '' }, selected: false }] } } },
-      },
-    });
-    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('Seções sem resposta: Identificação; Riscos.');
-  });
-
-  it('volta para a etapa do projeto', async () => {
-    const onReviewProject = vi.fn();
-    setup({ onReviewProject });
     await userEvent.click(screen.getByRole('button', { name: 'Revisar projeto' }));
-    expect(onReviewProject).toHaveBeenCalledOnce();
+    expect(props.onReviewQuestionnaire).toHaveBeenCalledOnce();
+    expect(props.onReviewProject).toHaveBeenCalledOnce();
   });
-
-  it('executa a lista de verificação e apresenta os critérios em uma única lista', async () => {
-    const fetcher = vi.fn();
-    vi.stubGlobal('fetch', fetcher);
-    setup({ hasProjectContent: true });
-
+  it('solicita a verificação pelo callback sem gerenciar a operação', async () => {
+    const props = setup({ hasProjectContent: true });
     await userEvent.click(screen.getByRole('button', { name: 'Executar lista de verificação' }));
+    expect(props.onRunChecklist).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+  it('exibe o carregamento e bloqueia nova execução', () => {
+    setup({ status: 'pending', texts: { ...PROJECT_REVIEW_TEXTS, run: 'Executando lista...' } });
     expect(screen.getByRole('status')).toHaveTextContent('Verificando o projeto...');
     expect(screen.getByRole('button', { name: 'Executando lista...' })).toBeDisabled();
-
-    const results = await screen.findByRole('region', { name: 'Resultado da verificação' });
-    expect(within(results).getAllByRole('listitem').length).toBeGreaterThan(1);
-    expect(within(results).getAllByText('Atendido:').length).toBeGreaterThan(0);
-    expect(within(results).getAllByText('Pendente:').length).toBeGreaterThan(0);
-    expect(screen.getByText('2 critérios atendidos · 2 pendentes')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Executar novamente' })).toBeInTheDocument();
-    expect(fetcher).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
   });
-
-  it('mostra o erro geral e oferece tentar novamente sem conteúdo no projeto', async () => {
-    setup({ hasProjectContent: false });
-    await userEvent.click(screen.getByRole('button', { name: 'Executar lista de verificação' }));
-
+  it('apresenta os resultados em uma única lista com textos de status', () => {
+    setup({ status: 'succeeded', hasProjectContent: true, results: [
+      { id: 'context', title: 'Contexto', status: 'passed' },
+      { id: 'methods', title: 'Métodos', status: 'failed' },
+    ] });
+    const results = screen.getByRole('region', { name: 'Resultado da verificação' });
+    expect(within(results).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(results).getByText('Atendido:')).toBeInTheDocument();
+    expect(within(results).getByText('Pendente:')).toBeInTheDocument();
+    expect(screen.getByText('1 critérios atendidos · 1 pendentes')).toBeInTheDocument();
+  });
+  it('apresenta falha e permite solicitar novamente', async () => {
+    const props = setup({ status: 'failed', texts: { ...PROJECT_REVIEW_TEXTS, run: 'Tentar novamente' } });
     expect(screen.getByText('Não foi possível executar a verificação.')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Resultado da verificação' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-    expect(screen.getByText('Não foi possível executar a verificação.')).toBeInTheDocument();
-  });
-
-  it('não é um editor: não oferece salvar', () => {
-    setup({ onReviewQuestionnaire: vi.fn(), onReviewProject: vi.fn() });
+    expect(props.onRunChecklist).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: /Salvar/ })).not.toBeInTheDocument();
   });
 });

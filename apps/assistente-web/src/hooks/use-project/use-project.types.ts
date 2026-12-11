@@ -38,6 +38,8 @@ export type ProjectContext = {
   activeStep: number;
   currentStep: { key: ProjectStep; label: string };
   goToStep: (step: ProjectStep) => Promise<void>;
+  goBack: () => void;
+  goNext: () => void;
   goToPreviousStep: () => void;
   onSaveDraft: (step: ProjectStep, data?: Partial<WizardSession['section_data']>) => Promise<void>;
   onActivateStep: (step: ProjectStep) => void;

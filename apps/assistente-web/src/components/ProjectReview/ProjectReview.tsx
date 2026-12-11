@@ -1,5 +1,5 @@
 import type { QuestionnaireDefinition, QuestionnaireDraftAnswersInput } from '@niar/contracts';
-import { Alert, Button, Card, PageIntro } from '@niar/ui';
+import { Alert, Button, Card } from '@niar/ui';
 import { VerificationResults, type VerificationResult } from '../VerificationResults';
 import './ProjectReview.scss';
 
@@ -18,8 +18,6 @@ export type ProjectReviewProps = {
   hasProjectContent: boolean;
   disabled: boolean;
   texts: {
-    title: string;
-    description: string;
     questionnaireTitle: string;
     questionnaireDescription: string;
     pending: (sections: string[]) => string;
@@ -47,7 +45,6 @@ export function ProjectReview({
 }: ProjectReviewProps) {
   const passed = results.filter((result) => result.status === 'passed').length;
   return <div className="project-review">
-    <PageIntro title={texts.title} aria-level={2} description={texts.description} />
     {onReviewQuestionnaire && <Card variant="outlined">
       <div className="project-review__content">
         <h3 className="project-review__title">{texts.questionnaireTitle}</h3>

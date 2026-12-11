@@ -6,7 +6,7 @@ import { Alert } from '@niar/ui';
 import type { ProjectQuestionnaireProps } from '../../components/ProjectQuestionnaire/ProjectQuestionnaire';
 import { DataEngineering } from '../../components/DataEngineering';
 import { ProjectQuestionnaire } from '../../components/ProjectQuestionnaire';
-import { ProjectReview, type ProjectReviewProps } from '../../components/ProjectReview';
+import { ProjectReview } from '../../components/ProjectReview';
 import { ProjectStart, type ProjectStartProps } from '../../components/ProjectStart';
 import { ProjectWriting } from '../../components/ProjectWriting';
 import { useProjectQuestionnaire } from '../../hooks/use-project-questionnaire/use-project-questionnaire';
@@ -88,7 +88,7 @@ export const PROJECT_REVIEW_TEXTS = {
   statusLabels: { passed: 'Atendido', warning: 'Pendente', failed: 'Pendente' },
   error: 'Não foi possível executar a verificação.',
   errorDescription: 'Adicione o texto das seções na etapa Projeto de pesquisa e execute novamente.',
-} satisfies ProjectReviewProps['texts'];
+};
 
 type ProjectStepHooks = {
   start: ReturnType<typeof useProjectStart>;
@@ -113,6 +113,7 @@ type ProjectStepNavigation = {
 
 export type ProjectStepView = {
   content: ReactNode;
+  description?: string;
   navigation?: ProjectStepNavigation;
 };
 
@@ -258,17 +259,18 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
   },
   review: {
     label: 'Revisão',
-    description: PROJECT_DESCRIPTION,
+    title: PROJECT_REVIEW_TEXTS.title,
+    description: PROJECT_REVIEW_TEXTS.description,
     navigationMode: 'standard',
     unframed: true,
     render: ({ project, stages }) => ({
+      description: stages.review.props.onReviewQuestionnaire
+        ? 'Confira o formulário FIAR e o projeto de pesquisa antes de avançar para a engenharia de dados.'
+        : PROJECT_REVIEW_TEXTS.description,
       content: createElement(ProjectReview, {
         ...stages.review.props,
         texts: {
           ...PROJECT_REVIEW_TEXTS,
-          description: stages.review.props.onReviewQuestionnaire
-            ? 'Confira o formulário FIAR e o projeto de pesquisa antes de avançar para a engenharia de dados.'
-            : PROJECT_REVIEW_TEXTS.description,
           run: {
             idle: PROJECT_REVIEW_TEXTS.run,
             pending: 'Executando lista...',

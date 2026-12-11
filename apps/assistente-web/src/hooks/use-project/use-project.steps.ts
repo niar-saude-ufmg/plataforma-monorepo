@@ -1,4 +1,4 @@
-import type { ProjectContext, ProjectNavigation, ProjectNavigationOptions } from './use-project.types';
+import type { ProjectContext, ProjectNavigation, ProjectNavigationOptions, ProjectStep } from './use-project.types';
 
 export function createProjectNavigation<TItem>(
   project: Pick<ProjectContext, 'readOnly' | 'saving' | 'onSaveDraft' | 'onError' | 'onNavigateToProjects' | 'onActivateStep' | 'steps' | 'activeStep'>,

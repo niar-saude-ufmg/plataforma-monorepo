@@ -77,7 +77,8 @@ export function Project() {
   };
 
   const loading = Boolean(id)
-    ? (!session && loadOperation.status !== 'failed') || loadOperation.status === 'pending' || questionnaireOperation.status === 'pending'
+    ? (!session && loadOperation.status !== 'failed') || loadOperation.status === 'pending'
+      || (questionnaireOperation.status !== 'succeeded' && questionnaireOperation.status !== 'failed')
     : !session && questionnaireOperation.status === 'pending';
   const saving = saveOperation.status === 'pending' || createOperation.status === 'pending';
   const apiError = saveOperation.error ?? createOperation.error ?? loadOperation.error ?? questionnaireOperation.error;
@@ -103,7 +104,7 @@ export function Project() {
   return <div className="assistant-next-page assistant-next-page--project">
     <PageIntro
       title={stepConfig.title ?? (project.session ? project.title || 'Projeto' : 'Novo projeto')}
-      description={stepConfig.description}
+      description={activeStepView.description ?? stepConfig.description}
     />
     <div className="assistant-next-project-stepper">
       <Stepper
@@ -111,7 +112,10 @@ export function Project() {
         aria-label="Etapas do projeto"
         activeStep={project.activeStep}
         steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: project.loading || project.saving }))}
-        onStepChange={(index) => { const step = steps[index]; if (step) void project.goToStep(step.key); }}
+        onStepChange={(index) => {
+          const step = steps[index];
+          if (step) project.onActivateStep(step.key);
+        }}
       />
     </div>
     {project.error && <Alert

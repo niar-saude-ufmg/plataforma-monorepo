@@ -11,7 +11,7 @@
   }
 
   &__title {
-    @include typography.typography-subtitle;
+    @include typography.typography-title;
     margin: 0;
     color: var(--niar-colors-brand-deep);
   }

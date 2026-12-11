@@ -29,7 +29,7 @@ export function useProject({
   const initializedSession = useRef<number | null>(null);
 
   useEffect(() => {
-    if (initializedSession.current === session?.id || !session) return;
+    if (loading || initializedSession.current === session?.id || !session) return;
     // Uma sessão criada a partir desta tela já possui edição local; preservá-la.
     if (id) {
       setTitle(session.title);
@@ -37,7 +37,7 @@ export function useProject({
       if (savedStep) setActiveStepKey(savedStep.key);
     }
     initializedSession.current = session.id;
-  }, [session?.id, id]);
+  }, [session?.id, id, loading]);
 
   const activeStep = Math.max(0, steps.findIndex(({ key }) => key === activeStepKey));
   const currentStep = steps[activeStep];
