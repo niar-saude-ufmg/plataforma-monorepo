@@ -77,7 +77,8 @@ export function useProject({
     if (previous) void goToStep(previous.key);
   };
   const createNavigation = <TItem,>(options: ProjectNavigationOptions<TItem>) => {
-    draftProviders.current.set(options.step, () => options.getDraft(options.items[options.activeIndex]));
+    const getDraft = options.getDraft;
+    if (getDraft) draftProviders.current.set(options.step, () => getDraft(options.items[options.activeIndex]));
     return createProjectNavigation({
       readOnly, saving,
       steps,

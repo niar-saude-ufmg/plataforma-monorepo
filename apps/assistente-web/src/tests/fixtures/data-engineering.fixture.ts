@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@niar/ui';
-import type { ScriptValidationResult } from './DataEngineering.types';
+import type { EngineeringTable, ScriptValidationResult } from '../../components/DataEngineering/DataEngineering.types';
 
 
 export const syntheticDataNotice = 'Os conjuntos disponíveis usam dados sintéticos de demonstração. Apenas o esquema (tabelas e colunas) está disponível; as amostras são fictícias e servem apenas como referência.';
@@ -7,12 +7,7 @@ export const datasets = [
   { id: 'hospital', name: 'Conjunto de Saúde de Exemplo', description: 'Dados sintéticos de pacientes e atendimentos para explorar o esquema e planejar a análise.' },
   { id: 'primary', name: 'Oncologia BH (SUS)', description: 'Dados sintéticos de atendimentos oncológicos para explorar o esquema e planejar a análise.' },
 ];
-export type DemoTable = {
-  name: string; description: string;
-  columns: Array<{ name: string; type: string; key: string; description: string }>;
-  samples: Array<Record<string, string | number>>;
-};
-export const schemas: Record<string, DemoTable[]> = {
+export const schemas: Record<string, EngineeringTable[]> = {
   hospital: [
     { name: 'patients', description: 'Dados demográficos sintéticos', columns: [
       { name: 'patient_id', type: 'integer', key: 'PK · NOT NULL', description: 'Identificador do paciente' },
@@ -58,9 +53,6 @@ def main():
 if __name__ == "__main__":
     main()
 `;
-export const formatVersionDate = (value: string) => new Date(value).toLocaleString('pt-BR', {
-  day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-});
 export const validationFixtures: Record<'success' | 'failure', ScriptValidationResult> = {
   success: { syntax_ok: true, safety_ok: true, lint_ok: true, valid: true, issues: [] },
   failure: { syntax_ok: true, safety_ok: false, lint_ok: false, valid: false, issues: ['Exemplo: operação não permitida no ambiente seguro.', 'Exemplo: revisar nomes e imports não utilizados.'] },

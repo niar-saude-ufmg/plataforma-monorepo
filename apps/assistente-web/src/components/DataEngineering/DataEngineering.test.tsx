@@ -2,7 +2,9 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { NiarProvider } from '@niar/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { DATA_ENGINEERING_TEXTS } from '../../pages/Project/Project.steps';
+import { DATA_ENGINEERING_PRESENTATION, DATA_ENGINEERING_TEXTS, getProjectSteps } from '../../pages/Project/Project.steps';
+import { useProject } from '../../hooks/use-project/use-project';
+import { projectSession } from '../../tests/fixtures/project-api.fixture';
 import { useProjectDataEngineering, type ProjectDataEngineeringOptions } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
 import { DataEngineering } from './DataEngineering';
 
@@ -12,11 +14,22 @@ function Harness({ includeForm, options, onExit, onTrack }: {
   onExit: () => void;
   onTrack: () => void;
 }) {
-  const controller = useProjectDataEngineering(options);
+  const project = useProject({
+    steps: getProjectSteps(includeForm), session: null, loading: false, saving: false,
+    canRetry: false, onRetry: vi.fn(), onNavigateToProjects: onExit,
+    onSaveDraft: vi.fn().mockResolvedValue(projectSession()),
+  });
+  const controller = useProjectDataEngineering({ project, ...options });
   return <DataEngineering
     props={controller.props}
     navigation={controller.navigation}
     texts={DATA_ENGINEERING_TEXTS}
+    stepLabels={DATA_ENGINEERING_PRESENTATION.stepLabels}
+    formatVersionDate={DATA_ENGINEERING_PRESENTATION.formatVersionDate}
+    notice={controller.props.notice ? DATA_ENGINEERING_PRESENTATION.notices[controller.props.notice.kind](controller.props.notice.version) : ''}
+    actionLabels={controller.navigation.activeStep === 5 ? {
+      back: 'Voltar', next: controller.props.submission === 'sending' ? 'Enviando...' : controller.props.submission === 'error' ? 'Tentar novamente' : 'Enviar para avaliação',
+    } : DATA_ENGINEERING_PRESENTATION.actions[controller.navigation.activeStep]}
     includeForm={includeForm}
     onExit={onExit}
     onTrack={onTrack}
@@ -27,7 +40,7 @@ const setup = (includeForm = false, options: ProjectDataEngineeringOptions = {})
   const onExit = vi.fn();
   const onTrack = vi.fn();
   render(<NiarProvider><Harness includeForm={includeForm} options={options} onExit={onExit} onTrack={onTrack} /></NiarProvider>);
-  return { user: userEvent.setup(), onExit, onTrack };
+  return { user: userEvent.setup({ delay: null }), onExit, onTrack };
 };
 const go = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(screen.queryByRole('tab', { name }) ?? screen.getByRole('button', { name }));

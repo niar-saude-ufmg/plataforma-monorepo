@@ -10,7 +10,7 @@ export function createProjectNavigation<TItem>(
   const next = items[activeIndex + 1];
 
   const savePosition = async (index: number, destination: ProjectStep = step) => {
-    if (project.readOnly) return;
+    if (project.readOnly || !getDraft) return;
     const item = items[index];
     await project.onSaveDraft(destination, getDraft(item));
   };

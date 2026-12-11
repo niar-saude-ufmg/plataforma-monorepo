@@ -109,6 +109,7 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
     catalogNotice: 'Os dados exibidos nesta etapa são sintéticos e servem apenas para demonstração.',
     empty: 'Selecione um conjunto para explorar suas tabelas. Você pode continuar mesmo sem seleção nesta prévia.',
     structure: 'Estrutura', preview: (count) => `Prévia · ${count} linhas sintéticas`, select: 'Selecionar tabelas e atributos para o planejamento',
+    structureLabel: (name) => `Estrutura de ${name}`, samplesLabel: (name) => `Amostras sintéticas de ${name}`,
     useTable: (name) => `Usar tabela ${name}`, useColumn: (table, column) => `Usar ${table}.${column}`,
     columns: { name: 'Coluna', type: 'Tipo', key: 'Chaves', description: 'Descrição' },
   },
@@ -157,16 +158,39 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
     futureVersion: 'Na integração futura, a primeira versão do projeto será criada ao enviar para avaliação.', validationRule: 'O script precisa estar validado e não pode criar ou alterar a estrutura do banco de dados, como em comandos CREATE TABLE. Nesta prévia, a navegação e o envio simulado permanecem liberados.',
     idleHint: 'A edição será liberada quando houver uma solicitação de alterações. Nesta prévia, nenhum envio real ocorre.', sendingHint: 'Aguarde a confirmação antes de sair.', errorHint: 'Consulte o estado do projeto antes de tentar novamente em um envio real.', sentHint: 'Nenhum documento foi enviado nem avaliação criada nesta prévia.',
     sending: 'Enviando projeto', error: 'Não foi possível concluir o envio simulado. Seu rascunho foi preservado.', sent: 'Projeto enviado para avaliação na simulação. Acompanhe em Meus projetos na Plataforma.',
+    sendingDescription: (includeForm) => `Enviando projeto${includeForm ? ', formulário FIAR' : ''} e script na simulação.`,
     idle: 'Após enviar, acompanhe a avaliação em Meus projetos na Plataforma.', review: 'Revisar script', submit: 'Enviar para avaliação', exit: 'Sair', track: 'Acompanhar na Plataforma',
   },
   dialogs: {
     generateTitle: 'Gerar outro script?', replanTitle: 'Replanejar engenharia de dados?', restoreTitle: 'Restaurar uma versão salva?',
+    versionLabel: (version) => `v${version}`,
     generateConfirm: 'Gerar novamente', replanConfirm: 'Replanejar', restoreConfirm: 'Restaurar versão', cancel: 'Cancelar',
     generateBody: 'Nesta prévia, outro script de exemplo substituirá o código em edição, sem chamadas de IA.', generateHint: 'Para guardar uma cópia do código atual, cancele e use Salvar esta versão.',
     replanBody: 'O script em edição, a validação e a conversa de planejamento serão apagados.', replanHint: 'Você voltará ao Planejamento. O conjunto, o projeto, o formulário FIAR e as versões locais já salvas serão preservados.',
     restoreBody: 'A cópia escolhida substituirá o script, a validação e a conversa do rascunho atual. As versões locais já salvas serão preservadas.', restoreLabel: 'Versão salva', savedAt: (date) => `Salva em ${date}`,
   },
   navigation: { back: 'Voltar', backToScript: 'Voltar ao script', continue: 'Continuar', validate: 'Validar script', goToSubmission: 'Ir para submissão', sending: 'Enviando...', retry: 'Tentar novamente', submit: 'Enviar para avaliação', saveAndExit: 'Salvar e sair' },
+};
+
+export const DATA_ENGINEERING_PRESENTATION = {
+  formatVersionDate: (value: string) => new Date(value).toLocaleString('pt-BR', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }),
+  stepLabels: ['Selecionar conjunto', 'Explorar dados', 'Planejamento', 'Script', 'Validação', 'Submissão'],
+  notices: {
+    saved: (version?: number) => `Versão ${version} salva localmente.`,
+    restored: (version?: number) => `Versão ${version} restaurada. Histórico preservado.`,
+    generated: () => 'Script de exemplo gerado localmente.',
+    replanned: () => 'Planejamento reiniciado. Conjunto e histórico preservados.',
+  },
+  actions: [
+    { back: 'Voltar', next: 'Continuar' },
+    { back: 'Voltar', next: 'Continuar' },
+    { back: 'Voltar', next: 'Continuar' },
+    { back: 'Voltar', next: 'Validar script' },
+    { back: 'Voltar ao script', next: 'Ir para submissão' },
+    { back: 'Voltar', next: 'Enviar para avaliação' },
+  ],
 };
 
 type ProjectStepHooks = {
@@ -380,9 +404,19 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
         props: stages.dataEngineering.props,
         navigation: stages.dataEngineering.navigation,
         texts: DATA_ENGINEERING_TEXTS,
+        stepLabels: DATA_ENGINEERING_PRESENTATION.stepLabels,
+        formatVersionDate: DATA_ENGINEERING_PRESENTATION.formatVersionDate,
+        notice: stages.dataEngineering.props.notice
+          ? DATA_ENGINEERING_PRESENTATION.notices[stages.dataEngineering.props.notice.kind](stages.dataEngineering.props.notice.version) : '',
+        actionLabels: {
+          ...DATA_ENGINEERING_PRESENTATION.actions[stages.dataEngineering.navigation.activeStep],
+          ...(stages.dataEngineering.navigation.activeStep === 5 ? {
+            next: stages.dataEngineering.props.submission === 'sending' ? DATA_ENGINEERING_TEXTS.navigation.sending
+              : stages.dataEngineering.props.submission === 'error' ? DATA_ENGINEERING_TEXTS.navigation.retry : DATA_ENGINEERING_TEXTS.navigation.submit,
+          } : {}),
+        },
         includeForm: includeQuestionnaire,
         projectTitle: project.title,
-        onBack: project.goBack,
         onExit: project.onNavigateToProjects,
         onTrack: onNavigateToPlatform,
       }),
@@ -410,7 +444,7 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
     } : null,
     values: writing.props.preview.values,
   });
-  const dataEngineering = useProjectDataEngineering();
+  const dataEngineering = useProjectDataEngineering({ project });
   const stages: ProjectStepHooks = { start, questionnaire: questionnaireStage, writing, review, dataEngineering };
   const context = { project, stages, includeQuestionnaire, onNavigateToPlatform: options.onNavigateToPlatform };
 

@@ -1,4 +1,3 @@
-import type { DemoTable } from './DataEngineering.fixtures';
 import type { CleaningVersion } from '../../types/assistant.types';
 import type { ChatMessage } from '@niar/ui';
 import type { ProjectDataEngineeringController } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
@@ -10,6 +9,12 @@ export type ScriptValidationResult = {
 };
 export type LocalVersion = Omit<CleaningVersion, 'validation_result'> & { validation_result: ScriptValidationResult | null };
 export type EngineeringDataset = { id: string; name: string; description: string };
+export type EngineeringTable = {
+  name: string;
+  description: string;
+  columns: Array<{ name: string; type: string; key: string; description: string }>;
+  samples: Array<Record<string, string | number>>;
+};
 
 export type DataEngineeringTexts = {
   navigationTitle: string;
@@ -130,6 +135,7 @@ export type DataEngineeringTexts = {
     replanHint: string;
     restoreBody: string;
     restoreLabel: string;
+    versionLabel: (version: number) => string;
     savedAt: (date: string) => string;
   };
   navigation: {
@@ -156,7 +162,7 @@ export type DatasetSelectionProps = {
 
 export type DatasetExplorationProps = {
   datasetName?: string;
-  tables: DemoTable[];
+  tables: EngineeringTable[];
   selected: string[];
   onChange: (selected: string[]) => void;
   texts: DataEngineeringTexts['exploration'];
@@ -206,11 +212,11 @@ export type ProjectSubmissionProps = {
 };
 
 export type DataEngineeringProps = {
+  formatVersionDate: (value: string) => string;
   props: ProjectDataEngineeringController['props'];
   navigation: ProjectDataEngineeringController['navigation'];
   includeForm?: boolean;
   projectTitle?: string;
-  onBack?: () => void;
   onExit?: () => void;
   onTrack?: () => void;
   texts: DataEngineeringTexts;

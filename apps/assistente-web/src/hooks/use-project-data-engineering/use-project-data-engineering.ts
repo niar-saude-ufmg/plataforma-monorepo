@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ChatMessage } from '@niar/ui';
-import { datasets, schemas, exampleScript, formatVersionDate, getPlanningMessageFixture, validationFixtures } from '../../components/DataEngineering/DataEngineering.fixtures';
+import { datasets, schemas, exampleScript, getPlanningMessageFixture, validationFixtures } from '../../tests/fixtures/data-engineering.fixture';
 import type { CatalogState, LocalVersion, ScriptValidationResult } from '../../components/DataEngineering/DataEngineering.types';
 import type { SubmissionStatus } from '../../components/DataEngineering/ProjectSubmission.types';
 import { DATA_ENGINEERING_STEPS } from './use-project-data-engineering.steps';
@@ -19,17 +19,18 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
   const panelId = useId();
   const [step, setStep] = useState(0);
   const previousStep = useRef(step);
+  const validateOnAdvance = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const [dataset, setDataset] = useState('');
   const [catalog, setCatalog] = useState<CatalogState>(options.initialCatalog ?? 'ready');
   const [attributes, setAttributes] = useState<string[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [chatFail, setChatFail] = useState(options.initialChatFail ?? false);
+  const chatFail = options.initialChatFail ?? false;
   const [chatError, setChatError] = useState('');
   const [script, setScript] = useState('');
   const [validation, setValidation] = useState<ScriptValidationResult | null>(null);
   const [validatedScript, setValidatedScript] = useState<string | null>(null);
-  const [validationScenario, setValidationScenario] = useState<'success' | 'failure'>(options.initialValidationScenario ?? 'success');
+  const validationScenario = options.initialValidationScenario ?? 'success';
   const [validating, setValidating] = useState(false);
   const [versions, setVersions] = useState<LocalVersion[]>([]);
   const [referenceId, setReferenceId] = useState<number | null>(null);
@@ -39,7 +40,7 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'saved' | 'restored' | 'generated' | 'replanned'; version?: number } | null>(null);
   const [submission, setSubmission] = useState<SubmissionStatus>('idle');
-  const [submissionFail, setSubmissionFail] = useState(options.initialSubmissionFail ?? false);
+  const submissionFail = options.initialSubmissionFail ?? false;
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -156,8 +157,11 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
     step: 'data_engineering',
     items: DATA_ENGINEERING_STEPS,
     activeIndex: step,
-    getDraft: () => ({}),
-    onSelect: setStep,
+    // O provedor de rascunho será adicionado na integração; a simulação não persiste artefatos.
+    onSelect: (index) => {
+      setStep(index);
+      if (validateOnAdvance.current && index === 4) validate();
+    },
     previousStep: 'review',
     nextStep: 'data_engineering',
   });
@@ -172,8 +176,12 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
       if (locked) return;
       if (step === 5) submit();
       else {
-        await stepNavigation.onSelectStep(step + 1);
-        if (step === 3) validate();
+        validateOnAdvance.current = step === 3;
+        try {
+          await stepNavigation.onSelectStep(step + 1);
+        } finally {
+          validateOnAdvance.current = false;
+        }
       }
     },
   };
@@ -184,14 +192,11 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
     tables: schemas[dataset] ?? [],
     dataset,
     catalog,
-    setCatalog,
     selectDataset,
     attributes,
     setAttributes,
     messages,
     setMessages,
-    chatFail,
-    setChatFail,
     chatError,
     setChatError,
     sendPlanningMessage,
@@ -200,8 +205,6 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
     validation,
     stale,
     currentValidation,
-    validationScenario,
-    setValidationScenario,
     validating,
     versions,
     reference,
@@ -212,20 +215,14 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
     restoreTarget,
     scriptStatus,
     dialog,
-    setDialog,
     busy,
     locked,
     notice,
-    setNotice,
     submission,
-    submissionFail,
-    setSubmissionFail,
     saveVersion,
     openRestore,
     confirm,
     validate,
-    submit,
-    formatVersionDate,
     onRetryCatalog: () => setCatalog('ready'),
     onGenerate: () => setDialog('generate'),
     onReplan: () => setDialog('replan'),
