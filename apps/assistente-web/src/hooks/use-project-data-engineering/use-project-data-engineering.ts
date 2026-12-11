@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ChatMessage } from '@niar/ui';
-import { exampleScript, formatVersionDate, validationFixtures, type CatalogState, type LocalVersion, type ScriptValidationResult } from '../../components/DataEngineering/fixtures';
+import { datasets, schemas, exampleScript, formatVersionDate, getPlanningMessageFixture, validationFixtures } from '../../components/DataEngineering/DataEngineering.fixtures';
+import type { CatalogState, LocalVersion, ScriptValidationResult } from '../../components/DataEngineering/DataEngineering.types';
 import type { SubmissionStatus } from '../../components/DataEngineering/ProjectSubmission.types';
 import { DATA_ENGINEERING_STEPS } from './use-project-data-engineering.steps';
-import type { ProjectStageResult } from '../use-project/use-project.types';
+import type { ProjectContext, ProjectStageResult } from '../use-project/use-project.types';
 
 export type DataEngineeringDialog = 'generate' | 'replan' | 'restore' | null;
 
@@ -14,7 +15,7 @@ export type ProjectDataEngineeringOptions = {
   initialSubmissionFail?: boolean;
 };
 
-export function useProjectDataEngineering(options: ProjectDataEngineeringOptions = {}) {
+export function useProjectDataEngineering({ project, ...options }: ProjectDataEngineeringOptions & { project: ProjectContext }) {
   const panelId = useId();
   const [step, setStep] = useState(0);
   const previousStep = useRef(step);
@@ -36,7 +37,7 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
   const [scriptStatus, setScriptStatus] = useState<'draft' | 'saved' | 'restored'>('draft');
   const [dialog, setDialog] = useState<DataEngineeringDialog>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ kind: 'saved' | 'restored' | 'generated' | 'replanned'; version?: number } | null>(null);
   const [submission, setSubmission] = useState<SubmissionStatus>('idle');
   const [submissionFail, setSubmissionFail] = useState(options.initialSubmissionFail ?? false);
 
@@ -51,7 +52,7 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
   }, [panelId, step]);
 
   const reference = versions.find(({ id }) => id === referenceId);
-  const locked = busy || validating || submission === 'sending';
+  const locked = project.saving || busy || validating || submission === 'sending';
   const stale = validation !== null && validatedScript !== script;
   const currentValidation = validatedScript === script ? validation : null;
   const messageSnapshot = messages.map(({ role, content }) => ({ role, content }));
@@ -82,7 +83,7 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
       id: number,
       session_id: 0,
       version_number: number,
-      label: number === 1 ? 'Planejamento inicial' : 'Ajustes da engenharia',
+      label: '',
       script_content: script,
       validation_result: currentValidation,
       messages_snapshot: messageSnapshot,
@@ -93,7 +94,7 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
     setReferenceId(number);
     setTarget(String(number));
     setScriptStatus('saved');
-    setNotice(`Versão ${number} salva localmente.`);
+    setNotice({ kind: 'saved', version: number });
   }, [currentValidation, messageSnapshot, script, versions.length]);
   const confirm = useCallback(() => {
     setBusy(true);
@@ -107,7 +108,7 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
           setMessages(version.messages_snapshot.map((message, index) => ({ ...message, id: `restored-${version.id}-${index}` })));
           setReferenceId(version.id);
           setScriptStatus('restored');
-          setNotice(`Versão ${version.version_number} restaurada. Histórico preservado.`);
+          setNotice({ kind: 'restored', version: version.version_number });
         }
       } else {
         setValidation(null);
@@ -115,7 +116,7 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
         if (dialog === 'generate') {
           setScript(exampleScript);
           setScriptStatus('draft');
-          setNotice('Script de exemplo gerado localmente.');
+          setNotice({ kind: 'generated' });
         }
         if (dialog === 'replan') {
           setScript('');
@@ -124,7 +125,7 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
           setReferenceId(null);
           setScriptStatus('draft');
           setStep(2);
-          setNotice('Planejamento reiniciado. Conjunto e histórico preservados.');
+          setNotice({ kind: 'replanned' });
         }
       }
       resetSubmission();
@@ -148,16 +149,39 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
   }, [submission, submissionFail]);
   const sendPlanningMessage = useCallback(async (): Promise<ChatMessage> => {
     setChatError('');
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    if (chatFail) throw new Error('Falha simulada no planejamento. Tente enviar novamente.');
-    return {
-      id: `demo-${Date.now()}`,
-      role: 'assistant',
-      content: 'Exemplo de planejamento: podemos unir patients e encounters por patient_id, selecionar os diagnósticos e revisar os registros duplicados. Você quer manter uma linha por paciente ou uma linha por atendimento?',
-    };
+    return getPlanningMessageFixture(chatFail);
   }, [chatFail]);
 
+  const stepNavigation = project.createNavigation({
+    step: 'data_engineering',
+    items: DATA_ENGINEERING_STEPS,
+    activeIndex: step,
+    getDraft: () => ({}),
+    onSelect: setStep,
+    previousStep: 'review',
+    nextStep: 'data_engineering',
+  });
+  const navigation = {
+    ...stepNavigation,
+    panelId,
+    activeStep: step,
+    onStepChange: (index: number) => { if (!locked) void stepNavigation.onSelectStep(index); },
+    goToStep: (index: number) => { if (!locked) void stepNavigation.onSelectStep(index); },
+    onBack: () => { if (!locked) stepNavigation.onBack(); },
+    onNext: async () => {
+      if (locked) return;
+      if (step === 5) submit();
+      else {
+        await stepNavigation.onSelectStep(step + 1);
+        if (step === 3) validate();
+      }
+    },
+  };
+
   const props = {
+    datasets,
+    datasetName: datasets.find(({ id }) => id === dataset)?.name,
+    tables: schemas[dataset] ?? [],
     dataset,
     catalog,
     setCatalog,
@@ -202,14 +226,12 @@ export function useProjectDataEngineering(options: ProjectDataEngineeringOptions
     validate,
     submit,
     formatVersionDate,
-  };
-  const navigation = {
-      steps: DATA_ENGINEERING_STEPS,
-      panelId,
-      activeStep: step,
-      onStepChange: setStep,
-      goToStep: setStep,
-      goBack: () => setStep((current) => Math.max(0, current - 1)),
+    onRetryCatalog: () => setCatalog('ready'),
+    onGenerate: () => setDialog('generate'),
+    onReplan: () => setDialog('replan'),
+    onReviewScript: () => navigation.goToStep(3),
+    onCloseDialog: () => { if (!busy) setDialog(null); },
+    onCloseNotice: () => setNotice(null),
   };
   return { props, navigation } satisfies ProjectStageResult<typeof props, typeof navigation>;
 }

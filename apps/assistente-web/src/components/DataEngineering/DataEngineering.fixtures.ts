@@ -1,13 +1,13 @@
-import type { CleaningVersion } from '../../types/assistant.types';
+import type { ChatMessage } from '@niar/ui';
+import type { ScriptValidationResult } from './DataEngineering.types';
 
-export type CatalogState = 'ready' | 'loading' | 'empty' | 'error';
 
 export const syntheticDataNotice = 'Os conjuntos disponíveis usam dados sintéticos de demonstração. Apenas o esquema (tabelas e colunas) está disponível; as amostras são fictícias e servem apenas como referência.';
 export const datasets = [
   { id: 'hospital', name: 'Conjunto de Saúde de Exemplo', description: 'Dados sintéticos de pacientes e atendimentos para explorar o esquema e planejar a análise.' },
   { id: 'primary', name: 'Oncologia BH (SUS)', description: 'Dados sintéticos de atendimentos oncológicos para explorar o esquema e planejar a análise.' },
 ];
-type DemoTable = {
+export type DemoTable = {
   name: string; description: string;
   columns: Array<{ name: string; type: string; key: string; description: string }>;
   samples: Array<Record<string, string | number>>;
@@ -61,11 +61,16 @@ if __name__ == "__main__":
 export const formatVersionDate = (value: string) => new Date(value).toLocaleString('pt-BR', {
   day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
 });
-export type ScriptValidationResult = {
-  syntax_ok: boolean; safety_ok: boolean; lint_ok: boolean; valid: boolean; issues: string[];
-};
 export const validationFixtures: Record<'success' | 'failure', ScriptValidationResult> = {
   success: { syntax_ok: true, safety_ok: true, lint_ok: true, valid: true, issues: [] },
   failure: { syntax_ok: true, safety_ok: false, lint_ok: false, valid: false, issues: ['Exemplo: operação não permitida no ambiente seguro.', 'Exemplo: revisar nomes e imports não utilizados.'] },
 };
-export type LocalVersion = Omit<CleaningVersion, 'validation_result'> & { validation_result: ScriptValidationResult | null };
+export async function getPlanningMessageFixture(fail: boolean): Promise<ChatMessage> {
+  await new Promise((resolve) => setTimeout(resolve, 650));
+  if (fail) throw new Error('Falha simulada no planejamento. Tente enviar novamente.');
+  return {
+    id: `demo-${Date.now()}`,
+    role: 'assistant',
+    content: 'Exemplo de planejamento: podemos unir patients e encounters por patient_id, selecionar os diagnósticos e revisar os registros duplicados. Você quer manter uma linha por paciente ou uma linha por atendimento?',
+  };
+}

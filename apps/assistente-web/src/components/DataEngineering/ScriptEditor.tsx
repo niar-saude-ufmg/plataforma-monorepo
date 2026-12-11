@@ -1,7 +1,6 @@
 import { Alert, Button, Textarea } from '@niar/ui';
-import { formatVersionDate } from './fixtures';
 import type { ScriptEditorProps } from './DataEngineering.types';
-export function ScriptEditor({ script, onChange, status, versions, reference, changed, canRestore, onGenerate, onSave, onReplan, onRestore, texts }: ScriptEditorProps) {
+export function ScriptEditor({ script, onChange, status, versions, reference, changed, canRestore, onGenerate, onSave, onReplan, onRestore, formatVersionDate, texts }: ScriptEditorProps) {
   return <div className="data-engineering__stack">
     <h2>{texts.title}</h2>
     <p>{texts.description}</p>

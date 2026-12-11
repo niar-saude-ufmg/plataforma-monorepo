@@ -22,7 +22,7 @@ export function ProjectSubmission({ includeForm, projectTitle, validated, status
     <p>{texts.validationRule}</p>
     {!sent && <div><Button variant="outlined" onClick={onReview} disabled={status === 'sending'}>{texts.review}</Button></div>}
     {status === 'idle' && <Alert severity="info">{texts.idle}<br />{texts.idleHint}</Alert>}
-    {status === 'sending' && <Alert severity="info" role="status">{texts.sending}{includeForm ? ', formulário FIAR' : ''} e script na simulação. {texts.sendingHint}</Alert>}
+    {status === 'sending' && <Alert severity="info" role="status">{texts.sendingDescription(includeForm)} {texts.sendingHint}</Alert>}
     {status === 'error' && <Alert severity="error">{texts.error}<br />{texts.errorHint}</Alert>}
     {sent && <Alert severity="success">{texts.sent}<br />{texts.sentHint}</Alert>}
   </div>;

@@ -1,7 +1,15 @@
-import type { CatalogState, LocalVersion, ScriptValidationResult } from './fixtures';
+import type { DemoTable } from './DataEngineering.fixtures';
+import type { CleaningVersion } from '../../types/assistant.types';
 import type { ChatMessage } from '@niar/ui';
 import type { ProjectDataEngineeringController } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
 import type { SubmissionStatus } from './ProjectSubmission.types';
+
+export type CatalogState = 'ready' | 'loading' | 'empty' | 'error';
+export type ScriptValidationResult = {
+  syntax_ok: boolean; safety_ok: boolean; lint_ok: boolean; valid: boolean; issues: string[];
+};
+export type LocalVersion = Omit<CleaningVersion, 'validation_result'> & { validation_result: ScriptValidationResult | null };
+export type EngineeringDataset = { id: string; name: string; description: string };
 
 export type DataEngineeringTexts = {
   navigationTitle: string;
@@ -22,6 +30,8 @@ export type DataEngineeringTexts = {
     catalogNotice: string;
     empty: string;
     structure: string;
+    structureLabel: (name: string) => string;
+    samplesLabel: (name: string) => string;
     preview: (count: number) => string;
     select: string;
     useTable: (name: string) => string;
@@ -97,6 +107,7 @@ export type DataEngineeringTexts = {
     errorHint: string;
     sentHint: string;
     sending: string;
+    sendingDescription: (includeForm: boolean) => string;
     error: string;
     sent: string;
     idle: string;
@@ -135,6 +146,7 @@ export type DataEngineeringTexts = {
 };
 
 export type DatasetSelectionProps = {
+  datasets: EngineeringDataset[];
   selected: string;
   onSelect: (id: string) => void;
   state: CatalogState;
@@ -143,14 +155,15 @@ export type DatasetSelectionProps = {
 };
 
 export type DatasetExplorationProps = {
-  dataset: string;
+  datasetName?: string;
+  tables: DemoTable[];
   selected: string[];
   onChange: (selected: string[]) => void;
   texts: DataEngineeringTexts['exploration'];
 };
 
 export type DataPlanningProps = {
-  dataset: string;
+  datasetName?: string;
   messages: ChatMessage[];
   onMessagesChange: (messages: ChatMessage[]) => void;
   error: string;
@@ -160,6 +173,7 @@ export type DataPlanningProps = {
 };
 
 export type ScriptEditorProps = {
+  formatVersionDate: (value: string) => string;
   script: string;
   onChange: (script: string) => void;
   status: 'draft' | 'saved' | 'restored';
@@ -200,4 +214,7 @@ export type DataEngineeringProps = {
   onExit?: () => void;
   onTrack?: () => void;
   texts: DataEngineeringTexts;
+  stepLabels: readonly string[];
+  notice: string;
+  actionLabels: { back: string; next: string };
 };
