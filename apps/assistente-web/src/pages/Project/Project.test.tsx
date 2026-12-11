@@ -74,6 +74,8 @@ describe('Salvamento comum do projeto', () => {
     expect(api.fetcher.mock.calls.filter(([url, options]) => url.endsWith('/projects') && options?.method === 'POST')).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     await userEvent.type(await screen.findByRole('textbox', { name: 'Escreva ou edite esta seção' }), 'Texto da pesquisa');
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima seção' }));
+    await waitFor(() => expect(store.getState().projects.selected?.section_data.background).toBe('Texto da pesquisa'));
     await chooseStep('Revisão');
     expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
     expect(store.getState().projects.selected?.section_data.background).toBe('Texto da pesquisa');
