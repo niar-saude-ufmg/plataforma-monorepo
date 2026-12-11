@@ -1,56 +1,14 @@
 import { useId } from 'react';
-import { type ProjectQuestionnaireResponse, type QuestionnaireDraftAnswersInput, type QuestionnaireItem, type QuestionnaireSection as SectionDefinition } from '@niar/contracts';
 import { getQuestionnaireOccurrenceLabels, QuestionnaireInformation, QuestionnaireSection } from '@niar/shared';
 import { Alert, Card, PageIntro, Stepper } from '@niar/ui';
 import { AssistantStepLayout } from '../../layouts/AssistantStepLayout/AssistantStepLayout';
 import { StepNavigation } from '../StepNavigation';
+import type { ProjectQuestionnaireProps, ProjectQuestionnaireTexts, QuestionnaireReferenceOverviewProps } from './ProjectQuestionnaire.types';
 import './ProjectQuestionnaire.scss';
-
-type QuestionnaireNavigationViewItem = {
-  section: SectionDefinition;
-  item?: QuestionnaireItem;
-  label: string;
-  description?: string;
-  completed: boolean;
-  sourceName?: string;
-};
-
-export type ProjectQuestionnaireTexts = {
-  version: (version: number) => string;
-  navigationTitle: string;
-  selectedTasks: string;
-  empty: string;
-  noTasks: (source: string) => string;
-  taskDescription: (count: number, source: string) => string;
-  taskHint: (source: string) => string;
-};
-
-export type ProjectQuestionnaireProps = {
-  texts: ProjectQuestionnaireTexts;
-  questionnaire: ProjectQuestionnaireResponse;
-  answers: QuestionnaireDraftAnswersInput;
-  navigationItems: QuestionnaireNavigationViewItem[];
-  activeIndex: number;
-  currentLabel: string;
-  nextLabel: string;
-  nextDescription: string;
-  readOnly?: boolean;
-  saving: boolean;
-  onChange: (answers: QuestionnaireDraftAnswersInput) => void;
-  onStepChange: (index: number) => void;
-  onBack: () => void;
-  onNext: () => void;
-  onExit: () => void;
-};
+export type { ProjectQuestionnaireProps, ProjectQuestionnaireTexts } from './ProjectQuestionnaire.types';
 
 /** Seção por referência abre com a lista das linhas aplicadas na tabela de origem. */
-function ReferenceOverview({ definition, section, answers, sourceName, texts }: {
-  definition: ProjectQuestionnaireResponse['definition_json'];
-  section: SectionDefinition;
-  answers: QuestionnaireDraftAnswersInput;
-  sourceName: string;
-  texts: ProjectQuestionnaireTexts;
-}) {
+function ReferenceOverview({ definition, section, answers, sourceName, texts }: QuestionnaireReferenceOverviewProps) {
   const labels = getQuestionnaireOccurrenceLabels(definition, answers.sections, section.id);
 
   return <>

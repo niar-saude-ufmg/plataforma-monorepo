@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ChatMessage } from '@niar/ui';
-import { datasets, exampleScript, formatVersionDate, validationFixtures, type CatalogState, type LocalVersion, type ScriptValidationResult } from '../../components/DataEngineering/fixtures';
-import type { SubmissionStatus } from '../../components/DataEngineering/ProjectSubmission';
+import { exampleScript, formatVersionDate, validationFixtures, type CatalogState, type LocalVersion, type ScriptValidationResult } from '../../components/DataEngineering/fixtures';
+import type { SubmissionStatus } from '../../components/DataEngineering/ProjectSubmission.types';
 import { DATA_ENGINEERING_STEPS } from './use-project-data-engineering.steps';
+import type { ProjectStageResult } from '../use-project/use-project.types';
 
 export type DataEngineeringDialog = 'generate' | 'replan' | 'restore' | null;
 
@@ -149,8 +150,7 @@ export function useProjectDataEngineering() {
     };
   }, [chatFail]);
 
-  return {
-    props: {
+  const props = {
     dataset,
     catalog,
     setCatalog,
@@ -195,16 +195,16 @@ export function useProjectDataEngineering() {
     validate,
     submit,
     formatVersionDate,
-    },
-    navigation: {
+  };
+  const navigation = {
       steps: DATA_ENGINEERING_STEPS,
       panelId,
       activeStep: step,
       onStepChange: setStep,
       goToStep: setStep,
       goBack: () => setStep((current) => Math.max(0, current - 1)),
-    },
   };
+  return { props, navigation } satisfies ProjectStageResult<typeof props, typeof navigation>;
 }
 
 export type ProjectDataEngineeringController = ReturnType<typeof useProjectDataEngineering>;
