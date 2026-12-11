@@ -56,15 +56,16 @@ export const PROJECT_START_TEXTS = {
   panelTitles: { blank: 'Projeto em branco', text: 'Importar texto', docx: 'Importar documento' },
   blankDescription: 'Crie um documento vazio e preencha as seções manualmente ou com o apoio do chat de cada seção, na etapa Projeto de pesquisa.',
   nextHint: '',
-  textDescription: 'Cole o texto completo do seu projeto. A importação está em demonstração; o conteúdo ainda não será processado.',
+  textDescription: 'Cole o texto completo do seu projeto para importar e organizar as seções.',
   textLabel: 'Texto completo do projeto',
-  importHint: 'Na etapa Projeto de pesquisa, você poderá revisar e editar o conteúdo de cada seção. A importação real será disponibilizada após a integração.',
-  docxDescription: 'Selecione um arquivo Word (.docx). Nesta demonstração, o arquivo fica apenas selecionado e não será enviado nem processado.',
-  selectedFile: 'arquivo selecionado, ainda não enviado',
+  importHint: 'Na etapa Projeto de pesquisa, você poderá revisar e editar o conteúdo importado de cada seção.',
+  docxDescription: 'Selecione um arquivo Word (.docx) para importar e organizar as seções.',
+  selectedFile: 'arquivo selecionado',
   removeFile: 'Remover arquivo',
   selectFile: 'Selecionar arquivo',
   uploadDescription: 'Arraste seu documento Word (.docx) ou selecione no dispositivo.',
-  importing: 'Simulando importação de conteúdo...',
+  importing: 'Importando conteúdo do projeto...',
+  importingButton: 'Importando...',
   cancel: 'Cancelar',
   next: 'Continuar',
 } satisfies ProjectStartProps['texts'];
@@ -260,6 +261,7 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
       return {
         content: createElement(ProjectStart, {
           ...stages.start.props,
+          errors: stages.start.props.errors,
           texts: {
             ...PROJECT_START_TEXTS,
             nextHint: includeQuestionnaire
@@ -267,7 +269,6 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
               : 'Na próxima etapa, você avançará para a escrita do projeto.',
             next: source === 'blank' ? 'Continuar' : 'Importar e continuar',
           },
-          errorMessage: stages.start.error === 'invalidFile' ? 'Selecione um arquivo no formato .docx.' : undefined,
           onCancel: stages.start.navigation.onBack,
           onContinue: stages.start.navigation.onNext,
         }),
@@ -428,12 +429,13 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
   questionnaire: ProjectQuestionnaireResponse | null;
   questionnairePreview: ProjectQuestionnaireResponse | null;
   onNavigateToPlatform: () => void;
+  onImport: (source: 'text' | 'docx', content: string | File) => Promise<void>;
 }) {
   const boundQuestionnaire = questionnaire ?? (!options.id && options.session?.section_data._questionnaire?.questionnaire_id === questionnairePreview?.id ? questionnairePreview : null);
   const includeQuestionnaire = options.session ? boundQuestionnaire !== null
     : questionnairePreview?.is_active === true && questionnairePreview.use_in_project === true && Boolean(questionnairePreview.published_at);
   const project = useProject({ ...options, steps: getProjectSteps(includeQuestionnaire) });
-  const start = useProjectStart({ project });
+  const start = useProjectStart({ project, onImport: options.onImport });
   const questionnaireStage = useProjectQuestionnaire({ project, questionnaire: options.session ? boundQuestionnaire : includeQuestionnaire ? questionnairePreview : null });
   const writing = useProjectWriting({ project });
   const review = useProjectReview({

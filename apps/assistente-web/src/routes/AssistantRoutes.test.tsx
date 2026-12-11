@@ -65,7 +65,7 @@ describe('Nova área do assistente', () => {
     expect(auth.logout).toHaveBeenCalledOnce();
     expect(screen.getByLabelText('Destino')).toHaveTextContent('/login');
   });
-  it('abre o esqueleto, permite avançar, voltar e selecionar etapas sem sair para o editor antigo', async () => {
+  it('mantém etapas futuras bloqueadas e navega em sequência sem sair para o editor antigo', async () => {
     vi.stubGlobal('fetch', projectFlowFetch(activeForm()));
     setup();
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar projeto' }));
@@ -77,14 +77,12 @@ describe('Nova área do assistente', () => {
     expect(await screen.findByRole('heading', { name: 'Formulário de entrada' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
-    await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: /Engenharia de dados/ }));
-    expect(await screen.findByRole('heading', { name: 'Selecionar conjunto de dados' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled();
-    expect(screen.getByRole('heading', { name: 'Selecionar conjunto de dados' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
-    expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Revisar formulário' }));
+    const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
+    expect(within(stepper).getByRole('tab', { name: /Engenharia de dados/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('heading', { name: 'Formulário de entrada' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
   });
   it.each([
     ['inexistente', null],
@@ -101,7 +99,8 @@ describe('Nova área do assistente', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
-    await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: /Revisão/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima seção' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Revisão' }));
     expect(await screen.findByRole('heading', { name: 'Revisão' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revisar formulário' })).not.toBeInTheDocument();
   });
@@ -112,7 +111,8 @@ describe('Nova área do assistente', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     expect(api.fetcher.mock.calls.filter(([url, options]) => url.endsWith('/projects') && options?.method === 'POST')).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(await screen.findByText('Nenhum modelo de seções ativo encontrado')).toBeInTheDocument();
+    expect(await screen.findByText('Informe o título do projeto.')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum modelo de seções ativo encontrado')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Início' })).toBeInTheDocument();
     expect(api.fetcher.mock.calls.filter(([url]) => url.endsWith('/save-draft'))).toHaveLength(0);
   });

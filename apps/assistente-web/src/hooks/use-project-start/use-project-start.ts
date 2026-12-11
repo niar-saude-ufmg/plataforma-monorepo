@@ -1,72 +1,84 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ProjectStartProps, ProjectStartSource } from '../../components/ProjectStart';
 import type { ProjectContext, ProjectStageResult } from '../use-project/use-project.types';
+import { projectStartSchema, projectTitleSchema } from './use-project-start.validators';
 
-type ImportError = 'invalidFile' | null;
+type StartField = 'title' | 'text' | 'file';
+type FieldErrors = Partial<Record<StartField, string>>;
 
-export function useProjectStart({ project }: { project: ProjectContext }) {
+export function useProjectStart({ project, onImport }: {
+  project: ProjectContext;
+  onImport: (source: 'text' | 'docx', content: string | File) => Promise<void>;
+}) {
   const [source, setSource] = useState<ProjectStartSource>('blank');
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
-  const [error, setError] = useState<ImportError>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const [errors, setErrors] = useState<FieldErrors>({});
   const busy = useRef(false);
+  const clearError = (field: StartField) => setErrors((current) => ({ ...current, [field]: undefined }));
 
-  const resetImport = () => {
-    clearTimeout(timer.current);
-    busy.current = false;
-    setImporting(false);
-    setError(null);
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => {
-    if (project.currentStep.key !== 'start') resetImport();
-  }, [project.currentStep.key]);
-
-  const onContinue = () => {
+  const onContinue = async () => {
     if (project.loading || project.saving || busy.current) return;
-    const next = project.steps[project.activeStep + 1];
-    if (!next) return;
-    const hasImport = source === 'text' ? Boolean(text.trim()) : source === 'docx' && file !== null;
-    setError(null);
-    if (!hasImport) {
-      void project.goToStep(next.key);
+    const validation = projectStartSchema.safeParse({ title: project.title, source, text, file });
+    if (!validation.success) {
+      setErrors(Object.fromEntries(validation.error.issues.map((issue) => [issue.path[0], issue.message])) as FieldErrors);
       return;
     }
+    setErrors({});
     busy.current = true;
-    setImporting(true);
-    // Simula somente o feedback; importação e persistência virão na integração.
-    timer.current = setTimeout(() => {
+    try {
+      if (source !== 'blank') {
+        setImporting(true);
+        await onImport(source, source === 'text' ? text.trim() : file!);
+        const next = project.steps[project.activeStep + 1];
+        if (next) await project.goToStep(next.key);
+        return;
+      }
+      const next = project.steps[project.activeStep + 1];
+      if (next) await project.goToStep(next.key);
+    } catch {
+      // A API mantém o erro no estado da operação, exibido no Alert da página.
+    } finally {
       busy.current = false;
       setImporting(false);
-      void project.goToStep(next.key);
-    }, 600);
+    }
   };
 
   const props = {
     title: project.title,
-    onTitleChange: project.setTitle,
+    onTitleChange: (value: string) => { clearError('title'); project.setTitle(value); },
+    onTitleBlur: () => {
+      const result = projectTitleSchema.safeParse(project.title);
+      setErrors((current) => ({ ...current, title: result.success ? undefined : result.error.issues[0]?.message }));
+    },
     source,
-    onSourceChange: (next: ProjectStartSource) => { resetImport(); setSource(next); },
+    onSourceChange: (next: ProjectStartSource) => { setErrors({}); setSource(next); },
     text,
-    onTextChange: (next: string) => { resetImport(); setText(next); },
+    onTextChange: (next: string) => { clearError('text'); setText(next); },
+    onTextBlur: () => {
+      if (source === 'text') setErrors((current) => ({ ...current, text: text.trim() ? undefined : 'Informe o texto do projeto.' }));
+    },
     file,
     onFileChange: (next: File | null) => {
-      resetImport();
+      clearError('file');
       if (next && !next.name.toLowerCase().endsWith('.docx')) {
         setFile(null);
-        setError('invalidFile');
+        setErrors((current) => ({ ...current, file: 'Selecione um arquivo no formato .docx.' }));
         return;
       }
       setFile(next);
     },
     importing,
-    disabled: project.loading || project.saving,
+    errors,
+    disabled: project.loading || project.saving || importing,
   };
-  const navigation = { onBack: project.onNavigateToProjects, onNext: onContinue };
-  return { props, navigation, error } satisfies ProjectStageResult<
-    Omit<ProjectStartProps, 'texts' | 'onCancel' | 'onContinue' | 'errorMessage'>,
+  const navigation = {
+    onBack: project.onNavigateToProjects,
+    onNext: onContinue,
+  };
+  return { props, navigation } satisfies ProjectStageResult<
+    Omit<ProjectStartProps, 'texts' | 'onCancel' | 'onContinue'>,
     typeof navigation
-  > & { error: ImportError };
+  >;
 }

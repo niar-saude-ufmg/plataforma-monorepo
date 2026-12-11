@@ -49,6 +49,12 @@ export interface WizardSession {
   updated_at: string;
   messages: AssistantMessage[];
   linked_cleaning_step?: string | null;
+  section_template?: {
+    id: number;
+    template_key: string;
+    version: number;
+    sections: Array<{ key: string; label: string; guidance: string[]; required: boolean }>;
+  } | null;
 }
 
 export type CleaningVersion = {

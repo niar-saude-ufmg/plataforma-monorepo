@@ -8,13 +8,15 @@ import type { WizardSession } from '../../types/assistant.types';
 import type { UseProjectArgs } from '../../hooks/use-project/use-project';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
-  createProject, getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire, saveProjectDraft,
+  createProject, getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire, importProjectDocx,
+  importProjectText, saveProjectDraft,
 } from '../../store/projects/projects.api';
 import { clearProjectsError, setSelectedProject } from '../../store/projects/projects.slice';
 import {
   selectActiveProjectQuestionnaire, selectCurrentProject, selectProjectQuestionnaire,
   selectProjectQuestionnaireOperation, selectProjectLoadOperation, selectProjectSaveOperation,
   selectProjectCreateOperation,
+  selectProjectImportOperation,
 } from '../../store/projects/projects.selectors';
 import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
 
@@ -30,6 +32,7 @@ export function Project() {
   const loadOperation = useAppSelector(selectProjectLoadOperation);
   const saveOperation = useAppSelector(selectProjectSaveOperation);
   const createOperation = useAppSelector(selectProjectCreateOperation);
+  const importOperation = useAppSelector(selectProjectImportOperation);
   const sessionRef = useRef<WizardSession | null>(session);
   const creation = useRef<Promise<WizardSession> | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -52,7 +55,7 @@ export function Project() {
     return () => { cancelled = true; };
   }, [dispatch, id, retryCount]);
 
-  const persistDraft: UseProjectArgs['onSaveDraft'] = async (title, step, data) => {
+  const ensureSession = async (title: string): Promise<WizardSession> => {
     let current = sessionRef.current;
     if (!current) {
       if (!creation.current) creation.current = dispatch(createProject(title)).unwrap();
@@ -64,6 +67,11 @@ export function Project() {
       }
       await dispatch(getProjectQuestionnaire(current.id)).unwrap();
     }
+    return current;
+  };
+
+  const persistDraft: UseProjectArgs['onSaveDraft'] = async (title, step, data) => {
+    const current = await ensureSession(title);
     const saved = await dispatch(saveProjectDraft({
       id: current.id,
       data: {
@@ -73,15 +81,25 @@ export function Project() {
       },
     })).unwrap();
     sessionRef.current = saved;
+    if (!id) navigate(newAssistantRoute(`/projetos/${saved.id}`), { replace: true });
     return saved;
+  };
+
+  const importContent = async (source: 'text' | 'docx', content: string | File) => {
+    const current = await ensureSession(sessionRef.current?.title ?? project.title);
+    const imported = source === 'text'
+      ? await dispatch(importProjectText({ id: current.id, fullText: content as string })).unwrap()
+      : await dispatch(importProjectDocx({ id: current.id, file: content as File })).unwrap();
+    sessionRef.current = imported;
+    dispatch(setSelectedProject(imported));
   };
 
   const loading = Boolean(id)
     ? (!session && loadOperation.status !== 'failed') || loadOperation.status === 'pending'
       || (questionnaireOperation.status !== 'succeeded' && questionnaireOperation.status !== 'failed')
     : !session && questionnaireOperation.status === 'pending';
-  const saving = saveOperation.status === 'pending' || createOperation.status === 'pending';
-  const apiError = saveOperation.error ?? createOperation.error ?? loadOperation.error ?? questionnaireOperation.error;
+  const saving = saveOperation.status === 'pending' || createOperation.status === 'pending' || importOperation.status === 'pending';
+  const apiError = importOperation.error ?? saveOperation.error ?? createOperation.error ?? loadOperation.error ?? questionnaireOperation.error;
   const { project, stepViews, stepConfig } = useProjectSteps({
     id, session, questionnaire, questionnairePreview, loading, saving,
     apiError: apiError?.message,
@@ -96,6 +114,7 @@ export function Project() {
     onNavigateToProjects: () => navigate(newAssistantRoute('/projetos')),
     onNavigateToPlatform: () => navigate(researcherPlatformRoute('projetos')),
     onSaveDraft: persistDraft,
+    onImport: importContent,
   });
   const { currentStep, steps } = project;
   const StepContainer = stepConfig.unframed ? 'div' : Card;
@@ -112,10 +131,16 @@ export function Project() {
         variant="clickable"
         aria-label="Etapas do projeto"
         activeStep={project.activeStep}
-        steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: project.loading || project.saving }))}
+        steps={steps.map(({ label }, index) => ({
+          label,
+          controls: 'assistant-next-project-step',
+          disabled: project.loading || project.saving || index > project.furthestStep,
+        }))}
         onStepChange={(index) => {
           const step = steps[index];
-          if (step) project.onActivateStep(step.key);
+          if (!step) return;
+          if (index > project.furthestStep || index === project.activeStep) return;
+          void project.goToStep(step.key);
         }}
       />
     </div>

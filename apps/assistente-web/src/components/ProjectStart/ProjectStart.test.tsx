@@ -8,8 +8,9 @@ import { PROJECT_START_TEXTS } from '../../pages/Project/Project.steps';
 afterEach(cleanup);
 function setup(overrides: Partial<ProjectStartProps> = {}) {
   const props: ProjectStartProps = {
-    title: '', source: 'blank', text: '', file: null, importing: false, texts: PROJECT_START_TEXTS,
-    onTitleChange: vi.fn(), onSourceChange: vi.fn(), onTextChange: vi.fn(),
+    title: '', source: 'blank', text: '', file: null, importing: false,
+    texts: PROJECT_START_TEXTS, errors: {},
+    onTitleChange: vi.fn(), onTitleBlur: vi.fn(), onSourceChange: vi.fn(), onTextChange: vi.fn(), onTextBlur: vi.fn(),
     onFileChange: vi.fn(), onCancel: vi.fn(), onContinue: vi.fn(), ...overrides,
   };
   render(<NiarProvider><ProjectStart {...props} /></NiarProvider>);
@@ -44,15 +45,17 @@ describe('Início do projeto', () => {
     expect(props.onFileChange).toHaveBeenCalledWith(file);
     cleanup();
     const selected = setup({ source: 'docx', file });
-    expect(screen.getByText(/arquivo selecionado, ainda não enviado/)).toBeInTheDocument();
+    expect(screen.getByText(/arquivo selecionado/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Remover arquivo' }));
     expect(selected.onFileChange).toHaveBeenCalledWith(null);
   });
-  it('apresenta loading e erro fornecidos pela página', () => {
-    setup({ importing: true, errorMessage: 'Arquivo inválido' });
-    expect(screen.getByRole('status')).toHaveTextContent('Simulando importação');
-    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+  it('apresenta loading e erros junto aos campos', () => {
+    setup({ importing: true, errors: { title: 'Informe o título.', file: 'Arquivo inválido' }, source: 'docx' });
+    expect(screen.getByRole('status')).toHaveTextContent('Importando conteúdo');
+    expect(screen.getByRole('button', { name: 'Importando...' })).toBeDisabled();
+    expect(screen.getByText('Informe o título.')).toBeInTheDocument();
     expect(screen.getByText('Arquivo inválido')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it('cancela pelo rodapé', async () => {
     const props = setup();
