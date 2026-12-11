@@ -1,92 +1,121 @@
 import './Project.scss';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Card, PageIntro, Stepper } from '@niar/ui';
 import { StepNavigation } from '../../components/StepNavigation';
-import type { ProjectQuestionnaireResponse } from '@niar/contracts';
 import { useProjectSteps } from './Project.steps';
 import type { WizardSession } from '../../types/assistant.types';
-import { toApiError } from '../../services/http';
+import type { UseProjectArgs } from '../../hooks/use-project/use-project';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire } from '../../store/projects/projects.api';
-import { selectActiveProjectQuestionnaire, selectProjectQuestionnaireOperation } from '../../store/projects/projects.selectors';
+import {
+  createProject, getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire, saveProjectDraft,
+} from '../../store/projects/projects.api';
+import { clearProjectsError, setSelectedProject } from '../../store/projects/projects.slice';
+import {
+  selectActiveProjectQuestionnaire, selectCurrentProject, selectProjectQuestionnaire,
+  selectProjectQuestionnaireOperation, selectProjectLoadOperation, selectProjectSaveOperation,
+  selectProjectCreateOperation,
+} from '../../store/projects/projects.selectors';
 import { newAssistantRoute } from '../../routes/assistant-routes';
 
 export function Project() {
   const navigate = useNavigate();
   const { id } = useParams();
   const dispatch = useAppDispatch();
+  const selected = useAppSelector(selectCurrentProject);
+  const session = id && selected?.id !== Number(id) ? null : selected;
   const questionnairePreview = useAppSelector(selectActiveProjectQuestionnaire);
+  const questionnaire = useAppSelector(selectProjectQuestionnaire);
   const questionnaireOperation = useAppSelector(selectProjectQuestionnaireOperation);
-  const [session, setSession] = useState<WizardSession | null>(null);
-  const [questionnaire, setQuestionnaire] = useState<ProjectQuestionnaireResponse | null>(null);
-  const [loadingSession, setLoadingSession] = useState(Boolean(id));
-  const [apiError, setApiError] = useState('');
+  const loadOperation = useAppSelector(selectProjectLoadOperation);
+  const saveOperation = useAppSelector(selectProjectSaveOperation);
+  const createOperation = useAppSelector(selectProjectCreateOperation);
+  const sessionRef = useRef<WizardSession | null>(session);
+  const creation = useRef<Promise<WizardSession> | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  sessionRef.current = session;
 
   useEffect(() => {
     let cancelled = false;
+    sessionRef.current = null;
+    dispatch(setSelectedProject(null));
+    dispatch(clearProjectsError());
     if (!id) {
-      setSession(null);
-      setQuestionnaire(null);
-      setLoadingSession(false);
-      setApiError('');
       void dispatch(getActiveProjectQuestionnaire());
       return;
     }
-
-    setLoadingSession(true);
-    setSession(null);
-    setQuestionnaire(null);
-    setApiError('');
-    const load = async () => {
-      try {
-        if (!/^[1-9]\d*$/.test(id)) throw new Error('Projeto inválido.');
-        const loadedSession = await dispatch(getProject(Number(id))).unwrap();
-        const loadedQuestionnaire = await dispatch(getProjectQuestionnaire(loadedSession.id)).unwrap();
-        if (cancelled) return;
-        setSession(loadedSession);
-        setQuestionnaire(loadedQuestionnaire);
-      } catch (cause) {
-        if (!cancelled) setApiError(toApiError(cause, 'Falha ao carregar o projeto.').message);
-      } finally {
-        if (!cancelled) setLoadingSession(false);
+    void dispatch(getProject(Number(id))).then((result) => {
+      if (!cancelled && getProject.fulfilled.match(result)) {
+        void dispatch(getProjectQuestionnaire(result.payload.id));
       }
-    };
-    void load();
+    });
     return () => { cancelled = true; };
   }, [dispatch, id, retryCount]);
 
-  const loading = Boolean(id) && loadingSession;
-  const formError = !id && questionnaireOperation.status === 'failed' ? questionnaireOperation.error?.message : undefined;
+  const persistDraft: UseProjectArgs['onSaveDraft'] = async (title, step, data) => {
+    let current = sessionRef.current;
+    if (!current) {
+      if (!creation.current) creation.current = dispatch(createProject(title)).unwrap();
+      try {
+        current = await creation.current;
+        sessionRef.current = current;
+      } finally {
+        creation.current = null;
+      }
+      await dispatch(getProjectQuestionnaire(current.id)).unwrap();
+    }
+    const saved = await dispatch(saveProjectDraft({
+      id: current.id,
+      data: {
+        title,
+        current_step: current.current_step,
+        section_data: { ...data, _assistant_step: step },
+      },
+    })).unwrap();
+    sessionRef.current = saved;
+    return saved;
+  };
+
+  const loading = Boolean(id)
+    ? (!session && loadOperation.status !== 'failed') || loadOperation.status === 'pending'
+      || (questionnaireOperation.status !== 'succeeded' && questionnaireOperation.status !== 'failed')
+    : !session && questionnaireOperation.status === 'pending';
+  const saving = saveOperation.status === 'pending' || createOperation.status === 'pending';
+  const apiError = saveOperation.error ?? createOperation.error ?? loadOperation.error ?? questionnaireOperation.error;
   const { project, stepViews, stepConfig } = useProjectSteps({
-    id,
-    session,
-    questionnaire,
-    questionnairePreview,
-    loading,
-    apiError: apiError || formError,
-    canRetry: Boolean(formError || (id && !session)),
-    onRetry: () => setRetryCount((count) => count + 1),
+    id, session, questionnaire, questionnairePreview, loading, saving,
+    apiError: apiError?.message,
+    canRetry: loadOperation.status === 'failed' || questionnaireOperation.status === 'failed',
+    onRetry: () => {
+      if (sessionRef.current && questionnaireOperation.status === 'failed') {
+        void dispatch(getProjectQuestionnaire(sessionRef.current.id));
+      } else {
+        setRetryCount((count) => count + 1);
+      }
+    },
     onNavigateToProjects: () => navigate(newAssistantRoute('/projetos')),
+    onSaveDraft: persistDraft,
   });
   const { currentStep, steps } = project;
   const StepContainer = stepConfig.unframed ? 'div' : Card;
   const activeStepView = stepViews[currentStep.key];
-  const writingNavigation = stepConfig.navigationMode === 'project' ? activeStepView.navigation : undefined;
+  const stepNavigation = activeStepView.navigation;
 
   return <div className="assistant-next-page assistant-next-page--project">
     <PageIntro
       title={stepConfig.title ?? (project.session ? project.title || 'Projeto' : 'Novo projeto')}
-      description={stepConfig.description}
+      description={activeStepView.description ?? stepConfig.description}
     />
     <div className="assistant-next-project-stepper">
       <Stepper
         variant="clickable"
         aria-label="Etapas do projeto"
         activeStep={project.activeStep}
-        steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: project.loading }))}
-        onStepChange={(index) => { const step = steps[index]; if (step) void project.goToStep(step.key); }}
+        steps={steps.map(({ label }) => ({ label, controls: 'assistant-next-project-step', disabled: project.loading || project.saving }))}
+        onStepChange={(index) => {
+          const step = steps[index];
+          if (step) project.onActivateStep(step.key);
+        }}
       />
     </div>
     {project.error && <Alert
@@ -102,17 +131,17 @@ export function Project() {
           : <div className="assistant-next-project-placeholder">{activeStepView.content}</div>}
       </div>
     </StepContainer>
-    {stepConfig.navigationMode !== 'questionnaire' && <div className={currentStep.key === 'project' ? 'assistant-next-writing-navigation' : undefined}>
+    {stepConfig.navigationMode !== 'internal' && <div className={currentStep.key === 'project' ? 'assistant-next-writing-navigation' : undefined}>
       <StepNavigation
-        disabled={project.saving}
+        disabled={project.loading || project.saving}
         nextDisabled={project.loading || project.activeStep === steps.length - 1}
-        onBack={writingNavigation?.onBack ?? project.goBack}
-        onSaveAndExit={writingNavigation ? undefined : project.saveAndExit}
-        onExit={writingNavigation?.onExit}
-        exitLabel={writingNavigation?.exitLabel}
-        nextLabel={writingNavigation?.nextLabel}
-        nextDescription={writingNavigation?.nextDescription}
-        onNext={writingNavigation?.onNext ?? project.goNext}
+        onBack={stepNavigation?.onBack ?? project.goBack}
+        onSaveAndExit={stepNavigation ? undefined : project.saveAndExit}
+        onExit={stepNavigation?.onExit}
+        exitLabel={stepNavigation?.exitLabel}
+        nextLabel={stepNavigation?.nextLabel}
+        nextDescription={stepNavigation?.nextDescription}
+        onNext={stepNavigation?.onNext ?? project.goNext}
       />
     </div>}
   </div>;

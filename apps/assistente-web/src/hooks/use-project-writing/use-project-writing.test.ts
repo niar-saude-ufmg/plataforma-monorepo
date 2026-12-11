@@ -19,7 +19,7 @@ describe('useProjectWriting', () => {
     await waitFor(() => expect(result.current.props.preview.activeSectionKey).toBe('objectives'));
     expect(result.current.props.preview.values.objectives).toBe('Objetivo principal');
     expect(result.current.navigation.next?.label).toBe('Fontes de Dados');
-    expect(onSaveDraft).toHaveBeenCalledWith('project', {});
+    expect(onSaveDraft).toHaveBeenCalledWith('project', { _current_section: 'objectives' });
   });
 
   it('salva antes de voltar e avançar entre seções e etapas principais', async () => {
@@ -32,10 +32,10 @@ describe('useProjectWriting', () => {
 
     act(() => result.current.navigation.onBack());
     await waitFor(() => expect(onGoToPreviousStep).toHaveBeenCalledOnce());
-    expect(onSaveDraft).toHaveBeenCalledWith('project', {});
+    expect(onSaveDraft).toHaveBeenCalledWith('start', { _current_section: 'background' });
 
     act(() => result.current.navigation.onNext());
     await waitFor(() => expect(result.current.props.preview.activeSectionKey).toBe('research_questions'));
-    expect(onSaveDraft).toHaveBeenLastCalledWith('project', {});
+    expect(onSaveDraft).toHaveBeenLastCalledWith('project', { _current_section: 'research_questions' });
   });
 });

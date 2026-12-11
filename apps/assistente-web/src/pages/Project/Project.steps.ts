@@ -7,9 +7,11 @@ import type { ProjectQuestionnaireProps } from '../../components/ProjectQuestion
 import { DataEngineering } from '../../components/DataEngineering';
 import { ProjectQuestionnaire } from '../../components/ProjectQuestionnaire';
 import { ProjectReview } from '../../components/ProjectReview';
-import { ProjectStart } from '../../components/ProjectStart';
+import { ProjectStart, type ProjectStartProps } from '../../components/ProjectStart';
 import { ProjectWriting } from '../../components/ProjectWriting';
 import { useProjectQuestionnaire } from '../../hooks/use-project-questionnaire/use-project-questionnaire';
+import { useProjectStart } from '../../hooks/use-project-start/use-project-start';
+import { useProjectReview } from '../../hooks/use-project-review/use-project-review';
 import { useProjectWriting } from '../../hooks/use-project-writing/use-project-writing';
 import type { ProjectContext, ProjectStep } from '../../hooks/use-project/use-project.types';
 
@@ -40,7 +42,57 @@ export const PROJECT_WRITING_TEXTS = {
   generalChatSubtitle: 'Conversa geral do projeto',
 };
 
+export const PROJECT_START_TEXTS = {
+  title: 'Início',
+  titleLabel: 'Título do projeto',
+  tabsLabel: 'Como começar o projeto',
+  options: [
+    { value: 'blank', label: 'Começar do zero' },
+    { value: 'text', label: 'Importar texto' },
+    { value: 'docx', label: 'Importar DOCX' },
+  ],
+  panelTitles: { blank: 'Projeto em branco', text: 'Importar texto', docx: 'Importar documento' },
+  blankDescription: 'Crie um documento vazio e preencha as seções manualmente ou com o apoio do chat de cada seção, na etapa Projeto de pesquisa.',
+  nextHint: '',
+  textDescription: 'Cole o texto completo do seu projeto. A importação está em demonstração; o conteúdo ainda não será processado.',
+  textLabel: 'Texto completo do projeto',
+  importHint: 'Na etapa Projeto de pesquisa, você poderá revisar e editar o conteúdo de cada seção. A importação real será disponibilizada após a integração.',
+  docxDescription: 'Selecione um arquivo Word (.docx). Nesta demonstração, o arquivo fica apenas selecionado e não será enviado nem processado.',
+  selectedFile: 'arquivo selecionado, ainda não enviado',
+  removeFile: 'Remover arquivo',
+  selectFile: 'Selecionar arquivo',
+  uploadDescription: 'Arraste seu documento Word (.docx) ou selecione no dispositivo.',
+  importing: 'Simulando importação de conteúdo...',
+  cancel: 'Cancelar',
+  next: 'Continuar',
+} satisfies ProjectStartProps['texts'];
+
+export const PROJECT_REVIEW_TEXTS = {
+  title: 'Revisão',
+  description: 'Confira o projeto de pesquisa antes de avançar para a engenharia de dados.',
+  questionnaireTitle: 'Formulário FIAR',
+  questionnaireDescription: 'Confira as respostas do formulário de entrada e complete os itens pendentes.',
+  pending: (sections: string[]) => `Seções sem resposta: ${sections.join('; ')}.`,
+  complete: 'Todas as seções do formulário têm resposta.',
+  reviewQuestionnaire: 'Revisar formulário',
+  projectTitle: 'Projeto de pesquisa',
+  projectDescription: 'Confira o texto das seções, incluindo as sugestões aplicadas pelo assistente.',
+  noContent: 'Nenhuma seção do projeto tem texto até aqui.',
+  reviewProject: 'Revisar projeto',
+  run: 'Executar lista de verificação',
+  idle: 'Execute a lista de verificação para revisar o projeto. Os resultados desta prévia são demonstrativos.',
+  running: 'Verificando o projeto...',
+  runningDescription: 'Simulando a verificação das seções do projeto.',
+  resultTitle: 'Resultado da verificação',
+  resultDescription: (passed: number, total: number) => `${passed} critérios atendidos · ${total - passed} pendentes`,
+  statusLabels: { passed: 'Atendido', warning: 'Pendente', failed: 'Pendente' },
+  error: 'Não foi possível executar a verificação.',
+  errorDescription: 'Adicione o texto das seções na etapa Projeto de pesquisa e execute novamente.',
+};
+
 type ProjectStepHooks = {
+  start: ReturnType<typeof useProjectStart>;
+  review: ReturnType<typeof useProjectReview>;
   questionnaire: ReturnType<typeof useProjectQuestionnaire>;
   writing: ReturnType<typeof useProjectWriting>;
 };
@@ -61,6 +113,7 @@ type ProjectStepNavigation = {
 
 export type ProjectStepView = {
   content: ReactNode;
+  description?: string;
   navigation?: ProjectStepNavigation;
 };
 
@@ -82,7 +135,7 @@ type ProjectStepConfig = {
   label: string;
   title?: string;
   description: string;
-  navigationMode: 'standard' | 'questionnaire' | 'project';
+  navigationMode: 'standard' | 'internal' | 'project';
   unframed?: boolean;
   visible?: (includeQuestionnaire: boolean) => boolean;
   navigationPresentation?: ProjectStepNavigationPresentation;
@@ -94,20 +147,32 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
   start: {
     label: 'Início',
     description: PROJECT_DESCRIPTION,
-    navigationMode: 'standard',
-    render: ({ project }) => ({
-      content: createElement(ProjectStart, {
-        title: project.title,
-        disabled: project.readOnly || project.saving,
-        onTitleChange: project.setTitle,
-      }),
-    }),
+    navigationMode: 'internal',
+    render: ({ project, stages }) => {
+      const includeQuestionnaire = project.steps.some(({ key }) => key === 'questionnaire');
+      const source = stages.start.props.source;
+      return {
+        content: createElement(ProjectStart, {
+          ...stages.start.props,
+          texts: {
+            ...PROJECT_START_TEXTS,
+            nextHint: includeQuestionnaire
+              ? 'Na próxima etapa, você preencherá o formulário FIAR antes de avançar para a escrita do projeto.'
+              : 'Na próxima etapa, você avançará para a escrita do projeto.',
+            next: source === 'blank' ? 'Continuar' : 'Importar e continuar',
+          },
+          errorMessage: stages.start.error === 'invalidFile' ? 'Selecione um arquivo no formato .docx.' : undefined,
+          onCancel: stages.start.navigation.onBack,
+          onContinue: stages.start.navigation.onNext,
+        }),
+      };
+    },
   },
   questionnaire: {
     label: 'Formulário FIAR',
     title: 'Formulário FIAR',
     description: 'Apresente o projeto e as tarefas de IA que serão avaliadas pelo NIAR-Saúde.',
-    navigationMode: 'questionnaire',
+    navigationMode: 'internal',
     visible: (includeQuestionnaire) => includeQuestionnaire,
     navigationPresentation: {
       currentLabel: (entry) => {
@@ -132,7 +197,7 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
           }
           return [entry.section.index, entry.section.title].filter(Boolean).join(' · ');
         },
-        lastDescription: 'Continuar leva à escrita das seções do projeto. Esta prévia ainda não salva as respostas na API e não submete o projeto para avaliação.',
+        lastDescription: 'Continuar salva o rascunho e leva à escrita das seções do projeto. O projeto ainda não será submetido para avaliação.',
       },
     },
     render: ({ stages }) => {
@@ -194,15 +259,33 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
   },
   review: {
     label: 'Revisão',
-    description: PROJECT_DESCRIPTION,
+    title: PROJECT_REVIEW_TEXTS.title,
+    description: PROJECT_REVIEW_TEXTS.description,
     navigationMode: 'standard',
-    render: ({ project }) => ({
+    unframed: true,
+    render: ({ project, stages }) => ({
+      description: stages.review.props.onReviewQuestionnaire
+        ? 'Confira o formulário FIAR e o projeto de pesquisa antes de avançar para a engenharia de dados.'
+        : PROJECT_REVIEW_TEXTS.description,
       content: createElement(ProjectReview, {
-        disabled: project.saving,
-        onReviewQuestionnaire: project.steps.some(({ key }) => key === 'questionnaire')
-          ? () => { void project.goToStep('questionnaire'); }
-          : undefined,
+        ...stages.review.props,
+        texts: {
+          ...PROJECT_REVIEW_TEXTS,
+          run: {
+            idle: PROJECT_REVIEW_TEXTS.run,
+            pending: 'Executando lista...',
+            succeeded: 'Executar novamente',
+            failed: 'Tentar novamente',
+          }[stages.review.props.status],
+        },
       }),
+      navigation: {
+        ...stages.review.navigation,
+        nextLabel: 'Continuar',
+        nextDescription: project.steps[project.activeStep + 1]
+          ? `Próxima etapa: ${project.steps[project.activeStep + 1].label}` : undefined,
+        exitLabel: 'Sair',
+      },
     }),
   },
   data_engineering: {
@@ -217,13 +300,22 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
   questionnaire: ProjectQuestionnaireResponse | null;
   questionnairePreview: ProjectQuestionnaireResponse | null;
 }) {
-  const includeQuestionnaire = options.session ? questionnaire !== null
+  const boundQuestionnaire = questionnaire ?? (!options.id && options.session?.section_data._questionnaire?.questionnaire_id === questionnairePreview?.id ? questionnairePreview : null);
+  const includeQuestionnaire = options.session ? boundQuestionnaire !== null
     : questionnairePreview?.is_active === true && questionnairePreview.use_in_project === true && Boolean(questionnairePreview.published_at);
   const project = useProject({ ...options, steps: getProjectSteps(includeQuestionnaire) });
-  const stages: ProjectStepHooks = {
-    questionnaire: useProjectQuestionnaire({ project, questionnaire: options.session ? questionnaire : includeQuestionnaire ? questionnairePreview : null }),
-    writing: useProjectWriting({ project }),
-  };
+  const start = useProjectStart({ project });
+  const questionnaireStage = useProjectQuestionnaire({ project, questionnaire: options.session ? boundQuestionnaire : includeQuestionnaire ? questionnairePreview : null });
+  const writing = useProjectWriting({ project });
+  const review = useProjectReview({
+    project,
+    questionnaire: questionnaireStage.props ? {
+      definition: questionnaireStage.props.questionnaire.definition_json,
+      answers: questionnaireStage.props.answers,
+    } : null,
+    values: writing.props.preview.values,
+  });
+  const stages: ProjectStepHooks = { start, questionnaire: questionnaireStage, writing, review };
   const context = { project, stages };
 
   const stepViews = Object.fromEntries(

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '@niar/ui';
 import {
   getGeneralChatFixture,
@@ -18,6 +18,16 @@ export function useProjectWriting({ project }: { project: ProjectContext }) {
   const [generating, setGenerating] = useState<Record<string, boolean>>({});
   const [generationErrors, setGenerationErrors] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<NonNullable<DraftPreview>[]>([]);
+
+  useEffect(() => {
+    if (!project.session || !project.id) return;
+    const data = project.session.section_data;
+    const values = Object.fromEntries(projectWritingFixture.sections.map(({ key }) => [
+      key, typeof data[key] === 'string' ? data[key] as string : '',
+    ]));
+    const sectionKey = typeof data._current_section === 'string' ? data._current_section : projectWritingFixture.activeSectionKey;
+    setPreview({ ...projectWritingFixture, values, activeSectionKey: sectionKey });
+  }, [project.session?.id]);
 
   const selectSection = (key: string) => setPreview((current) => ({ ...current, activeSectionKey: key }));
   const changeSection = (key: string, value: string) => setPreview((current) => ({
@@ -65,18 +75,15 @@ export function useProjectWriting({ project }: { project: ProjectContext }) {
   const stepState = getProjectWritingStepState(preview);
   const navigation = project.createNavigation({
     step: 'project',
-    getDraft: () => ({ ...preview.values }),
+    getDraft: (section) => ({ ...preview.values, _current_section: section?.key ?? preview.activeSectionKey }),
     items: preview.sections,
     activeIndex: stepState.activeIndex,
     onSelect: (index) => {
       const section = preview.sections[index];
       if (section) selectSection(section.key);
     },
-    onPreviousStep: () => {
-      const previous = project.steps[Math.max(0, project.activeStep - 1)];
-      if (previous) project.onActivateStep(previous.key);
-    },
-    onNextStep: () => project.onActivateStep('review'),
+    previousStep: project.steps[Math.max(0, project.activeStep - 1)]?.key ?? 'questionnaire',
+    nextStep: 'review',
   });
   const props: Omit<ProjectWritingProps, 'texts'> = {
     generalChatOpen,

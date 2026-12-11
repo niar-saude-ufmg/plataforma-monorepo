@@ -9,8 +9,8 @@ export type ProjectNavigationOptions<TItem> = {
   getDraft: (item: TItem | undefined) => Partial<WizardSession['section_data']>;
   onSelect: (index: number) => void;
   onBeforeSelect?: (current: TItem | undefined, next: TItem) => void;
-  onPreviousStep: () => void;
-  onNextStep: () => void;
+  previousStep: ProjectStep;
+  nextStep: ProjectStep;
 };
 
 export type ProjectNavigation<TItem> = {
@@ -38,6 +38,8 @@ export type ProjectContext = {
   activeStep: number;
   currentStep: { key: ProjectStep; label: string };
   goToStep: (step: ProjectStep) => Promise<void>;
+  goBack: () => void;
+  goNext: () => void;
   goToPreviousStep: () => void;
   onSaveDraft: (step: ProjectStep, data?: Partial<WizardSession['section_data']>) => Promise<void>;
   onActivateStep: (step: ProjectStep) => void;

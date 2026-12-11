@@ -11,15 +11,18 @@ export type VerificationResult = {
 
 export type VerificationResultsProps = {
   title: string;
+  /** Linha de apoio sob o título, como o resumo de critérios atendidos. */
+  description?: string;
   items: VerificationResult[];
   statusLabels?: Record<VerificationResult['status'], string>;
 };
 
 /** Presentation only: each step maps its API response into these results. */
-export function VerificationResults({ title, items, statusLabels = { passed: 'Aprovado', warning: 'Atenção', failed: 'Falha' } }: VerificationResultsProps) {
+export function VerificationResults({ title, description, items, statusLabels = { passed: 'Aprovado', warning: 'Atenção', failed: 'Falha' } }: VerificationResultsProps) {
   const titleId = useId();
   return <section className="verification-results" aria-labelledby={titleId}>
     <h3 id={titleId}>{title}</h3>
+    {description && <p className="verification-results__description">{description}</p>}
     <ul>
       {items.map((item) => <li key={item.id} className={`verification-results__item verification-results__item--${item.status}`}>
         <span className="verification-results__icon" aria-hidden="true">

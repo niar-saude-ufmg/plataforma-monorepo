@@ -3,122 +3,99 @@ import type { WizardSession } from '../../types/assistant.types';
 import type { ProjectNavigationOptions, ProjectStep } from './use-project.types';
 import { createProjectNavigation } from './use-project.steps';
 
-const errorMessage = (cause: unknown, fallback: string) => cause instanceof Error ? cause.message : fallback;
-
 export type UseProjectArgs = {
   steps: readonly { key: ProjectStep; label: string }[];
   id?: string;
   session: WizardSession | null;
   loading: boolean;
+  saving: boolean;
   apiError?: string;
   canRetry: boolean;
   onRetry: () => void;
   onNavigateToProjects: () => void;
+  onSaveDraft: (title: string, step: ProjectStep, data: Partial<WizardSession['section_data']>) => Promise<WizardSession>;
 };
 
 export function useProject({
-  id,
-  session: sourceSession,
-  steps,
-  loading,
-  apiError,
-  canRetry,
-  onRetry,
-  onNavigateToProjects,
+  id, session, steps, loading, saving, apiError, canRetry,
+  onRetry, onNavigateToProjects, onSaveDraft: persistDraft,
 }: UseProjectArgs) {
   const navigationPending = useRef(false);
-  const [session, setSession] = useState<WizardSession | null>(sourceSession);
-  const [title, setTitle] = useState(sourceSession?.title ?? '');
+  const draftProviders = useRef(new Map<ProjectStep, () => Partial<WizardSession['section_data']>>());
+  const [title, setTitle] = useState(id ? session?.title ?? '' : '');
   const [activeStepKey, setActiveStepKey] = useState<ProjectStep>('start');
   const [error, setError] = useState('');
-  const saving = false;
   const readOnly = false;
+  const initializedSession = useRef<number | null>(null);
 
   useEffect(() => {
-    setSession(sourceSession);
-    setTitle(sourceSession?.title ?? '');
-    setActiveStepKey(sourceSession && steps.some(({ key }) => key === sourceSession.section_data._assistant_step)
-      ? sourceSession.section_data._assistant_step as ProjectStep
-      : 'start');
-    setError('');
-  }, [sourceSession]);
+    if (loading || initializedSession.current === session?.id || !session) return;
+    // Uma sessão criada a partir desta tela já possui edição local; preservá-la.
+    if (id) {
+      setTitle(session.title);
+      const savedStep = steps.find(({ key }) => key === session.section_data._assistant_step);
+      if (savedStep) setActiveStepKey(savedStep.key);
+    }
+    initializedSession.current = session.id;
+  }, [session?.id, id, loading]);
 
   const activeStep = Math.max(0, steps.findIndex(({ key }) => key === activeStepKey));
   const currentStep = steps[activeStep];
-  const updateLocalDraft = async (next: ProjectStep, data: Partial<WizardSession['section_data']> = {}) => {
-    setSession((current) => current ? {
-      ...current,
-      title,
-      section_data: {
-        ...current.section_data,
-        _assistant_step: next,
-        ...data,
-      },
-    } : null);
+  const saveDraft = async (next: ProjectStep, data: Partial<WizardSession['section_data']> = {}) => {
+    if (readOnly) return;
+    const draft = Object.assign({}, ...Array.from(draftProviders.current.values(), (getDraft) => getDraft()), data);
+    await persistDraft(title, next, draft);
+    setError('');
   };
 
-  const runAction = async (action: () => Promise<void>, fallback: string) => {
-    setError('');
+  const runAction = async (action: () => Promise<void>) => {
+    if (loading || saving || navigationPending.current) return;
+    navigationPending.current = true;
     try {
       await action();
-    } catch (cause) {
-      setError(errorMessage(cause, fallback));
+    } catch {
+      // A operação rejeitada já deixa o erro no Redux para a página exibir.
+    } finally {
+      navigationPending.current = false;
     }
   };
 
   const goToStep = (next: ProjectStep) => runAction(async () => {
-    if (loading) return;
-    if (!session) {
-      setActiveStepKey(next);
-      return;
-    }
-    await updateLocalDraft(next);
+    await saveDraft(next);
     setActiveStepKey(next);
-  }, 'Não foi possível salvar.');
-
-  const saveAndExit = session && !readOnly
-    ? () => { void runAction(async () => { await updateLocalDraft(currentStep.key); onNavigateToProjects(); }, 'Não foi possível salvar.'); }
-    : undefined;
+  });
+  const saveAndExit = () => { void runAction(async () => {
+    await saveDraft(currentStep.key);
+    onNavigateToProjects();
+  }); };
   const goBack = () => activeStep === 0
     ? onNavigateToProjects()
     : void goToStep(steps[activeStep - 1].key);
   const goNext = () => { void goToStep(steps[Math.min(activeStep + 1, steps.length - 1)].key); };
   const goToPreviousStep = () => {
-    const previousStep = steps[Math.max(0, activeStep - 1)];
-    if (previousStep) void goToStep(previousStep.key);
+    const previous = steps[Math.max(0, activeStep - 1)];
+    if (previous) void goToStep(previous.key);
+  };
+  const createNavigation = <TItem,>(options: ProjectNavigationOptions<TItem>) => {
+    draftProviders.current.set(options.step, () => options.getDraft(options.items[options.activeIndex]));
+    return createProjectNavigation({
+      readOnly, saving,
+      steps,
+      activeStep,
+      onActivateStep: setActiveStepKey,
+      onSaveDraft: saveDraft,
+      onError: () => undefined,
+      onNavigateToProjects,
+    }, options, navigationPending);
   };
 
-  const createNavigation = <TItem,>(options: ProjectNavigationOptions<TItem>) => createProjectNavigation({
-    readOnly,
-    saving,
-    onSaveDraft: updateLocalDraft,
-    onError: (cause, fallback) => setError(errorMessage(cause, fallback)),
-    onNavigateToProjects,
-  }, options, navigationPending);
-
   return {
-    createNavigation,
-    id,
-    session,
-    title,
-    setTitle,
-    loading,
-    saving,
-    readOnly,
-    retry: onRetry,
-    error: error || apiError,
-    canRetry,
-    steps,
-    activeStep,
-    currentStep,
-    onSaveDraft: updateLocalDraft,
+    createNavigation, id, session, title, setTitle, loading, saving, readOnly,
+    retry: onRetry, error: apiError || error, canRetry, steps, activeStep, currentStep,
+    onSaveDraft: saveDraft,
     onActivateStep: setActiveStepKey,
     onNavigateToProjects,
-    onError: (cause: unknown, fallback: string) => setError(errorMessage(cause, fallback)),
-    goToStep,
-    goToPreviousStep,
-    goBack,
-    goNext,
-    saveAndExit,
+    onError: (cause: unknown, fallback: string) => setError(cause instanceof Error ? cause.message : fallback),
+    goToStep, goToPreviousStep, goBack, goNext, saveAndExit,
   };
 }

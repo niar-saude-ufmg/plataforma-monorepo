@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { FIAR_QUESTIONNAIRE } from '../../tests/fixtures/questionnaire.fixture';
+import { projectSession } from '../../tests/fixtures/project-api.fixture';
 import { useProjectSteps } from '../../pages/Project/Project.steps';
 
 describe('useProject', () => {
@@ -11,6 +12,8 @@ describe('useProject', () => {
         questionnaire: null,
         questionnairePreview: FIAR_QUESTIONNAIRE,
         loading: false,
+        saving: false,
+        onSaveDraft: vi.fn().mockResolvedValue(projectSession()),
         canRetry: false,
         onRetry: vi.fn(),
         onNavigateToProjects: vi.fn(),

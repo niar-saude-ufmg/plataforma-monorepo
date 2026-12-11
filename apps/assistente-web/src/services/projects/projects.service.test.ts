@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { submitForReviewRequest } from './projects.service';
+import { saveProjectDraftRequest, submitForReviewRequest } from './projects.service';
 
 describe('submitForReviewRequest', () => {
   beforeEach(() => {
@@ -46,5 +46,22 @@ describe('submitForReviewRequest', () => {
     await expect(submitForReviewRequest(42)).rejects.toMatchObject({
       message: 'Não foi possível confirmar a submissão. Verifique o status do projeto antes de tentar novamente.',
     });
+  });
+});
+
+describe('saveProjectDraftRequest', () => {
+  it('envia seções e respostas do questionário no mesmo endpoint de rascunho', async () => {
+    const payload = { title: 'Pesquisa', section_data: { background: 'Contexto', _questionnaire: { questionnaire_id: 7, sections: {} } } };
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ id: 12, ...payload }));
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      const result = await saveProjectDraftRequest(12, payload);
+      expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/projects/12/save-draft'), expect.objectContaining({
+        method: 'POST', body: JSON.stringify(payload),
+      }));
+      expect(result.section_data).toEqual(payload.section_data);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

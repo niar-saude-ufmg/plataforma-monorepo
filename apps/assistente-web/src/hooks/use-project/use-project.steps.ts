@@ -1,18 +1,18 @@
-import type { ProjectContext, ProjectNavigation, ProjectNavigationOptions } from './use-project.types';
+import type { ProjectContext, ProjectNavigation, ProjectNavigationOptions, ProjectStep } from './use-project.types';
 
 export function createProjectNavigation<TItem>(
-  project: Pick<ProjectContext, 'readOnly' | 'saving' | 'onSaveDraft' | 'onError' | 'onNavigateToProjects'>,
-  { step, items, activeIndex, getDraft, onSelect, onBeforeSelect, onPreviousStep, onNextStep }: ProjectNavigationOptions<TItem>,
+  project: Pick<ProjectContext, 'readOnly' | 'saving' | 'onSaveDraft' | 'onError' | 'onNavigateToProjects' | 'onActivateStep' | 'steps' | 'activeStep'>,
+  { step, items, activeIndex, getDraft, onSelect, onBeforeSelect, previousStep, nextStep }: ProjectNavigationOptions<TItem>,
   pending: { current: boolean },
 ): ProjectNavigation<TItem> {
   const current = items[activeIndex];
   const previous = items[activeIndex - 1];
   const next = items[activeIndex + 1];
 
-  const savePosition = async (index: number) => {
+  const savePosition = async (index: number, destination: ProjectStep = step) => {
     if (project.readOnly) return;
     const item = items[index];
-    await project.onSaveDraft(step, getDraft(item));
+    await project.onSaveDraft(destination, getDraft(item));
   };
 
   const run = async (action: () => Promise<void>) => {
@@ -43,8 +43,8 @@ export function createProjectNavigation<TItem>(
       return;
     }
     void run(async () => {
-      await savePosition(activeIndex);
-      onPreviousStep();
+      await savePosition(activeIndex, previousStep);
+      project.onActivateStep(previousStep);
     });
   };
 
@@ -54,8 +54,8 @@ export function createProjectNavigation<TItem>(
       return;
     }
     void run(async () => {
-      await savePosition(activeIndex);
-      onNextStep();
+      await savePosition(activeIndex, nextStep);
+      project.onActivateStep(nextStep);
     });
   };
 
@@ -66,4 +66,3 @@ export function createProjectNavigation<TItem>(
 
   return { items, activeIndex, current, previous, next, onSelectStep: selectStep, onBack, onNext, onExit };
 }
-

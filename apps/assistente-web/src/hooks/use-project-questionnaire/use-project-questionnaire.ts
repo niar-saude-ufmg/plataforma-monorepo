@@ -16,9 +16,11 @@ export function useProjectQuestionnaire({ project, questionnaire }: {
   const { saving, readOnly } = project;
   const [answers, setAnswers] = useState<QuestionnaireDraftAnswersInput | null>(null);
   useEffect(() => {
-    setAnswers(questionnaire ? project.session?.section_data._questionnaire ?? {
-      questionnaire_id: questionnaire.id, sections: {},
-    } : null);
+    setAnswers((current) => {
+      if (!questionnaire) return null;
+      if (!project.id && current?.questionnaire_id === questionnaire.id) return current;
+      return project.session?.section_data._questionnaire ?? { questionnaire_id: questionnaire.id, sections: {} };
+    });
   }, [questionnaire?.id, project.session?.id]);
   const initialSectionId = typeof project.session?.section_data._questionnaire_current_section === 'string'
     ? project.session.section_data._questionnaire_current_section
@@ -69,11 +71,8 @@ export function useProjectQuestionnaire({ project, questionnaire }: {
         setVisitedReferenceOverviews((visited) => new Set(visited).add(current.section.id));
       }
     },
-    onPreviousStep: () => {
-      const previous = project.steps[Math.max(0, project.activeStep - 1)];
-      if (previous) project.onActivateStep(previous.key);
-    },
-    onNextStep: () => project.onActivateStep('project'),
+    previousStep: project.steps[Math.max(0, project.activeStep - 1)]?.key ?? 'start',
+    nextStep: 'project',
   });
 
   const props = questionnaire && answers ? {
