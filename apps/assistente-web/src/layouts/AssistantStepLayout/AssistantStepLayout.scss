@@ -2,6 +2,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "content" "actions";
+  /* A navegação ocupa as duas linhas; sem isto a sobra empurra as ações para longe do conteúdo. */
+  grid-template-rows: max-content 1fr;
   gap: var(--niar-spacing-xl) var(--niar-spacing-2xl);
   align-items: start;
 }

@@ -1,3 +1,5 @@
+import type { VerificationResult } from '../../components/VerificationResults';
+import type { WizardSession } from '../../types/assistant.types';
 import type { QuestionnaireDefinition, QuestionnaireDraftAnswersInput } from '@niar/contracts';
 
 /** Completude calculada só pela definição e pelas respostas locais, sem IA. */
@@ -31,3 +33,12 @@ export function getQuestionnaireProgress(
 
   return { total: sections.length, answered: sections.length - pending.length, pending };
 }
+
+/** `passed` é o único sinal do backend: sem ele o critério vira pendência. */
+export const toVerificationResults = (items: NonNullable<WizardSession['quality_checklist']['items']>): VerificationResult[] =>
+  items.map((entry, index) => ({
+    id: entry.id ?? `item-${index}`,
+    title: entry.item,
+    description: entry.note || undefined,
+    status: entry.passed ? 'passed' : 'failed',
+  }));

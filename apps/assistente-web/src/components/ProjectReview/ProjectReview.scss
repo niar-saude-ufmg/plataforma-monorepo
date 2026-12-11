@@ -1,30 +1,35 @@
-.project-review__card > .MuiCardContent-root {
+@use '@niar/ui/typography.scss' as typography;
+
+.project-review {
   display: grid;
-  gap: var(--niar-spacing-md);
-}
+  gap: var(--niar-spacing-xl);
 
-.project-review__title {
-  margin: 0;
-  font-size: var(--niar-font-size-subtitle);
-  font-weight: var(--niar-font-weight-semibold);
-  color: var(--niar-colors-brand-deep);
-}
+  &__content {
+    display: grid;
+    gap: var(--niar-spacing-md);
+    min-width: 0;
+  }
 
-.project-review__text {
-  margin: 0;
-  font-size: var(--niar-font-size-body);
-  line-height: var(--niar-line-height-relaxed);
-}
+  &__title {
+    @include typography.typography-subtitle;
+    margin: 0;
+    color: var(--niar-colors-brand-deep);
+  }
 
-.project-review__hint,
-.project-review__count {
-  margin: 0;
-  color: var(--niar-colors-neutral-charcoal);
-  font-size: var(--niar-font-size-caption);
-}
+  &__text {
+    @include typography.typography-body;
+    margin: 0;
+  }
 
-.project-review__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--niar-spacing-md);
+  &__hint {
+    @include typography.typography-caption;
+    margin: 0;
+    color: var(--niar-colors-neutral-charcoal);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--niar-spacing-md);
+  }
 }

@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { Alert, FileUpload, Input, Button, PageIntro, Tabs, Textarea } from '@niar/ui';
 import { StepNavigation } from '../StepNavigation';
 import './ProjectStart.scss';
@@ -17,148 +16,90 @@ export type ProjectStartProps = {
   onFileChange: (file: File | null) => void;
   onCancel: () => void;
   onContinue: () => void;
-  /** Define se a próxima etapa é o formulário FIAR. */
-  includeForm?: boolean;
+  texts: {
+    title: string;
+    titleLabel: string;
+    tabsLabel: string;
+    options: readonly { value: ProjectStartSource; label: string }[];
+    panelTitles: Record<ProjectStartSource, string>;
+    blankDescription: string;
+    nextHint: string;
+    textDescription: string;
+    textLabel: string;
+    importHint: string;
+    docxDescription: string;
+    selectedFile: string;
+    removeFile: string;
+    selectFile: string;
+    uploadDescription: string;
+    importing: string;
+    cancel: string;
+    next: string;
+  };
+  importing: boolean;
+  errorMessage?: string;
   disabled?: boolean;
-  titleError?: boolean;
 };
-
-const SOURCE_OPTIONS = [
-  { value: 'blank', label: 'Começar do zero' },
-  { value: 'text', label: 'Importar texto' },
-  { value: 'docx', label: 'Importar DOCX' },
-] as const;
-
-const PANEL_TITLES: Record<ProjectStartSource, string> = {
-  blank: 'Projeto em branco',
-  text: 'Importar texto',
-  docx: 'Importar documento',
-};
-
-const IMPORT_HINT = 'Na etapa Projeto de pesquisa, você poderá revisar e editar o conteúdo de cada seção.';
-
-/** Tempo da importação simulada enquanto a integração não existe. */
-const PREVIEW_IMPORT_DELAY = 600;
-
-const isDocx = (file: File) => file.name.toLowerCase().endsWith('.docx');
 
 export function ProjectStart({
   title, onTitleChange, source, onSourceChange, text, onTextChange,
-  file, onFileChange, onCancel, onContinue, includeForm = false,
-  disabled = false, titleError = false,
+  file, onFileChange, onCancel, onContinue, texts, importing,
+  disabled = false, errorMessage,
 }: ProjectStartProps) {
-  const [importing, setImporting] = useState(false);
-  const [error, setError] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-
-  const reset = () => {
-    if (timer.current) clearTimeout(timer.current);
-    setImporting(false);
-    setError('');
-  };
-
-  const handleSourceChange = (next: ProjectStartSource) => {
-    reset();
-    onSourceChange(next);
-  };
-
-  const handleFileSelect = (files: File[]) => {
-    const selected = files.length > 0 ? files[files.length - 1] : null;
-    reset();
-    if (selected && !isDocx(selected)) {
-      onFileChange(null);
-      setError('Selecione um arquivo no formato .docx.');
-      return;
-    }
-    onFileChange(selected);
-  };
-
-  // A importação real acontecerá depois; aqui só representamos o estado.
-  const simulateImport = () => {
-    setError('');
-    setImporting(true);
-    timer.current = setTimeout(() => { setImporting(false); onContinue(); }, PREVIEW_IMPORT_DELAY);
-  };
-
-  const handleContinue = () => {
-    if (source === 'blank') { onContinue(); return; }
-    if (source === 'text' && !text.trim()) {
-      setError('Cole o texto do projeto antes de importar.');
-      return;
-    }
-    if (source === 'docx' && !file) {
-      setError('Selecione um arquivo .docx antes de importar.');
-      return;
-    }
-    simulateImport();
-  };
-
-  const nextStepHint = includeForm
-    ? 'Na próxima etapa, você preencherá o formulário FIAR antes de avançar para a escrita do projeto.'
-    : 'Na próxima etapa, você avançará para a escrita do projeto.';
-
-  // Sem formulário ativo a importação não passa pelo FIAR.
-  const importHint = includeForm
-    ? `Depois da importação, você preencherá o formulário FIAR. ${IMPORT_HINT}`
-    : IMPORT_HINT;
-
-  return <>
-    <PageIntro title="Início" aria-level={2} />
-    <Input label="Título do projeto" fullWidth required disabled={disabled} value={title}
-      error={titleError} helperText={titleError ? 'Informe o título do projeto.' : undefined}
+  return <div className="project-start">
+    <PageIntro title={texts.title} aria-level={2} />
+    <Input label={texts.titleLabel} fullWidth required disabled={disabled} value={title}
       onChange={(event) => onTitleChange(event.target.value)} />
 
     <div className="project-start__source">
-      <Tabs aria-label="Como começar o projeto" options={SOURCE_OPTIONS} value={source}
-        onChange={(_event, value) => handleSourceChange(value as ProjectStartSource)} />
+      <Tabs aria-label={texts.tabsLabel} options={[...texts.options]} value={source}
+        onChange={(_event, value) => onSourceChange(value as ProjectStartSource)} />
 
-      <div className="project-start__panel" role="tabpanel" aria-label={PANEL_TITLES[source]}>
-        <h3 className="project-start__title">{PANEL_TITLES[source]}</h3>
+      <div className="project-start__panel" role="tabpanel" aria-label={texts.panelTitles[source]}>
+        <h3 className="project-start__title">{texts.panelTitles[source]}</h3>
 
         {source === 'blank' && <>
           <p className="project-start__text">
-            Crie um documento vazio e preencha as seções manualmente ou com o apoio do chat de cada seção, na etapa Projeto de pesquisa.
+            {texts.blankDescription}
           </p>
-          <p className="project-start__text">{nextStepHint}</p>
+          <p className="project-start__text">{texts.nextHint}</p>
         </>}
 
         {source === 'text' && <>
           <p className="project-start__text">
-            Cole o texto completo do seu projeto. Ao continuar, o assistente organizará o conteúdo nas seções do documento.
+            {texts.textDescription}
           </p>
-          <Textarea label="Texto completo do projeto" fullWidth minRows={8} disabled={disabled || importing}
-            value={text} onChange={(event) => { reset(); onTextChange(event.target.value); }} />
-          <p className="project-start__text">{importHint}</p>
+          <Textarea label={texts.textLabel} fullWidth minRows={8} disabled={disabled || importing}
+            value={text} onChange={(event) => onTextChange(event.target.value)} />
+          <p className="project-start__text">{texts.importHint}</p>
         </>}
 
         {source === 'docx' && <>
           <p className="project-start__text">
-            Selecione um arquivo Word (.docx). Ao continuar, o assistente extrairá o texto e organizará o conteúdo nas seções do documento.
+            {texts.docxDescription}
           </p>
           {file
             ? <div className="project-start__file">
                 <div>
                   <p className="project-start__file-name">{file.name}</p>
-                  <p className="project-start__hint">{Math.ceil(file.size / 1024)} KB · arquivo selecionado, ainda não enviado</p>
+                  <p className="project-start__hint">{Math.ceil(file.size / 1024)} KB · {texts.selectedFile}</p>
                 </div>
                 <Button variant="outlined" disabled={disabled || importing}
-                  onClick={() => { reset(); onFileChange(null); }}>Remover arquivo</Button>
+                  onClick={() => onFileChange(null)}>{texts.removeFile}</Button>
               </div>
-            : <FileUpload accept=".docx" label="Selecionar arquivo" disabled={disabled || importing}
-                description="Arraste seu documento Word (.docx) ou selecione no dispositivo."
-                onChange={handleFileSelect} />}
-          <p className="project-start__text">{importHint}</p>
+            : <FileUpload accept=".docx" label={texts.selectFile} disabled={disabled || importing}
+                description={texts.uploadDescription}
+                onChange={(files) => onFileChange(files.at(-1) ?? null)} />}
+          <p className="project-start__text">{texts.importHint}</p>
         </>}
 
-        {importing && <Alert severity="info" role="status">Importando conteúdo...</Alert>}
-        {error && <Alert severity="error">{error}</Alert>}
+        {importing && <Alert severity="info" role="status">{texts.importing}</Alert>}
+        {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
       </div>
     </div>
 
     <StepNavigation disabled={disabled} nextDisabled={importing}
-      backLabel="Cancelar" nextLabel={source === 'blank' ? 'Continuar' : 'Importar e continuar'}
-      onBack={onCancel} onNext={handleContinue} />
-  </>;
+      backLabel={texts.cancel} nextLabel={texts.next}
+      onBack={onCancel} onNext={onContinue} />
+  </div>;
 }

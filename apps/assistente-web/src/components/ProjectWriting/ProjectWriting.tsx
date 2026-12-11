@@ -11,6 +11,7 @@ import './ProjectWriting.scss';
 
 export function ProjectWriting(props: ProjectWritingProps) {
   const panelId = useId();
+  const { texts } = props;
   const total = props.preview.sections.length;
   const foundIndex = props.preview.sections.findIndex(
     (section) => section.key === props.preview.activeSectionKey,
@@ -21,26 +22,26 @@ export function ProjectWriting(props: ProjectWritingProps) {
   const { draftPreview, generating, generationErrors } = props;
 
   if (!activeSection) {
-    return <Alert severity="info">Nenhuma seção disponível.</Alert>;
+    return <Alert severity="info">{texts.empty}</Alert>;
   }
 
   const sectionMessages = props.chats.sections[activeSection.key] ?? [];
   const generalMessages = props.chats.general ?? [];
 
   return <div className="project-writing">
-    <p>Escreva nos campos ou use o chat da seção para gerar uma sugestão.</p>
+    <p>{texts.introduction}</p>
     <AssistantStepLayout>
-      <AssistantStepLayout.Navigation aria-label='Seções do projeto'>
-        <h3 className="project-writing__navigation-title">Seções do Projeto</h3>
+      <AssistantStepLayout.Navigation aria-label={texts.navigationTitle}>
+        <h3 className="project-writing__navigation-title">{texts.navigationTitle}</h3>
         <p className="project-writing__position">
           {total > 0
-            ? `Seção ${activeIndex + 1} de ${total}`
-            : 'Nenhuma seção disponível'}
+            ? texts.position(activeIndex + 1, total)
+            : texts.empty}
         </p>
         <Stepper
           variant="clickable"
           orientation="vertical"
-          aria-label="Seções do projeto"
+          aria-label={texts.navigationTitle}
           activeStep={activeIndex}
           steps={props.preview.sections.map((section) => ({
             label: section.label,
@@ -55,7 +56,7 @@ export function ProjectWriting(props: ProjectWritingProps) {
       <AssistantStepLayout.Content id={panelId}>
         <div className="project-writing__section-content">
           <h2 className="project-writing__section-title">{activeSection.label}</h2>
-          <p className='project-writing__section-hint' >Em conversa no assistente</p>
+          <p className='project-writing__section-hint' >{texts.sectionHint}</p>
           {activeSection.guidance.length > 0 && (
             <ul className="project-writing__guidance">
               {activeSection.guidance.map((item, index) => (
@@ -71,8 +72,8 @@ export function ProjectWriting(props: ProjectWritingProps) {
       </AssistantStepLayout.Content>
       <AssistantStepLayout.Aside>
         <Chat
-          title="Assistente de seção"
-          subtitle={`Conversando sobre: ${activeSection.label}`}
+          title={texts.sectionChatTitle}
+          subtitle={texts.sectionChatSubtitle(activeSection.label)}
           key={`intake:${activeSection.key}`}
           messages={sectionMessages}
           variant='fixed'
@@ -88,7 +89,7 @@ export function ProjectWriting(props: ProjectWritingProps) {
           disabled={generating[activeSection.key] === true}
           onClick={() => void props.onGenerateSectionDraft(activeSection.key, activeSection.label)}
         >
-          {generating[activeSection.key] ? 'Gerando sugestão...' : 'Gerar sugestão de texto'}
+          {generating[activeSection.key] ? texts.generating : texts.generate}
         </Button>
         </div>
         {generationErrors[activeSection.key] && (
@@ -96,13 +97,13 @@ export function ProjectWriting(props: ProjectWritingProps) {
             {generationErrors[activeSection.key]}
           </Alert>
         )}
-        <p>Revise a sugestão antes de aplicar ao documento. As mensagens do chat não alteram o texto automaticamente.</p>
+        <p>{texts.suggestionHint}</p>
       </AssistantStepLayout.Aside>
     </AssistantStepLayout>
     <Chat
-      title="Assistente geral"
+      title={texts.generalChatTitle}
       className="project-writing__general-chat"
-      subtitle="Conversa geral do projeto"
+      subtitle={texts.generalChatSubtitle}
       messages={generalMessages}
       variant="floating"
       onMessagesChange={props.onGeneralMessagesChange}

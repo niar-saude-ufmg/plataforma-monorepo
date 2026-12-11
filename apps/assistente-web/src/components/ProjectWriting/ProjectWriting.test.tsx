@@ -5,7 +5,7 @@ import { NiarProvider } from '@niar/ui';
 import type { ChatMessage } from '@niar/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectWriting } from './ProjectWriting';
-import { useProjectWritingGeneration } from '../../hooks/use-project-writing/use-project-writing';
+import { PROJECT_WRITING_TEXTS } from '../../pages/Project/Project.steps';
 import type {
   ProjectWritingProps,
   WritingChats,
@@ -89,6 +89,7 @@ const defaultChats: WritingChats = { sections: {}, general: [] };
 const buildProps = (
   overrides: Partial<ProjectWritingProps> = {},
 ): ProjectWritingProps => ({
+  texts: PROJECT_WRITING_TEXTS,
   preview: defaultPreview,
   chats: defaultChats,
   generalChatOpen: false,
@@ -163,18 +164,35 @@ function ProjectWritingHarness({
     }));
   };
 
-  const generation = useProjectWritingGeneration(onGenerateSectionDraft ?? (async () => 'texto gerado'));
+  const [generating, setGenerating] = useState<Record<string, boolean>>({});
+  const [generationErrors, setGenerationErrors] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<{ sectionKey: string; sectionLabel: string; content: string }[]>([]);
+  const generateDraft = async (sectionKey: string, sectionLabel: string) => {
+    setGenerating((current) => ({ ...current, [sectionKey]: true }));
+    setGenerationErrors((current) => ({ ...current, [sectionKey]: '' }));
+    try {
+      const content = await (onGenerateSectionDraft ?? (async () => 'texto gerado'))(sectionKey);
+      setDrafts((current) => [...current, { sectionKey, sectionLabel, content }]);
+    } catch (error) {
+      setGenerationErrors((current) => ({
+        ...current,
+        [sectionKey]: error instanceof Error ? error.message : 'Falha ao gerar sugestão',
+      }));
+    } finally {
+      setGenerating((current) => ({ ...current, [sectionKey]: false }));
+    }
+  };
   const props = buildProps({
     preview,
     chats,
     onSelectSection: handleSelectSection,
     onChangeSection: handleChangeSection,
     onSectionMessagesChange: handleSectionMessagesChange,
-    generating: generation.generating,
-    generationErrors: generation.generationErrors,
-    draftPreview: generation.draftPreview,
-    onDismissDraftPreview: generation.dismissDraftPreview,
-    onGenerateSectionDraft: generation.generateDraft,
+    generating,
+    generationErrors,
+    draftPreview: drafts[0] ?? null,
+    onDismissDraftPreview: () => setDrafts((current) => current.slice(1)),
+    onGenerateSectionDraft: generateDraft,
   });
 
   return <ProjectWriting {...props} />;

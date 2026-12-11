@@ -62,4 +62,5 @@ jobs:
         run: DATABASE_URL="$TEST_DATABASE_URL" pnpm db:apply:sql
 
       - name: Run tests
-        run: pnpm test --env-mode=loose
+        # Build monorepo já preparou os artefatos das dependências neste job.
+        run: pnpm test --only --env-mode=loose

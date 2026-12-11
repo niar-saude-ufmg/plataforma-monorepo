@@ -1,4 +1,38 @@
 import type { WritingPreview } from './ProjectWriting.types';
+import type { ChatMessage } from '@niar/ui';
+
+const FIXTURE_RESPONSE_DELAY = 400;
+const FIXTURE_GENERATION_DELAY = 600;
+
+export async function getSectionChatFixture(sectionKey: string): Promise<ChatMessage> {
+  await new Promise((resolve) => setTimeout(resolve, FIXTURE_RESPONSE_DELAY));
+  return {
+    id: `intake-${sectionKey}-${Date.now()}`,
+    role: 'assistant',
+    content: 'Posso ajudar a estruturar esta seção. Considere explicitar o contexto, o objetivo e os critérios relevantes para a pesquisa.',
+    channel: 'intake',
+    section_key: sectionKey,
+    created_at: new Date().toISOString(),
+  };
+}
+
+export async function getGeneralChatFixture(): Promise<ChatMessage> {
+  await new Promise((resolve) => setTimeout(resolve, FIXTURE_RESPONSE_DELAY));
+  return {
+    id: `advisory-${Date.now()}`,
+    role: 'assistant',
+    content: 'Posso ajudar a organizar a proposta de pesquisa. Diga qual aspecto você gostaria de aprofundar.',
+    channel: 'advisory',
+    section_key: null,
+    created_at: new Date().toISOString(),
+  };
+}
+
+export async function getSectionDraftFixture(sectionKey: string): Promise<string> {
+  await new Promise((resolve) => setTimeout(resolve, FIXTURE_GENERATION_DELAY));
+  const sectionLabel = projectWritingFixture.sections.find(({ key }) => key === sectionKey)?.label ?? 'pesquisa';
+  return `Texto de exemplo para a seção “${sectionLabel}”.`;
+}
 
 export const projectWritingFixture: WritingPreview = {
   sections: [

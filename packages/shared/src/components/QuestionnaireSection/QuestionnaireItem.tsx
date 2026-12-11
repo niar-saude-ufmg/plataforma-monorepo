@@ -7,10 +7,18 @@ import { QUESTIONNAIRE_FIELD_COMPONENTS } from './QuestionnaireFields';
 export type QuestionnaireItemProps = { item: Item; value?: QuestionnaireAnswerValue; showHeading?: boolean; showInformation?: boolean; readOnly?: boolean; onChange?: (value: QuestionnaireAnswerValue) => void };
 const groupField = (field: QuestionnaireGroupField): Item => ({ ...field, required: field.required ?? false });
 
+/** Índice e título iguais na definição aparecem uma vez só. */
+export function questionnaireItemHeading(item: { index?: string; title?: string }) {
+  const index = item.index?.replace(/\.$/, '');
+  const title = item.title?.trim();
+  if (index && title && index.toLowerCase() === title.toLowerCase()) return title;
+  return [index, title].filter(Boolean).join('. ');
+}
+
 export function QuestionnaireItem({ item, value, showHeading = true, showInformation = true, readOnly = false, onChange }: QuestionnaireItemProps) {
   const inputId = useId();
   const labelId = `${inputId}-label`;
-  const heading = [item.index?.replace(/\.$/, ''), item.title].filter(Boolean).join('. ');
+  const heading = questionnaireItemHeading(item);
   let content;
   if (item.type === 'group') {
     const answers: QuestionnaireGroupAnswers = value && typeof value === 'object' && !Array.isArray(value) ? value : {};

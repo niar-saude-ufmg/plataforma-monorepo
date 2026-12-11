@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import federation from "@originjs/vite-plugin-federation";
+import { testConfig } from "./src/tests/test.config";
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(appDir, "../..");
@@ -54,12 +55,6 @@ export default defineConfig(({ mode }) => {
     build: {
       target: "esnext",
     },
-    test: {
-      globals: true,
-      environment: "jsdom",
-      setupFiles: "./src/test-setup.ts",
-      minWorkers: 2,
-      maxWorkers: 2
-    }
+    test: testConfig,
   };
 });

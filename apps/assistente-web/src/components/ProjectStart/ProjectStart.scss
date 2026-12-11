@@ -1,45 +1,50 @@
-.project-start__source {
+@use '@niar/ui/typography.scss' as typography;
+
+.project-start {
   display: grid;
-  gap: var(--niar-spacing-lg);
-}
+  gap: var(--niar-spacing-xl);
 
-.project-start__panel {
-  display: grid;
-  gap: var(--niar-spacing-md);
-}
+  &__source {
+    display: grid;
+    gap: var(--niar-spacing-lg);
+  }
 
-.project-start__title {
-  margin: 0;
-  font-size: var(--niar-font-size-subtitle);
-  font-weight: var(--niar-font-weight-semibold);
-  color: var(--niar-colors-brand-deep);
-}
+  &__panel {
+    display: grid;
+    gap: var(--niar-spacing-md);
+  }
 
-.project-start__text {
-  margin: 0;
-  font-size: var(--niar-font-size-body);
-  line-height: var(--niar-line-height-relaxed);
-}
+  &__title {
+    @include typography.typography-subtitle;
+    margin: 0;
+    color: var(--niar-colors-brand-deep);
+  }
 
-.project-start__hint {
-  margin: 0;
-  color: var(--niar-colors-neutral-charcoal);
-  font-size: var(--niar-font-size-caption);
-}
+  &__text {
+    @include typography.typography-body;
+    margin: 0;
+  }
 
-.project-start__file {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--niar-spacing-md);
-  border: var(--niar-border-width-default) solid var(--niar-colors-border);
-  border-radius: var(--niar-radius-medium);
-  padding: var(--niar-spacing-md);
-}
+  &__hint {
+    @include typography.typography-caption;
+    margin: 0;
+    color: var(--niar-colors-neutral-charcoal);
+  }
 
-.project-start__file-name {
-  margin: 0 0 var(--niar-spacing-2xs);
-  font-size: var(--niar-font-size-body);
-  overflow-wrap: anywhere;
+  &__file {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--niar-spacing-md);
+    border: var(--niar-border-width-default) solid var(--niar-colors-border);
+    border-radius: var(--niar-radius-medium);
+    padding: var(--niar-spacing-md);
+  }
+
+  &__file-name {
+    @include typography.typography-body;
+    margin: 0 0 var(--niar-spacing-2xs);
+    overflow-wrap: anywhere;
+  }
 }
