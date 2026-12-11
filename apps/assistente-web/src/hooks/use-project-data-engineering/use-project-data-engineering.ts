@@ -7,21 +7,28 @@ import type { ProjectStageResult } from '../use-project/use-project.types';
 
 export type DataEngineeringDialog = 'generate' | 'replan' | 'restore' | null;
 
-export function useProjectDataEngineering() {
+export type ProjectDataEngineeringOptions = {
+  initialCatalog?: CatalogState;
+  initialChatFail?: boolean;
+  initialValidationScenario?: 'success' | 'failure';
+  initialSubmissionFail?: boolean;
+};
+
+export function useProjectDataEngineering(options: ProjectDataEngineeringOptions = {}) {
   const panelId = useId();
   const [step, setStep] = useState(0);
   const previousStep = useRef(step);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const [dataset, setDataset] = useState('');
-  const [catalog, setCatalog] = useState<CatalogState>('ready');
+  const [catalog, setCatalog] = useState<CatalogState>(options.initialCatalog ?? 'ready');
   const [attributes, setAttributes] = useState<string[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [chatFail, setChatFail] = useState(false);
+  const [chatFail, setChatFail] = useState(options.initialChatFail ?? false);
   const [chatError, setChatError] = useState('');
   const [script, setScript] = useState('');
   const [validation, setValidation] = useState<ScriptValidationResult | null>(null);
   const [validatedScript, setValidatedScript] = useState<string | null>(null);
-  const [validationScenario, setValidationScenario] = useState<'success' | 'failure'>('success');
+  const [validationScenario, setValidationScenario] = useState<'success' | 'failure'>(options.initialValidationScenario ?? 'success');
   const [validating, setValidating] = useState(false);
   const [versions, setVersions] = useState<LocalVersion[]>([]);
   const [referenceId, setReferenceId] = useState<number | null>(null);
@@ -31,7 +38,7 @@ export function useProjectDataEngineering() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [submission, setSubmission] = useState<SubmissionStatus>('idle');
-  const [submissionFail, setSubmissionFail] = useState(false);
+  const [submissionFail, setSubmissionFail] = useState(options.initialSubmissionFail ?? false);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 

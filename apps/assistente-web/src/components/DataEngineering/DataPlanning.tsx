@@ -1,4 +1,4 @@
-import { Alert, Chat, type ChatMessage } from '@niar/ui';
+import { Alert, Chat } from '@niar/ui';
 import { datasets } from './fixtures';
 import type { DataPlanningProps } from './DataEngineering.types';
 export function DataPlanning({ dataset, messages, onMessagesChange, error, onError, onSend, texts }: DataPlanningProps) {

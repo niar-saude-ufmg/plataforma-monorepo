@@ -17,6 +17,7 @@ describe('useProject', () => {
         canRetry: false,
         onRetry: vi.fn(),
         onNavigateToProjects: vi.fn(),
+        onNavigateToPlatform: vi.fn(),
       });
     });
 

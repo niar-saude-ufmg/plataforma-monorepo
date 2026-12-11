@@ -1,5 +1,7 @@
 import type { CleaningVersion } from '../../types/assistant.types';
 
+export type CatalogState = 'ready' | 'loading' | 'empty' | 'error';
+
 export const syntheticDataNotice = 'Os conjuntos disponíveis usam dados sintéticos de demonstração. Apenas o esquema (tabelas e colunas) está disponível; as amostras são fictícias e servem apenas como referência.';
 export const datasets = [
   { id: 'hospital', name: 'Conjunto de Saúde de Exemplo', description: 'Dados sintéticos de pacientes e atendimentos para explorar o esquema e planejar a análise.' },

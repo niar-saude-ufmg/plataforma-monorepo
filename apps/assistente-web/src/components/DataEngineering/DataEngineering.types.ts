@@ -1,4 +1,4 @@
-import type { LocalVersion, ScriptValidationResult } from './fixtures';
+import type { CatalogState, LocalVersion, ScriptValidationResult } from './fixtures';
 import type { ChatMessage } from '@niar/ui';
 import type { ProjectDataEngineeringController } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
 import type { SubmissionStatus } from './ProjectSubmission.types';
@@ -55,6 +55,7 @@ export type DataEngineeringTexts = {
       history: (count: number) => string;
       noChanges: string;
     };
+    codeLabel: string;
     placeholder: string;
     editHint: string;
     actions: { generate: string; save: string; replan: string; restore: string };
@@ -133,7 +134,6 @@ export type DataEngineeringTexts = {
   };
 };
 
-export type CatalogState = 'ready' | 'loading' | 'empty' | 'error';
 export type DatasetSelectionProps = {
   selected: string;
   onSelect: (id: string) => void;

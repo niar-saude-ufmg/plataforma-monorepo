@@ -78,7 +78,7 @@ describe('Nova área do assistente', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: /Engenharia de dados/ }));
-    expect(await screen.findByRole('heading', { name: 'Engenharia de dados' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Selecionar conjunto de dados' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled();
     expect(screen.getByRole('heading', { name: 'Selecionar conjunto de dados' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));

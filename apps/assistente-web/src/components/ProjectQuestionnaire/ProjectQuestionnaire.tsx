@@ -3,7 +3,7 @@ import { getQuestionnaireOccurrenceLabels, QuestionnaireInformation, Questionnai
 import { Alert, Card, PageIntro, Stepper } from '@niar/ui';
 import { AssistantStepLayout } from '../../layouts/AssistantStepLayout/AssistantStepLayout';
 import { StepNavigation } from '../StepNavigation';
-import type { ProjectQuestionnaireProps, ProjectQuestionnaireTexts, QuestionnaireReferenceOverviewProps } from './ProjectQuestionnaire.types';
+import type { ProjectQuestionnaireProps, QuestionnaireReferenceOverviewProps } from './ProjectQuestionnaire.types';
 import './ProjectQuestionnaire.scss';
 export type { ProjectQuestionnaireProps, ProjectQuestionnaireTexts } from './ProjectQuestionnaire.types';
 

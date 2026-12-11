@@ -167,8 +167,6 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
     restoreBody: 'A cópia escolhida substituirá o script, a validação e a conversa do rascunho atual. As versões locais já salvas serão preservadas.', restoreLabel: 'Versão salva', savedAt: (date) => `Salva em ${date}`,
   },
   navigation: { back: 'Voltar', backToScript: 'Voltar ao script', continue: 'Continuar', validate: 'Validar script', goToSubmission: 'Ir para submissão', sending: 'Enviando...', retry: 'Tentar novamente', submit: 'Enviar para avaliação', saveAndExit: 'Salvar e sair' },
-  notice: (version) => `Versão ${version} salva localmente.`,
-  versionDate: (version) => formatVersionDate(version.created_at),
 };
 
 type ProjectStepHooks = {
