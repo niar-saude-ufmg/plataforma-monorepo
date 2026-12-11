@@ -71,6 +71,8 @@ describe('useProject', () => {
         onRetry: vi.fn(),
         onNavigateToProjects: vi.fn(),
         onNavigateToPlatform: vi.fn(),
+        questionnaireResearcher: { fullName: 'Pesquisadora Teste' },
+        onImport: vi.fn().mockResolvedValue(undefined),
       });
     });
 

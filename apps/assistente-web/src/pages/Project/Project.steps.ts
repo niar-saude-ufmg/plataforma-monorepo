@@ -428,6 +428,7 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
 export function useProjectSteps({ questionnaire, questionnairePreview, ...options }: Omit<UseProjectArgs, 'steps'> & {
   questionnaire: ProjectQuestionnaireResponse | null;
   questionnairePreview: ProjectQuestionnaireResponse | null;
+  questionnaireResearcher: { fullName: string; institution?: string | null; organizationalUnit?: string | null };
   onNavigateToPlatform: () => void;
   onImport: (source: 'text' | 'docx', content: string | File) => Promise<void>;
 }) {
@@ -436,7 +437,11 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
     : questionnairePreview?.is_active === true && questionnairePreview.use_in_project === true && Boolean(questionnairePreview.published_at);
   const project = useProject({ ...options, steps: getProjectSteps(includeQuestionnaire) });
   const start = useProjectStart({ project, onImport: options.onImport });
-  const questionnaireStage = useProjectQuestionnaire({ project, questionnaire: options.session ? boundQuestionnaire : includeQuestionnaire ? questionnairePreview : null });
+  const questionnaireStage = useProjectQuestionnaire({
+    project,
+    questionnaire: options.session ? boundQuestionnaire : includeQuestionnaire ? questionnairePreview : null,
+    researcher: options.questionnaireResearcher,
+  });
   const writing = useProjectWriting({ project });
   const review = useProjectReview({
     project,

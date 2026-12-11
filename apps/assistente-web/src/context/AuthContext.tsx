@@ -14,6 +14,10 @@ export type User = {
   full_name: string;
   role: string;
   account_status: 'pending' | 'active' | 'rejected' | 'disabled';
+  profile?: {
+    institution: string | null;
+    organizational_unit: string | null;
+  };
 };
 
 const readUserFromShellSession = (): User | null => {
@@ -26,6 +30,12 @@ const readUserFromShellSession = (): User | null => {
     full_name: session.name,
     role: session.role,
     account_status: session.accountStatus ?? 'active',
+    ...(session.profile ? {
+      profile: {
+        institution: session.profile.institution,
+        organizational_unit: session.profile.organizationalUnit,
+      },
+    } : {}),
   };
 };
 

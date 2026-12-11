@@ -19,11 +19,13 @@ import {
   selectProjectImportOperation,
 } from '../../store/projects/projects.selectors';
 import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
+import { useAuth } from '../../context/AuthContext';
 
 export function Project() {
   const navigate = useNavigate();
   const { id } = useParams();
   const dispatch = useAppDispatch();
+  const { user } = useAuth();
   const selected = useAppSelector(selectCurrentProject);
   const session = id && selected?.id !== Number(id) ? null : selected;
   const questionnairePreview = useAppSelector(selectActiveProjectQuestionnaire);
@@ -101,7 +103,13 @@ export function Project() {
   const saving = saveOperation.status === 'pending' || createOperation.status === 'pending' || importOperation.status === 'pending';
   const apiError = importOperation.error ?? saveOperation.error ?? createOperation.error ?? loadOperation.error ?? questionnaireOperation.error;
   const { project, stepViews, stepConfig } = useProjectSteps({
-    id, session, questionnaire, questionnairePreview, loading, saving,
+    id, session, questionnaire, questionnairePreview,
+    questionnaireResearcher: {
+      fullName: user?.full_name ?? '',
+      institution: user?.profile?.institution,
+      organizationalUnit: user?.profile?.organizational_unit,
+    },
+    loading, saving,
     apiError: apiError?.message,
     canRetry: loadOperation.status === 'failed' || questionnaireOperation.status === 'failed',
     onRetry: () => {

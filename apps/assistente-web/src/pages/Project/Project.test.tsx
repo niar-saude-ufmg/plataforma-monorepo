@@ -10,7 +10,10 @@ import { AssistantRoutes } from '../../routes/AssistantRoutes';
 import { projectBackend, projectSession } from '../../tests/fixtures/project-api.fixture';
 import { FIAR_QUESTIONNAIRE } from '../../tests/fixtures/questionnaire.fixture';
 
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 1, role: 'researcher' }, loading: false, logout: vi.fn() }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: {
+  id: 1, role: 'researcher', full_name: 'Pesquisadora Teste',
+  profile: { institution: 'UFMG', organizational_unit: 'Faculdade de Medicina' },
+}, loading: false, logout: vi.fn() }) }));
 const questionnaire: ProjectQuestionnaireResponse = {
   id: 7, key: 'custom_form', version: 1, title: 'Modelo vinculado', is_active: false,
   use_in_project: true, published_at: '2026-01-01T00:00:00Z', definition_json: {
