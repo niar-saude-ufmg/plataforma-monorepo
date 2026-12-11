@@ -13,7 +13,6 @@ export type User = {
   email: string;
   full_name: string;
   role: string;
-  is_active: boolean;
   account_status: 'pending' | 'active' | 'rejected' | 'disabled';
 };
 
@@ -26,7 +25,6 @@ const readUserFromShellSession = (): User | null => {
     email: session.email,
     full_name: session.name,
     role: session.role,
-    is_active: true,
     account_status: session.accountStatus ?? 'active',
   };
 };

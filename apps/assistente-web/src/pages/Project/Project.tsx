@@ -16,7 +16,7 @@ import {
   selectProjectQuestionnaireOperation, selectProjectLoadOperation, selectProjectSaveOperation,
   selectProjectCreateOperation,
 } from '../../store/projects/projects.selectors';
-import { newAssistantRoute } from '../../routes/assistant-routes';
+import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
 
 export function Project() {
   const navigate = useNavigate();
@@ -94,6 +94,7 @@ export function Project() {
       }
     },
     onNavigateToProjects: () => navigate(newAssistantRoute('/projetos')),
+    onNavigateToPlatform: () => navigate(researcherPlatformRoute('projetos')),
     onSaveDraft: persistDraft,
   });
   const { currentStep, steps } = project;

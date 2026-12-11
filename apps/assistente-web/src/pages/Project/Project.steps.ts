@@ -13,6 +13,7 @@ import { useProjectQuestionnaire } from '../../hooks/use-project-questionnaire/u
 import { useProjectStart } from '../../hooks/use-project-start/use-project-start';
 import { useProjectReview } from '../../hooks/use-project-review/use-project-review';
 import { useProjectWriting } from '../../hooks/use-project-writing/use-project-writing';
+import { useProjectDataEngineering } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
 import type { ProjectContext, ProjectStep } from '../../hooks/use-project/use-project.types';
 
 const PROJECT_DESCRIPTION = 'Estruture seu projeto de pesquisa com o apoio do assistente.';
@@ -95,11 +96,14 @@ type ProjectStepHooks = {
   review: ReturnType<typeof useProjectReview>;
   questionnaire: ReturnType<typeof useProjectQuestionnaire>;
   writing: ReturnType<typeof useProjectWriting>;
+  dataEngineering: ReturnType<typeof useProjectDataEngineering>;
 };
 
 type ProjectStepContext = {
   project: ProjectContext;
   stages: ProjectStepHooks;
+  includeQuestionnaire: boolean;
+  onNavigateToPlatform: () => void;
 };
 
 type ProjectStepNavigation = {
@@ -291,14 +295,25 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
   data_engineering: {
     label: 'Engenharia de dados',
     description: PROJECT_DESCRIPTION,
-    navigationMode: 'standard',
-    render: () => ({ content: createElement(DataEngineering) }),
+    navigationMode: 'internal',
+    unframed: true,
+    render: ({ project, stages, includeQuestionnaire, onNavigateToPlatform }) => ({
+      content: createElement(DataEngineering, {
+        controller: stages.dataEngineering,
+        includeForm: includeQuestionnaire,
+        projectTitle: project.title,
+        onBack: project.goBack,
+        onExit: project.onNavigateToProjects,
+        onTrack: onNavigateToPlatform,
+      }),
+    }),
   },
 };
 
 export function useProjectSteps({ questionnaire, questionnairePreview, ...options }: Omit<UseProjectArgs, 'steps'> & {
   questionnaire: ProjectQuestionnaireResponse | null;
   questionnairePreview: ProjectQuestionnaireResponse | null;
+  onNavigateToPlatform: () => void;
 }) {
   const boundQuestionnaire = questionnaire ?? (!options.id && options.session?.section_data._questionnaire?.questionnaire_id === questionnairePreview?.id ? questionnairePreview : null);
   const includeQuestionnaire = options.session ? boundQuestionnaire !== null
@@ -315,8 +330,9 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
     } : null,
     values: writing.props.preview.values,
   });
-  const stages: ProjectStepHooks = { start, questionnaire: questionnaireStage, writing, review };
-  const context = { project, stages };
+  const dataEngineering = useProjectDataEngineering();
+  const stages: ProjectStepHooks = { start, questionnaire: questionnaireStage, writing, review, dataEngineering };
+  const context = { project, stages, includeQuestionnaire, onNavigateToPlatform: options.onNavigateToPlatform };
 
   const stepViews = Object.fromEntries(
     Object.entries(PROJECT_STEP_CONFIG).map(([key, config]) => [key, config.render(context)]),

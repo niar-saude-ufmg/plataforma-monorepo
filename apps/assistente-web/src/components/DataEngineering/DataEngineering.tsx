@@ -1,107 +1,35 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Card, Select, Snackbar, Stepper, type ChatMessage } from '@niar/ui';
+import { Button, Card, Select, Snackbar, Stepper } from '@niar/ui';
 import { ConfirmationDialog } from '@niar/shared';
 import { AssistantStepLayout } from '../../layouts/AssistantStepLayout/AssistantStepLayout';
 import { StepNavigation } from '../StepNavigation';
-import { DatasetSelection, type CatalogState } from './DatasetSelection';
+import type { ProjectDataEngineeringController } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
+import { DatasetSelection } from './DatasetSelection';
 import { DatasetExploration } from './DatasetExploration';
 import { DataPlanning } from './DataPlanning';
 import { ScriptEditor } from './ScriptEditor';
 import { ScriptValidation } from './ScriptValidation';
-import { ProjectSubmission, type SubmissionStatus } from './ProjectSubmission';
-import { exampleScript, formatVersionDate, validationFixtures, type LocalVersion, type ScriptValidationResult } from './fixtures';
+import { ProjectSubmission } from './ProjectSubmission';
 import './DataEngineering.scss';
 
-const steps = ['Selecionar conjunto', 'Explorar dados', 'Planejamento', 'Script', 'Validação', 'Submissão'];
-type Props = { includeForm?: boolean; projectTitle?: string; onBack?: () => void; onExit?: () => void; onTrack?: () => void };
-export function DataEngineering({ includeForm = false, projectTitle = '', onBack, onExit, onTrack }: Props) {
-  const panelId = useId();
-  const [step, setStep] = useState(0);
-  const previousStep = useRef(step);
-  useEffect(() => {
-    if (previousStep.current === step) return;
-    previousStep.current = step;
-    const panel = document.getElementById(panelId);
-    panel?.focus({ preventScroll: true });
-    panel?.scrollIntoView?.({ block: 'start' });
-  }, [step, panelId]);
-  const [dataset, setDataset] = useState('');
-  const [catalog, setCatalog] = useState<CatalogState>('ready');
-  const [attributes, setAttributes] = useState<string[]>([]);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [chatFail, setChatFail] = useState(false);
-  const [chatError, setChatError] = useState('');
-  const [script, setScript] = useState('');
-  const [validation, setValidation] = useState<ScriptValidationResult | null>(null);
-  const [validatedScript, setValidatedScript] = useState<string | null>(null);
-  const [validationScenario, setValidationScenario] = useState<'success' | 'failure'>('success');
-  const [validating, setValidating] = useState(false);
-  const [versions, setVersions] = useState<LocalVersion[]>([]);
-  const [referenceId, setReferenceId] = useState<number | null>(null);
-  const [target, setTarget] = useState('');
-  const [scriptStatus, setScriptStatus] = useState<'draft' | 'saved' | 'restored'>('draft');
-  const [dialog, setDialog] = useState<'generate' | 'replan' | 'restore' | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [submission, setSubmission] = useState<SubmissionStatus>('idle');
-  const [submissionFail, setSubmissionFail] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const reference = versions.find(({ id }) => id === referenceId);
-  const locked = busy || validating || submission === 'sending';
-  const stale = validation !== null && validatedScript !== script;
-  const currentValidation = validatedScript === script ? validation : null;
-  const messageSnapshot = messages.map(({ role, content }) => ({ role, content }));
-  const matchesDraft = (version: LocalVersion) => version.script_content === script
-    && JSON.stringify(version.validation_result) === JSON.stringify(currentValidation)
-    && JSON.stringify(version.messages_snapshot) === JSON.stringify(messageSnapshot);
-  const changed = reference ? !matchesDraft(reference) : Boolean(script || currentValidation || messages.length);
-  const restorable = versions.filter((version) => !matchesDraft(version));
-  const restoreTarget = versions.find(({ id }) => String(id) === target);
-  const openRestore = () => { setTarget(String(restorable[0]?.id ?? '')); setDialog('restore'); };
-  const resetSubmission = () => setSubmission('idle');
-  const changeScript = (value: string) => { setScript(value); resetSubmission(); };
-  const saveVersion = () => {
-    const number = versions.length + 1;
-    const version: LocalVersion = {
-      id: number, session_id: 0, version_number: number, label: number === 1 ? 'Planejamento inicial' : 'Ajustes da engenharia',
-      script_content: script, validation_result: currentValidation,
-      messages_snapshot: messageSnapshot, notes: '', created_at: new Date().toISOString(),
-    };
-    setVersions((current) => [...current, version]); setReferenceId(number); setTarget(String(number));
-    setScriptStatus('saved'); setNotice(`Versão ${number} salva localmente.`);
-  };
-  const confirm = () => {
-    setBusy(true);
-    timer.current = setTimeout(() => {
-      if (dialog === 'restore') {
-        const version = versions.find(({ id }) => String(id) === target);
-        if (version) {
-          setScript(version.script_content); setValidation(version.validation_result); setValidatedScript(version.validation_result ? version.script_content : null);
-          setMessages(version.messages_snapshot.map((message, index) => ({ ...message, id: `restored-${version.id}-${index}` })));
-          setReferenceId(version.id); setScriptStatus('restored');
-          setNotice(`Versão ${version.version_number} restaurada. Histórico preservado.`);
-        }
-      } else {
-        setValidation(null); setValidatedScript(null);
-        if (dialog === 'generate') { setScript(exampleScript); setScriptStatus('draft'); setNotice('Script de exemplo gerado localmente.'); }
-        if (dialog === 'replan') {
-          setScript(''); setMessages([]); setChatError(''); setReferenceId(null); setScriptStatus('draft'); setStep(2);
-          setNotice('Planejamento reiniciado. Conjunto e histórico preservados.');
-        }
-      }
-      resetSubmission(); setBusy(false); setDialog(null);
-    }, 500);
-  };
-  const validate = () => {
-    setValidating(true); resetSubmission();
-    timer.current = setTimeout(() => { setValidation(validationFixtures[validationScenario]); setValidatedScript(script); setValidating(false); }, 650);
-  };
-  const submit = () => {
-    if (submission === 'sent') return;
-    setSubmission('sending');
-    timer.current = setTimeout(() => setSubmission(submissionFail ? 'error' : 'sent'), 800);
-  };
+export type DataEngineeringProps = {
+  controller: ProjectDataEngineeringController;
+  includeForm?: boolean;
+  projectTitle?: string;
+  onBack?: () => void;
+  onExit?: () => void;
+  onTrack?: () => void;
+};
+
+export function DataEngineering({ controller, includeForm = false, projectTitle = '', onBack, onExit, onTrack }: DataEngineeringProps) {
+  const {
+    DATA_ENGINEERING_STEPS: steps, panelId, step, setStep, dataset, catalog, setCatalog, selectDataset,
+    attributes, setAttributes, messages, setMessages, chatFail, setChatFail, chatError, setChatError,
+    sendPlanningMessage, script, changeScript, validation, stale, currentValidation, validationScenario,
+    setValidationScenario, validating, versions, reference, changed, restorable, target, setTarget,
+    restoreTarget, scriptStatus, dialog, setDialog, busy, locked, notice, setNotice, submission,
+    submissionFail, setSubmissionFail, saveVersion, openRestore, confirm, validate, submit, formatVersionDate,
+  } = controller;
+
   return <div className="data-engineering">
     <AssistantStepLayout>
       <AssistantStepLayout.Navigation aria-label="Subetapas de engenharia de dados">
@@ -110,9 +38,9 @@ export function DataEngineering({ includeForm = false, projectTitle = '', onBack
       </AssistantStepLayout.Navigation>
       <AssistantStepLayout.Content id={panelId} role="region" aria-label={steps[step]} tabIndex={-1} aria-busy={locked}>
         <Card variant="outlined" className="data-engineering__card" sx={{ '& > .MuiCardContent-root': { padding: { xs: 'var(--niar-spacing-md)', sm: 'var(--niar-spacing-2xl)' } } }}>
-          {step === 0 && <DatasetSelection selected={dataset} state={catalog} onRetry={() => setCatalog('ready')} onSelect={(value) => { setDataset(value); setAttributes([]); resetSubmission(); }} />}
+          {step === 0 && <DatasetSelection selected={dataset} state={catalog} onRetry={() => setCatalog('ready')} onSelect={selectDataset} />}
           {step === 1 && <DatasetExploration dataset={dataset} selected={attributes} onChange={setAttributes} />}
-          {step === 2 && <DataPlanning dataset={dataset} messages={messages} onMessagesChange={setMessages} fail={chatFail} error={chatError} onError={setChatError} />}
+          {step === 2 && <DataPlanning dataset={dataset} messages={messages} onMessagesChange={setMessages} error={chatError} onError={setChatError} onSend={sendPlanningMessage} />}
           {step === 3 && <ScriptEditor script={script} onChange={changeScript} status={scriptStatus} versions={versions} reference={reference} changed={changed} canRestore={restorable.length > 0}
             onGenerate={() => setDialog('generate')} onSave={saveVersion} onReplan={() => setDialog('replan')} onRestore={openRestore} />}
           {step === 4 && <ScriptValidation result={validation} stale={stale} busy={validating} onValidate={validate} />}
@@ -136,7 +64,7 @@ export function DataEngineering({ includeForm = false, projectTitle = '', onBack
     <details className="data-engineering__demo" aria-label="Controles de demonstração">
       <summary>Controles de demonstração</summary>
       <div className="data-engineering__stack">
-        {step === 0 && <Select label="Cenário do catálogo (demonstração)" value={catalog} onChange={(e) => setCatalog(e.target.value as CatalogState)} options={[
+        {step === 0 && <Select label="Cenário do catálogo (demonstração)" value={catalog} onChange={(e) => setCatalog(e.target.value as typeof catalog)} options={[
           { value: 'ready', label: 'Disponível' }, { value: 'loading', label: 'Carregando' }, { value: 'empty', label: 'Vazio' }, { value: 'error', label: 'Erro' },
         ]} />}
         {step === 2 && <Select label="Resposta do planejamento (demonstração)" value={chatFail ? 'error' : 'success'} onChange={(e) => setChatFail(e.target.value === 'error')} options={[{ value: 'success', label: 'Sucesso' }, { value: 'error', label: 'Erro' }]} />}
@@ -156,7 +84,7 @@ export function DataEngineering({ includeForm = false, projectTitle = '', onBack
         </> : <>
           <p>A cópia escolhida substituirá o script, a validação e a conversa do rascunho atual. As versões locais já salvas serão preservadas.</p>
           <Select label="Versão salva" value={target} disabled={busy} onChange={(e) => setTarget(e.target.value)} options={versions.map((version) => ({
-            value: String(version.id), label: `v${version.version_number} · ${version.label}`, disabled: matchesDraft(version),
+            value: String(version.id), label: `v${version.version_number} · ${version.label}`, disabled: !changed && version.id === reference?.id,
           }))} />
           {restoreTarget && <p>Salva em {formatVersionDate(restoreTarget.created_at)}</p>}
         </>}
