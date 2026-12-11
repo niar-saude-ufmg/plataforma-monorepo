@@ -20,14 +20,12 @@ const readUserFromShellSession = (): User | null => {
   const session = readPlatformSession();
   if (!session) return null;
 
-  const accountStatus = session.accountStatus ?? 'active';
-
   return {
     id: session.id,
     email: session.email,
     full_name: session.name,
     role: session.role,
-    account_status: accountStatus,
+    account_status: session.accountStatus ?? 'active',
   };
 };
 
@@ -80,9 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(() => {
-        // Falha de rede/servidor não deve deslogar ninguém — só significa
-        // que não deu pra confirmar a validade agora. Mantém a sessão que
-        // já estava salva.
+        //Falha de rede/servidor não deve deslogar ninguém, só significa
+        // que não deu pra confirmar a validade agora. Mantém a sessão.
         console.warn("Não foi possível confirmar a validade da sessão.");
       })
       .finally(() => setLoading(false));

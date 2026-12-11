@@ -1,43 +1,8 @@
-import type { QuestionnaireDefinition, QuestionnaireDraftAnswersInput } from '@niar/contracts';
 import { Alert, Button, Card } from '@niar/ui';
-import { VerificationResults, type VerificationResult } from '../VerificationResults';
+import { VerificationResults } from '../VerificationResults';
+import type { ProjectReviewProps } from './ProjectReview.types';
 import './ProjectReview.scss';
-
-export type ProjectReviewQuestionnaire = {
-  definition: QuestionnaireDefinition;
-  answers: QuestionnaireDraftAnswersInput | null;
-};
-
-export type ProjectReviewProps = {
-  onReviewQuestionnaire?: () => void;
-  onReviewProject: () => void;
-  onRunChecklist: () => void;
-  status: 'idle' | 'pending' | 'succeeded' | 'failed';
-  results: VerificationResult[];
-  progress: { pending: string[] } | null;
-  hasProjectContent: boolean;
-  disabled: boolean;
-  texts: {
-    questionnaireTitle: string;
-    questionnaireDescription: string;
-    pending: (sections: string[]) => string;
-    complete: string;
-    reviewQuestionnaire: string;
-    projectTitle: string;
-    projectDescription: string;
-    noContent: string;
-    reviewProject: string;
-    run: string;
-    idle: string;
-    running: string;
-    runningDescription: string;
-    resultTitle: string;
-    resultDescription: (passed: number, total: number) => string;
-    statusLabels: Record<VerificationResult['status'], string>;
-    error: string;
-    errorDescription: string;
-  };
-};
+export type { ProjectReviewProps } from './ProjectReview.types';
 
 export function ProjectReview({
   onReviewQuestionnaire, onReviewProject, onRunChecklist, status, results,

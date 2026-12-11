@@ -17,3 +17,9 @@ it('distingue os resultados por texto acessível, sem depender apenas de cor', (
   expect(within(results).getByText('Falha:')).toBeInTheDocument();
   expect(within(results).getByText('Detalhe os métodos.')).toBeInTheDocument();
 });
+
+it('permite apresentar o status depois do critério sem depender de cor', () => {
+  render(<NiarProvider><VerificationResults title="Critérios técnicos" statusPosition="after" statusLabels={{ passed: 'OK', warning: 'Atenção', failed: 'Falha' }}
+    items={[{ id: 'syntax', title: 'Sintaxe', status: 'passed' }]} /></NiarProvider>);
+  expect(screen.getByRole('listitem')).toHaveTextContent('Sintaxe · OK');
+});
