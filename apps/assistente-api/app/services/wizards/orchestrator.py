@@ -21,6 +21,7 @@ from app.services.llm.prompts import (
 )
 from app.services.quality.criteria import PROJECT_CRITERIA, all_criteria_labels
 from app.services.wizards.section_migration import migrate_section_data
+from app.services.wizards.questionnaire_context import get_questionnaire_context
 from app.services.llm.json_utils import coerce_section_value, normalize_section_draft_result, parse_json_object
 from app.services.scriptgen.validator import validate_script
 from app.services.wizards.chat_context import (
@@ -133,6 +134,9 @@ async def get_linked_project_context(db: AsyncSession, session: WizardSession) -
             continue
         label = SECTION_LABELS.get(key, key)
         lines.append(f"- {label}: {truncate_text(raw, 800)}")
+    questionnaire_context = await get_questionnaire_context(db, section_data)
+    if questionnaire_context:
+        lines.extend(["", questionnaire_context])
     return "\n".join(lines) if len(lines) > 1 else ""
 
 
@@ -144,6 +148,7 @@ async def run_doc_intake(
     section_data = json.loads(session.section_data or "{}")
     current_section = section_data.get("_current_section", PROJECT_DOC_SECTIONS[0])
     guidance = SECTION_GUIDANCE.get(current_section, "")
+    questionnaire_context = await get_questionnaire_context(db, section_data)
 
     messages = [
         {"role": "system", "content": DOC_SYSTEM_PROMPT},
@@ -153,6 +158,7 @@ async def run_doc_intake(
                 f"Seção atual: {current_section} ({SECTION_LABELS.get(current_section, current_section)}). "
                 f"Objetivo da seção: {guidance} "
                 f"Resumo das seções já preenchidas:\n{section_context_summary(section_data)}\n"
+                f"{questionnaire_context}\n"
                 "Seja claro e objetivo. Se o pesquisador pedir listas, referências bibliográficas ou "
                 "dados epidemiológicos, entregue a lista completa em português, sem cortar no meio. "
                 "Caso contrário, prefira respostas curtas com até 2 perguntas de acompanhamento."
@@ -180,6 +186,7 @@ async def run_advisory_chat(
 ) -> str:
     section_data = json.loads(session.section_data or "{}")
     summary = section_context_summary(section_data)
+    questionnaire_context = await get_questionnaire_context(db, section_data)
 
     messages = [
         {"role": "system", "content": ADVISORY_SYSTEM_PROMPT},
@@ -187,6 +194,7 @@ async def run_advisory_chat(
             "role": "system",
             "content": (
                 f"Resumo do documento do projeto (somente leitura, para contexto):\n{summary}\n"
+                f"{questionnaire_context}\n"
                 "Responda de forma clara: até 6 frases quando possível."
             ),
         },
@@ -214,6 +222,7 @@ async def extract_section_content(
 ) -> dict:
     section_data = migrate_section_data(json.loads(session.section_data or "{}"))
     existing = str(section_data.get(section_key, "") or "").strip()
+    questionnaire_context = await get_questionnaire_context(db, section_data)
     section_messages = messages_for_channel(session.messages, "intake", section_key=section_key)
     if not existing and not any(msg.role == "user" and msg.content.strip() for msg in section_messages):
         raise InsufficientSectionContextError(
@@ -230,6 +239,8 @@ async def extract_section_content(
             ),
         },
     ]
+    if questionnaire_context:
+        messages.append({"role": "system", "content": questionnaire_context})
     for msg in section_messages:
         messages.append({"role": msg.role, "content": msg.content})
     messages.append({

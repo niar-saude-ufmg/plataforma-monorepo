@@ -34,9 +34,6 @@ function existingBackend(saveError?: string) {
       _questionnaire: { questionnaire_id: 7, sections: { identification: { purpose: 'Texto inicial' } } } },
   }) });
 }
-async function chooseStep(label: string) {
-  await userEvent.click(within(screen.getByRole('tablist', { name: 'Etapas do projeto' })).getByRole('tab', { name: new RegExp(label) }));
-}
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe('Salvamento comum do projeto', () => {
   it('salva respostas e posição pelo Redux antes de navegar, preservando outras seções', async () => {
@@ -47,9 +44,14 @@ describe('Salvamento comum do projeto', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Próximo item' }));
     expect(await screen.findByRole('radio', { name: 'Confirmado' })).toBeInTheDocument();
     expect(store.getState().projects.selected?.section_data._questionnaire?.sections.identification).toEqual({ purpose: 'Preenchimento parcial' });
+    expect(api.getSession().section_data._questionnaire?.sections.identification).toEqual({ purpose: 'Preenchimento parcial' });
     expect(api.getSession().section_data.background).toBe('Projeto preservado');
     expect(store.getState().projects.operations.save.status).toBe('succeeded');
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(await screen.findByRole('textbox', { name: /Finalidade/ })).toHaveValue('Preenchimento parcial');
+
+    cleanup();
+    setup();
     expect(await screen.findByRole('textbox', { name: /Finalidade/ })).toHaveValue('Preenchimento parcial');
   });
   it('permite continuar e salvar mesmo com campo obrigatório vazio', async () => {
@@ -60,6 +62,9 @@ describe('Salvamento comum do projeto', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByRole('heading', { name: 'Projeto de pesquisa' })).toBeInTheDocument();
     expect(api.getSession().section_data._assistant_step).toBe('project');
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima seção' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Revisão' }));
+    expect(await screen.findByText(/Campos obrigatórios pendentes: Identificação · Finalidade/)).toBeInTheDocument();
   });
   it('permite voltar e reabrir qualquer etapa já alcançada no stepper', async () => {
     const api = projectBackend({
@@ -124,6 +129,24 @@ describe('Salvamento comum do projeto', () => {
     expect(api.getSession().section_data.background).toBe('Texto importado: Resumo');
     expect(store.getState().projects.selected?.section_data.background).toBe('Texto importado: Resumo');
     expect(api.fetcher.mock.calls.filter(([url]) => url.endsWith('/import-text'))).toHaveLength(1);
+  });
+  it('preenche os dados automáticos do modelo FIAR ao abrir um projeto salvo', async () => {
+    const api = projectBackend({
+      form: FIAR_QUESTIONNAIRE,
+      session: projectSession({
+        title: 'Projeto restaurado',
+        created_at: '2026-01-02T00:00:00Z',
+        updated_at: '2026-03-04T00:00:00Z',
+        section_data: { _assistant_step: 'questionnaire', _questionnaire: { questionnaire_id: FIAR_QUESTIONNAIRE.id, sections: {} } },
+      }),
+    });
+    vi.stubGlobal('fetch', api.fetcher);
+    setup();
+
+    expect(await screen.findByRole('textbox', { name: 'Nome do projeto' })).toHaveValue('Projeto restaurado');
+    expect(screen.getByRole('textbox', { name: 'Data de abertura' })).toHaveValue('02/01/2026');
+    expect(screen.getByRole('textbox', { name: 'Última atualização' })).toHaveValue('04/03/2026');
+    expect(screen.getByRole('textbox', { name: 'Atualizado por' })).toHaveValue('Pesquisadora Teste');
   });
   it('não cria sessão com título vazio e exige texto antes de importar', async () => {
     const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/novo/projetos/novo');

@@ -23,7 +23,7 @@ export function useProjectWriting({ project }: { project: ProjectContext }) {
     const sections = (project.session.section_template?.sections ?? []).map((section) => ({
       key: section.key,
       label: section.label,
-      guidance: section.guidance ? [section.guidance] : [],
+      guidance: section.guidance ?? [],
       required: section.required,
     }));
     const values = Object.fromEntries(sections.map(({ key }) => [key, typeof data[key] === 'string' ? data[key] as string : '']));

@@ -22,7 +22,7 @@ describe('Revisão do projeto', () => {
   });
   it('retorna ao formulário e ao projeto pelos eventos recebidos', async () => {
     const props = setup({ onReviewQuestionnaire: vi.fn(), progress: { pending: ['Riscos'] } });
-    expect(screen.getByText('Seções sem resposta: Riscos.')).toBeInTheDocument();
+    expect(screen.getByText('Campos obrigatórios pendentes: Riscos.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Revisar formulário' }));
     await userEvent.click(screen.getByRole('button', { name: 'Revisar projeto' }));
     expect(props.onReviewQuestionnaire).toHaveBeenCalledOnce();

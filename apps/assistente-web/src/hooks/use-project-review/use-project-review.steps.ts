@@ -1,8 +1,9 @@
 import type { VerificationResult } from '../../components/VerificationResults';
 import type { WizardSession } from '../../types/assistant.types';
-import type { QuestionnaireDefinition, QuestionnaireDraftAnswersInput } from '@niar/contracts';
+import { getQuestionnaireReferenceOccurrences, type QuestionnaireDefinition, type QuestionnaireDraftAnswersInput, type QuestionnaireItem, type QuestionnaireItemAnswers, type QuestionnaireSection } from '@niar/contracts';
+import { questionnaireItemHeading } from '@niar/shared';
 
-/** Completude calculada só pela definição e pelas respostas locais, sem IA. */
+/** Completude calculada pela definição e pelas respostas, sem IA. */
 export type QuestionnaireProgress = {
   total: number;
   answered: number;
@@ -26,12 +27,47 @@ export function getQuestionnaireProgress(
   definition: QuestionnaireDefinition,
   answers: QuestionnaireDraftAnswersInput | null,
 ): QuestionnaireProgress {
-  const sections = definition.sections ?? [];
-  const pending = sections
-    .filter((section) => !hasContent(answers?.sections?.[section.id]))
-    .map((section) => section.title);
+  const requiredFields: { label: string; value: unknown }[] = [];
+  const answerSections = answers?.sections ?? {};
 
-  return { total: sections.length, answered: sections.length - pending.length, pending };
+  const getItemRequirements = (
+    section: QuestionnaireSection,
+    item: QuestionnaireItem,
+    values: QuestionnaireItemAnswers,
+    occurrenceDescription?: string,
+  ) => {
+    const sectionLabel = [section.index, section.title].filter(Boolean).join(' · ');
+    if (item.type === 'group') {
+      const groupAnswers = values[item.id];
+      const answersByField = groupAnswers && typeof groupAnswers === 'object' && !Array.isArray(groupAnswers) ? groupAnswers : {};
+      item.fields.forEach((field) => {
+        if (!field.required) return;
+        const label = [sectionLabel, questionnaireItemHeading(item), field.label, occurrenceDescription]
+          .filter(Boolean).join(' · ');
+        requiredFields.push({ label, value: answersByField[field.id] });
+      });
+      return;
+    }
+    if (!item.required) return;
+    const label = [sectionLabel, item.label || questionnaireItemHeading(item), occurrenceDescription]
+      .filter(Boolean).join(' · ');
+    requiredFields.push({ label, value: values[item.id] });
+  };
+
+  definition.sections.forEach((section) => {
+    if (section.reference) {
+      const occurrences = getQuestionnaireReferenceOccurrences(definition, answerSections, section.id);
+      occurrences.forEach((occurrence) => section.questions.forEach((item) =>
+        getItemRequirements(section, item, occurrence.answers, occurrence.description)));
+      return;
+    }
+    const saved = answerSections[section.id];
+    const values: QuestionnaireItemAnswers = saved && !Array.isArray(saved) ? saved : {};
+    section.questions.forEach((item) => getItemRequirements(section, item, values));
+  });
+
+  const pending = requiredFields.filter(({ value }) => !hasContent(value)).map(({ label }) => label);
+  return { total: requiredFields.length, answered: requiredFields.length - pending.length, pending };
 }
 
 /** `passed` é o único sinal do backend: sem ele o critério vira pendência. */
