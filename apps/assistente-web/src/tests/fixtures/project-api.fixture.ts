@@ -22,12 +22,14 @@ export function projectSession(overrides: Partial<WizardSession> = {}): WizardSe
   };
 }
 
-export function projectBackend({ form = null, session = projectSession(), saveError, createError, importError, template }: {
+export function projectBackend({ form = null, session = projectSession(), saveError, createError, importError, qualityCheckError, qualityCheckResult, template }: {
   form?: ProjectQuestionnaireResponse | null;
   session?: WizardSession;
   saveError?: string;
   createError?: string;
   importError?: string;
+  qualityCheckError?: string;
+  qualityCheckResult?: WizardSession['quality_checklist'];
   template?: WizardSession['section_template'];
 } = {}) {
   let current = session;
@@ -66,6 +68,15 @@ export function projectBackend({ form = null, session = projectSession(), saveEr
       if (importError) return Response.json({ detail: importError }, { status: 502 });
       current = { ...current, section_data: { ...current.section_data, background: 'Texto extraído do DOCX pela API' } };
       return Response.json(current);
+    }
+    if (url.endsWith(`/${current.id}/quality-check`) && method === 'POST') {
+      if (qualityCheckError) return Response.json({ detail: qualityCheckError }, { status: 503 });
+      const result = qualityCheckResult ?? { items: [
+        { id: 'context', item: 'Contexto do estudo', passed: true, note: '', step: 'project' },
+        { id: 'methods', item: 'Métodos do estudo', passed: false, note: 'Descreva o plano de análise.', step: 'project' },
+      ] };
+      current = { ...current, current_step: 'review', quality_checklist: result };
+      return Response.json(result);
     }
     if (url.endsWith(`/projects/${current.id}`)) return Response.json(current);
     throw new Error(`Requisição não prevista: ${method} ${url}`);

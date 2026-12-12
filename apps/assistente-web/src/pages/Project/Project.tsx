@@ -11,6 +11,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
   createProject, getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire, importProjectDocx,
   importProjectText, saveProjectDraft, sendAdvisoryChat, sendProjectChat, extractProjectSection,
+  runProjectQualityCheck,
 } from '../../store/projects/projects.api';
 import { clearProjectsError, setSelectedProject } from '../../store/projects/projects.slice';
 import {
@@ -19,6 +20,7 @@ import {
   selectProjectCreateOperation,
   selectProjectImportOperation,
   selectProjectChatOperation, selectProjectExtractOperation,
+  selectProjectQualityOperation,
 } from '../../store/projects/projects.selectors';
 import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
 import { useAuth } from '../../context/AuthContext';
@@ -39,6 +41,7 @@ export function Project() {
   const importOperation = useAppSelector(selectProjectImportOperation);
   const chatOperation = useAppSelector(selectProjectChatOperation);
   const extractOperation = useAppSelector(selectProjectExtractOperation);
+  const qualityOperation = useAppSelector(selectProjectQualityOperation);
   const sessionRef = useRef<WizardSession | null>(session);
   const creation = useRef<Promise<WizardSession> | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -137,6 +140,11 @@ export function Project() {
     return dispatch(extractProjectSection({ id: current.id, sectionKey })).unwrap();
   };
 
+  const runQualityCheck = () => {
+    const current = sessionRef.current;
+    if (current) void dispatch(runProjectQualityCheck(current.id));
+  };
+
   const loading = Boolean(id)
     ? (!session && loadOperation.status !== 'failed') || loadOperation.status === 'pending'
       || (questionnaireOperation.status !== 'succeeded' && questionnaireOperation.status !== 'failed')
@@ -154,11 +162,15 @@ export function Project() {
     onSendSectionMessage: sendSectionMessage,
     onSendGeneralMessage: sendGeneralMessage,
     onGenerateSectionDraft: generateSectionDraft,
+    qualityOperation,
+    onRunQualityCheck: runQualityCheck,
     loading, saving,
     apiError: apiError?.message,
-    canRetry: loadOperation.status === 'failed' || questionnaireOperation.status === 'failed',
+    canRetry: loadOperation.status === 'failed' || questionnaireOperation.status === 'failed' || qualityOperation.status === 'failed',
     onRetry: () => {
-      if (sessionRef.current && questionnaireOperation.status === 'failed') {
+      if (sessionRef.current && qualityOperation.status === 'failed') {
+        void dispatch(runProjectQualityCheck(sessionRef.current.id));
+      } else if (sessionRef.current && questionnaireOperation.status === 'failed') {
         void dispatch(getProjectQuestionnaire(sessionRef.current.id));
       } else {
         setRetryCount((count) => count + 1);
@@ -199,7 +211,7 @@ export function Project() {
     </div>
     {project.error && <Alert
       severity="error"
-      action={project.canRetry ? <Button size="small" onClick={project.retry}>Tentar novamente</Button> : undefined}
+      action={project.canRetry ? <Button color="danger" size="small" onClick={project.retry}>Tentar novamente</Button> : undefined}
     >{project.error}</Alert>}
     <StepContainer
       {...(stepConfig.unframed ? {} : { variant: 'outlined' as const })}

@@ -64,7 +64,11 @@ describe('Salvamento comum do projeto', () => {
     expect(api.getSession().section_data._assistant_step).toBe('project');
     await userEvent.click(screen.getByRole('button', { name: 'Próxima seção' }));
     await userEvent.click(screen.getByRole('button', { name: 'Revisão' }));
-    expect(await screen.findByText(/Campos obrigatórios pendentes: Identificação · Finalidade/)).toBeInTheDocument();
+    expect(await screen.findByText('Campos em branco')).toBeInTheDocument();
+    const questionnaireCard = screen.getByText('Campos em branco').closest('.MuiCard-root');
+    expect(questionnaireCard).not.toBeNull();
+    expect(within(questionnaireCard as HTMLElement).getByText('Identificação · Finalidade')).toBeInTheDocument();
+    expect(within(questionnaireCard as HTMLElement).getAllByText('Obrigatório').length).toBeGreaterThan(0);
   });
   it('permite voltar e reabrir qualquer etapa já alcançada no stepper', async () => {
     const api = projectBackend({

@@ -35,33 +35,68 @@ describe('getQuestionnaireProgress', () => {
     };
 
     expect(getQuestionnaireProgress(definition, answers)).toEqual({
-      total: 4,
+      total: 5,
       answered: 3,
-      pending: ['Detalhes das tarefas · Objetivo · Classificação'],
+      requiredTotal: 4,
+      pending: [
+        { label: 'Projeto · Acesso · Contato', required: false },
+        { label: 'Detalhes das tarefas · Objetivo · Classificação', required: true },
+      ],
     });
   });
 
-  it('considera todos os campos obrigatórios e ignora campos opcionais', () => {
+  it('lista campos vazios e omite campos opcionais já preenchidos', () => {
     const progress = getQuestionnaireProgress(definition, {
       questionnaire_id: 7,
       sections: { project: { access: { contact: 'opcional' } } },
     });
 
-    expect(progress.total).toBe(3);
-    expect(progress.pending).toContain('Projeto · Nome do projeto');
-    expect(progress.pending).toContain('Projeto · Acesso · Instituição');
-    expect(progress.pending).toContain('Projeto · Tarefas');
-    expect(progress.pending).not.toContain('Projeto · Acesso · Contato');
+    expect(progress.total).toBe(4);
+    expect(progress.requiredTotal).toBe(3);
+    expect(progress.pending).toContainEqual({ label: 'Projeto · Nome do projeto', required: true });
+    expect(progress.pending).toContainEqual({ label: 'Projeto · Acesso · Instituição', required: true });
+    expect(progress.pending).toContainEqual({ label: 'Projeto · Tarefas', required: true });
+    expect(progress.pending).not.toContainEqual({ label: 'Projeto · Acesso · Contato', required: false });
     expect(progress.pending).toHaveLength(3);
   });
 
-  it('não cria pendências quando a definição não contém campos obrigatórios', () => {
+  it('mantém campos opcionais vazios como pendências sem obrigatoriedade', () => {
     const optionalDefinition: QuestionnaireDefinition = {
       ...definition,
       sections: [{ id: 'optional', title: 'Opcional', questions: [
         { id: 'note', type: 'text', label: 'Observação', required: false },
       ] }],
     };
-    expect(getQuestionnaireProgress(optionalDefinition, null)).toEqual({ total: 0, answered: 0, pending: [] });
+    expect(getQuestionnaireProgress(optionalDefinition, null)).toEqual({
+      total: 1, answered: 0, requiredTotal: 0,
+      pending: [{ label: 'Opcional · Observação', required: false }],
+    });
+  });
+});
+
+describe('getProjectProgress', () => {
+  it('retorna todos os campos/seções vazios e sinaliza obrigatoriedade sem nomes fixos', async () => {
+    const { getProjectProgress } = await import('./use-project-review.steps');
+    expect(getProjectProgress([
+      { key: 'context', label: 'Contexto', required: true },
+      { key: 'references', label: 'Referências', required: false },
+    ], { context: 'Texto' }, { label: 'Título do projeto', value: 'Estudo piloto', required: true })).toEqual({
+      total: 3,
+      answered: 2,
+      requiredTotal: 2,
+      pending: [{ label: 'Referências', required: false }],
+    });
+  });
+
+  it('lista o título do projeto como campo obrigatório quando estiver vazio', async () => {
+    const { getProjectProgress } = await import('./use-project-review.steps');
+    expect(getProjectProgress([], {}, {
+      label: 'Título do projeto', value: '', required: true,
+    })).toEqual({
+      total: 1,
+      answered: 0,
+      requiredTotal: 1,
+      pending: [{ label: 'Título do projeto', required: true }],
+    });
   });
 });

@@ -102,6 +102,9 @@ const projectsSlice = createSlice({
     });
     builder.addCase(getActiveProjectQuestionnaire.pending, (state) => { state.activeQuestionnaire = null; });
     builder.addCase(getActiveProjectQuestionnaire.fulfilled, (state, action) => { state.activeQuestionnaire = action.payload; });
+    builder.addCase(runProjectQualityCheck.fulfilled, (state, action) => {
+      if (state.selected?.id === action.meta.arg) state.selected.quality_checklist = action.payload;
+    });
     builder.addCase(getProjects.pending, (state) => { state.list = { status: 'pending', error: null, operation: 'list' }; });
     builder.addCase(getProjects.fulfilled, (state, action) => {
       state.items = action.payload;

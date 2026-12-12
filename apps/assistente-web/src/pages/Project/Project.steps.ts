@@ -18,6 +18,7 @@ import { useProjectDataEngineering } from '../../hooks/use-project-data-engineer
 import type { ProjectSectionDraft } from '../../types/assistant.types';
 import type { ProjectContext, ProjectStep } from '../../hooks/use-project/use-project.types';
 import type { DataEngineeringTexts } from '../../components/DataEngineering/DataEngineering.types';
+import type { OperationState } from '../../types/api.types';
 
 const PROJECT_DESCRIPTION = 'Estruture seu projeto de pesquisa com o apoio do assistente.';
 
@@ -81,22 +82,33 @@ export const PROJECT_REVIEW_TEXTS = {
   description: 'Confira o projeto de pesquisa antes de avançar para a engenharia de dados.',
   questionnaireTitle: 'Formulário FIAR',
   questionnaireDescription: 'Confira as respostas do formulário de entrada e complete os itens pendentes.',
-  pending: (fields: string[]) => `Campos obrigatórios pendentes: ${fields.join('; ')}.`,
-  complete: 'Todos os campos obrigatórios do formulário foram preenchidos.',
+  pending: 'Campos em branco',
+  pendingSummary: (total: number, required: number) => `${total} campo(s) pendente(s); ${required} obrigatório(s).`,
+  complete: 'Todos os campos obrigatórios foram preenchidos.',
+  noRequiredFields: 'O formulário não define campos obrigatórios; os campos são opcionais.',
+  noFields: 'A definição do formulário não possui campos para conferir.',
   reviewQuestionnaire: 'Revisar formulário',
   projectTitle: 'Projeto de pesquisa',
+  projectTitleField: 'Título do projeto',
   projectDescription: 'Confira o texto das seções, incluindo as sugestões aplicadas pelo assistente.',
+  projectPending: 'Campos do projeto em branco',
+  projectPendingSummary: (total: number, required: number) => `${total} campo(s) pendente(s); ${required} obrigatório(s).`,
+  projectComplete: 'Todos os campos obrigatórios do projeto foram preenchidos.',
+  projectNoFields: 'O modelo de projeto não possui campos para conferir.',
+  projectNoRequiredFields: 'O modelo de projeto não define campos obrigatórios.',
   noContent: 'Nenhuma seção do projeto tem texto até aqui.',
   reviewProject: 'Revisar projeto',
   run: 'Executar lista de verificação',
-  idle: 'Execute a lista de verificação para revisar o projeto. Os resultados desta prévia são demonstrativos.',
+  idle: 'Execute a lista de verificação para revisar o projeto.',
   running: 'Verificando o projeto...',
-  runningDescription: 'Simulando a verificação das seções do projeto.',
+  runningDescription: 'A lista de verificação está sendo processada pela API.',
   resultTitle: 'Resultado da verificação',
   resultDescription: (passed: number, total: number) => `${passed} critérios atendidos · ${total - passed} pendentes`,
   statusLabels: { passed: 'Atendido', warning: 'Pendente', failed: 'Pendente' },
-  error: 'Não foi possível executar a verificação.',
-  errorDescription: 'Adicione o texto das seções na etapa Projeto de pesquisa e execute novamente.',
+  continueConfirmationTitle: 'Continuar com campos em branco?',
+  continueConfirmationDescription: 'Há campos em branco ou itens sinalizados na revisão do Formulário FIAR ou do projeto. Você pode seguir para Engenharia de Dados e revisá-los novamente antes do envio final.',
+  continueConfirmationConfirm: 'Continuar mesmo assim',
+  continueConfirmationCancel: 'Voltar à revisão',
 };
 
 export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
@@ -388,7 +400,7 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
             idle: PROJECT_REVIEW_TEXTS.run,
             pending: 'Executando lista...',
             succeeded: 'Executar novamente',
-            failed: 'Tentar novamente',
+            failed: PROJECT_REVIEW_TEXTS.run,
           }[stages.review.props.status],
         },
       }),
@@ -439,6 +451,9 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
   onSendSectionMessage: ProjectWritingProps['onSendSectionMessage'];
   onSendGeneralMessage: ProjectWritingProps['onSendGeneralMessage'];
   onGenerateSectionDraft: (sectionKey: string) => Promise<ProjectSectionDraft>;
+  qualityOperation: OperationState;
+  onRunQualityCheck: () => void;
+  onRetryQualityCheck: () => void;
   onNavigateToPlatform: () => void;
   onImport: (source: 'text' | 'docx', content: string | File) => Promise<void>;
 }) {
@@ -466,6 +481,11 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
       answers: questionnaireStage.props.answers,
     } : null,
     values: writing.props.preview.values,
+    sections: writing.props.preview.sections,
+    projectTitleLabel: PROJECT_REVIEW_TEXTS.projectTitleField,
+    qualityOperation: options.qualityOperation,
+    onRunQualityCheck: options.onRunQualityCheck,
+    onRetryQualityCheck: options.onRetry,
   });
   const dataEngineering = useProjectDataEngineering({ project });
   const stages: ProjectStepHooks = { start, questionnaire: questionnaireStage, writing, review, dataEngineering };

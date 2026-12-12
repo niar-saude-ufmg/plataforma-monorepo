@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { FIAR_QUESTIONNAIRE } from '../../tests/fixtures/questionnaire.fixture';
+import { idleOperation } from '../../types/api.types';
 import { projectSession } from '../../tests/fixtures/project-api.fixture';
 import { useProjectSteps } from '../../pages/Project/Project.steps';
 import { useProject } from './use-project';
@@ -71,6 +72,13 @@ describe('useProject', () => {
         onRetry: vi.fn(),
         onNavigateToProjects: vi.fn(),
         onNavigateToPlatform: vi.fn(),
+        assistantPending: false,
+        onSendSectionMessage: vi.fn(),
+        onSendGeneralMessage: vi.fn(),
+        onGenerateSectionDraft: vi.fn().mockResolvedValue({ content: '', complete: true, missing: [] }),
+        qualityOperation: idleOperation(),
+        onRunQualityCheck: vi.fn(),
+        onRetryQualityCheck: vi.fn(),
         questionnaireResearcher: { fullName: 'Pesquisadora Teste' },
         onImport: vi.fn().mockResolvedValue(undefined),
       });
