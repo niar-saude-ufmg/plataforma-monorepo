@@ -9,11 +9,13 @@ import { ProjectQuestionnaire } from '../../components/ProjectQuestionnaire';
 import { ProjectReview } from '../../components/ProjectReview';
 import { ProjectStart, type ProjectStartProps } from '../../components/ProjectStart';
 import { ProjectWriting } from '../../components/ProjectWriting';
+import type { ProjectWritingProps } from '../../components/ProjectWriting/ProjectWriting.types';
 import { useProjectQuestionnaire } from '../../hooks/use-project-questionnaire/use-project-questionnaire';
 import { useProjectStart } from '../../hooks/use-project-start/use-project-start';
 import { useProjectReview } from '../../hooks/use-project-review/use-project-review';
 import { useProjectWriting } from '../../hooks/use-project-writing/use-project-writing';
 import { useProjectDataEngineering } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
+import type { ProjectSectionDraft } from '../../types/assistant.types';
 import type { ProjectContext, ProjectStep } from '../../hooks/use-project/use-project.types';
 import type { DataEngineeringTexts } from '../../components/DataEngineering/DataEngineering.types';
 
@@ -37,11 +39,15 @@ export const PROJECT_WRITING_TEXTS = {
   sectionHint: 'Em conversa no assistente',
   sectionChatTitle: 'Assistente de seção',
   sectionChatSubtitle: (label: string) => `Conversando sobre: ${label}`,
+  sectionChatWelcome: (label: string) => `Olá! Posso ajudar a organizar as ideias e redigir a seção “${label}”. Conte o que você já sabe ou tire suas dúvidas.`,
   generate: 'Gerar sugestão de texto',
   generating: 'Gerando sugestão...',
   suggestionHint: 'Revise a sugestão antes de aplicar ao documento. As mensagens do chat não alteram o texto automaticamente.',
+  draftMissing: (items: string[]) => `Ainda faltam informações para esta seção: ${items.join('; ')}. Revise a sugestão antes de aplicar.`,
+  draftIncomplete: 'A sugestão pode precisar de mais informações. Revise o texto antes de aplicá-lo.',
   generalChatTitle: 'Assistente geral',
   generalChatSubtitle: 'Conversa geral do projeto',
+  generalChatWelcome: 'Olá! Posso ajudar com dúvidas e decisões sobre o projeto como um todo. O que você gostaria de discutir?',
 };
 
 export const PROJECT_START_TEXTS = {
@@ -429,6 +435,10 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
   questionnaire: ProjectQuestionnaireResponse | null;
   questionnairePreview: ProjectQuestionnaireResponse | null;
   questionnaireResearcher: { fullName: string; institution?: string | null; organizationalUnit?: string | null };
+  assistantPending: boolean;
+  onSendSectionMessage: ProjectWritingProps['onSendSectionMessage'];
+  onSendGeneralMessage: ProjectWritingProps['onSendGeneralMessage'];
+  onGenerateSectionDraft: (sectionKey: string) => Promise<ProjectSectionDraft>;
   onNavigateToPlatform: () => void;
   onImport: (source: 'text' | 'docx', content: string | File) => Promise<void>;
 }) {
@@ -442,7 +452,13 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
     questionnaire: options.session ? boundQuestionnaire : includeQuestionnaire ? questionnairePreview : null,
     researcher: options.questionnaireResearcher,
   });
-  const writing = useProjectWriting({ project });
+  const writing = useProjectWriting({
+    project,
+    assistantPending: options.assistantPending,
+    onSendSectionMessage: options.onSendSectionMessage,
+    onSendGeneralMessage: options.onSendGeneralMessage,
+    onGenerateSectionDraft: options.onGenerateSectionDraft,
+  });
   const review = useProjectReview({
     project,
     questionnaire: questionnaireStage.props ? {

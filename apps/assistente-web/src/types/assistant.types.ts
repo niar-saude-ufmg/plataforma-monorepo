@@ -8,6 +8,12 @@ export type AssistantMessage = {
   section_key?: string | null;
 };
 
+export type ProjectSectionDraft = {
+  content: string;
+  complete: boolean;
+  missing: string[];
+};
+
 export type SectionData = QuestionnaireWizardSectionData;
 
 export type ProjectSubmission = {

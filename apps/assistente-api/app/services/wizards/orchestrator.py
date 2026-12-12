@@ -252,11 +252,11 @@ async def extract_section_content(
         ),
     })
 
-    result, _, _, _ = await llm_gateway.complete_json(
+    result, raw_content, _, _ = await llm_gateway.complete_json(
         messages,
         max_tokens=SECTION_DRAFT_MAX_OUTPUT_TOKENS,
     )
-    return normalize_section_draft_result(result)
+    return normalize_section_draft_result({**result, "raw": raw_content})
 
 
 async def split_full_text_into_sections(full_text: str) -> tuple[dict[str, str], str, dict]:

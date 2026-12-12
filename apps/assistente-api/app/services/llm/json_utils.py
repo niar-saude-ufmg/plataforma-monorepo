@@ -31,6 +31,29 @@ def _extract_json_field_string(text: str, field: str) -> Optional[str]:
         return match.group(1).strip('"').replace("\\n", "\n").replace('\\"', '"')
 
 
+def _extract_incomplete_content_envelope(text: str) -> Optional[str]:
+    """Recover the content value when the model starts, but fails to close, its JSON object."""
+    candidate = unescape_llm_text(text)
+    prefix = re.match(
+        r"^\s*[({\[]*\s*[\"']?content[\"']?\s*:\s*[\"']",
+        candidate,
+        re.IGNORECASE,
+    )
+    if not prefix:
+        return None
+
+    content = candidate[prefix.end():]
+    metadata = re.search(
+        r"[\"']?\s*,\s*[\"']?(?:complete|missing)[\"']?\s*:",
+        content,
+        re.IGNORECASE,
+    )
+    if metadata:
+        content = content[:metadata.start()]
+
+    return content.rstrip().rstrip("\"'}])")
+
+
 def unescape_llm_text(text: str) -> str:
     if not text:
         return text
@@ -89,6 +112,73 @@ def coerce_section_value(value: object) -> str:
     return unescape_llm_text(str(value).strip())
 
 
+def _unwrap_draft_text(value: object) -> str:
+    """Unwrap nested model response envelopes until only the section text remains."""
+    current = value
+    for _ in range(32):
+        if current is None:
+            return ""
+
+        if isinstance(current, dict):
+            for key in ("content", "text", "value", "body"):
+                if current.get(key) is not None:
+                    current = current[key]
+                    break
+            else:
+                return ""
+            continue
+
+        text = str(current).strip()
+        if text.startswith("```"):
+            text = strip_code_fence(text)
+
+        try:
+            decoded = json.loads(text)
+        except (json.JSONDecodeError, TypeError):
+            decoded = None
+
+        if isinstance(decoded, dict) and any(
+            key in decoded for key in ("content", "text", "value", "body")
+        ):
+            current = decoded
+            continue
+        if isinstance(decoded, str) and decoded != text:
+            current = decoded
+            continue
+
+        if text.startswith("{"):
+            nested = parse_json_object(text)
+            for key in ("content", "text", "value", "body"):
+                if nested.get(key) is not None:
+                    current = nested[key]
+                    break
+            else:
+                extracted = next(
+                    (
+                        field_value
+                        for key in ("content", "text", "value", "body")
+                        if (field_value := _extract_json_field_string(text, key))
+                    ),
+                    None,
+                )
+                if extracted is None:
+                    unescaped = unescape_llm_text(text)
+                    if unescaped != text:
+                        current = unescaped
+                        continue
+                    incomplete_content = _extract_incomplete_content_envelope(text)
+                    if incomplete_content is not None:
+                        current = incomplete_content
+                        continue
+                    return text
+                current = extracted
+            continue
+
+        return unescape_llm_text(text)
+
+    return unescape_llm_text(str(current).strip())
+
+
 def _coerce_bool(value: object, default: bool = False) -> bool:
     if isinstance(value, bool):
         return value
@@ -117,18 +207,13 @@ def extract_draft_content(result: dict) -> str:
 
     content = result.get("content")
     if content is not None and str(content).strip():
-        text = coerce_section_value(content)
-        if text.startswith("{") and "content" in text.lower():
-            reparsed = parse_json_object(text)
-            if reparsed.get("content"):
-                return coerce_section_value(reparsed["content"])
-        return text
+        return _unwrap_draft_text(content)
 
     raw = str(result.get("raw", "") or "").strip()
     if raw:
         reparsed = parse_json_object(raw)
         if reparsed.get("content") is not None:
-            return coerce_section_value(reparsed["content"])
+            return _unwrap_draft_text(reparsed["content"])
         extracted = _extract_json_field_string(raw, "content")
         if extracted:
             return unescape_llm_text(extracted)

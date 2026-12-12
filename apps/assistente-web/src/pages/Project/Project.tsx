@@ -5,11 +5,12 @@ import { Alert, Button, Card, PageIntro, Stepper } from '@niar/ui';
 import { StepNavigation } from '../../components/StepNavigation';
 import { useProjectSteps } from './Project.steps';
 import type { WizardSession } from '../../types/assistant.types';
+import type { AssistantMessage } from '../../types/assistant.types';
 import type { UseProjectArgs } from '../../hooks/use-project/use-project';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
   createProject, getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire, importProjectDocx,
-  importProjectText, saveProjectDraft,
+  importProjectText, saveProjectDraft, sendAdvisoryChat, sendProjectChat, extractProjectSection,
 } from '../../store/projects/projects.api';
 import { clearProjectsError, setSelectedProject } from '../../store/projects/projects.slice';
 import {
@@ -17,6 +18,7 @@ import {
   selectProjectQuestionnaireOperation, selectProjectLoadOperation, selectProjectSaveOperation,
   selectProjectCreateOperation,
   selectProjectImportOperation,
+  selectProjectChatOperation, selectProjectExtractOperation,
 } from '../../store/projects/projects.selectors';
 import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
 import { useAuth } from '../../context/AuthContext';
@@ -35,6 +37,8 @@ export function Project() {
   const saveOperation = useAppSelector(selectProjectSaveOperation);
   const createOperation = useAppSelector(selectProjectCreateOperation);
   const importOperation = useAppSelector(selectProjectImportOperation);
+  const chatOperation = useAppSelector(selectProjectChatOperation);
+  const extractOperation = useAppSelector(selectProjectExtractOperation);
   const sessionRef = useRef<WizardSession | null>(session);
   const creation = useRef<Promise<WizardSession> | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -96,12 +100,49 @@ export function Project() {
     dispatch(setSelectedProject(imported));
   };
 
+  const addChatExchange = (reply: AssistantMessage, content: string, channel: 'intake' | 'advisory', sectionKey?: string) => {
+    const current = sessionRef.current;
+    if (!current) return reply;
+    const userMessage: AssistantMessage = {
+      id: -Date.now(),
+      role: 'user',
+      content,
+      created_at: new Date().toISOString(),
+      channel,
+      section_key: sectionKey ?? null,
+    };
+    const updated = { ...current, messages: [...current.messages, userMessage, reply] };
+    sessionRef.current = updated;
+    dispatch(setSelectedProject(updated));
+    return reply;
+  };
+
+  const sendSectionMessage = async (sectionKey: string, content: string) => {
+    const current = sessionRef.current;
+    if (!current) throw new Error('Salve o projeto antes de conversar com o assistente da seção.');
+    const reply = await dispatch(sendProjectChat({ id: current.id, content })).unwrap();
+    return addChatExchange(reply, content, 'intake', sectionKey);
+  };
+
+  const sendGeneralMessage = async (content: string) => {
+    const current = sessionRef.current;
+    if (!current) throw new Error('Salve o projeto antes de conversar com o assistente geral.');
+    const reply = await dispatch(sendAdvisoryChat({ id: current.id, content })).unwrap();
+    return addChatExchange(reply, content, 'advisory');
+  };
+
+  const generateSectionDraft = async (sectionKey: string) => {
+    const current = sessionRef.current;
+    if (!current) throw new Error('Salve o projeto antes de gerar uma sugestão.');
+    return dispatch(extractProjectSection({ id: current.id, sectionKey })).unwrap();
+  };
+
   const loading = Boolean(id)
     ? (!session && loadOperation.status !== 'failed') || loadOperation.status === 'pending'
       || (questionnaireOperation.status !== 'succeeded' && questionnaireOperation.status !== 'failed')
     : !session && questionnaireOperation.status === 'pending';
   const saving = saveOperation.status === 'pending' || createOperation.status === 'pending' || importOperation.status === 'pending';
-  const apiError = importOperation.error ?? saveOperation.error ?? createOperation.error ?? loadOperation.error ?? questionnaireOperation.error;
+  const apiError = extractOperation.error ?? importOperation.error ?? saveOperation.error ?? createOperation.error ?? loadOperation.error ?? questionnaireOperation.error;
   const { project, stepViews, stepConfig } = useProjectSteps({
     id, session, questionnaire, questionnairePreview,
     questionnaireResearcher: {
@@ -109,6 +150,10 @@ export function Project() {
       institution: user?.profile?.institution,
       organizationalUnit: user?.profile?.organizational_unit,
     },
+    assistantPending: chatOperation.status === 'pending' || extractOperation.status === 'pending' || saving,
+    onSendSectionMessage: sendSectionMessage,
+    onSendGeneralMessage: sendGeneralMessage,
+    onGenerateSectionDraft: generateSectionDraft,
     loading, saving,
     apiError: apiError?.message,
     canRetry: loadOperation.status === 'failed' || questionnaireOperation.status === 'failed',

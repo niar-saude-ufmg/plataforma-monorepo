@@ -34,6 +34,7 @@ from app.schemas import (
 )
 from app.services.docgen.builder import build_project_doc
 from app.services.llm.prompts import PROJECT_DOC_SECTIONS
+from app.services.llm.json_utils import extract_draft_content
 from app.services.scriptgen.validator import validate_script
 from app.services.docgen.questionnaire import build_questionnaire_doc
 from app.services.submission.materializer import (
@@ -673,7 +674,11 @@ async def extract_section(
         extracted = await extract_section_content(db, session, section_key)
     except InsufficientSectionContextError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return extracted
+    return {
+        "content": extract_draft_content(extracted),
+        "complete": bool(extracted.get("complete")),
+        "missing": extracted.get("missing", []),
+    }
 
 
 @router.post("/{session_id}/quality-check")

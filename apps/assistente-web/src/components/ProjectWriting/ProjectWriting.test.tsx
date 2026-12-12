@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NiarProvider } from '@niar/ui';
 import type { ChatMessage } from '@niar/ui';
@@ -7,10 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectWriting } from './ProjectWriting';
 import { PROJECT_WRITING_TEXTS } from '../../pages/Project/Project.steps';
 import type {
+  DraftPreview,
   ProjectWritingProps,
   WritingChats,
   WritingPreview,
 } from './ProjectWriting.types';
+import type { ProjectSectionDraft } from '../../types/assistant.types';
 
 vi.mock('@niar/ui', () => ({
   NiarProvider: ({ children }: any) => <>{children}</>,
@@ -67,8 +69,9 @@ vi.mock('../SectionDraftDialog', () => ({
     onCancel,
   }: any) =>
     open ? (
-      <div role="dialog" aria-label={sectionLabel}>
-        <textarea defaultValue={initialContent} />
+      <div role="dialog" aria-label="Revisar texto gerado">
+        <p>Seção: {sectionLabel}</p>
+        <textarea aria-label="Texto gerado" defaultValue={initialContent} />
         <button onClick={() => onApply('texto editado')}>Aplicar à seção</button>
         <button onClick={onCancel}>Cancelar</button>
       </div>
@@ -96,7 +99,6 @@ const buildProps = (
   onMinimizeGeneralChat: vi.fn(),
   onRestoreGeneralChat: vi.fn(),
   generating: {},
-  generationErrors: {},
   draftPreview: null,
   onDismissDraftPreview: vi.fn(),
   onSelectSection: vi.fn(),
@@ -115,7 +117,7 @@ const buildProps = (
     created_at: '',
   }),
   onGeneralMessagesChange: vi.fn(),
-  onGenerateSectionDraft: vi.fn().mockResolvedValue('texto gerado'),
+  onGenerateSectionDraft: vi.fn().mockResolvedValue(undefined),
   ...overrides,
 });
 
@@ -124,7 +126,7 @@ type HarnessProps = {
   initialChats?: WritingChats;
   onSelectSection?: ProjectWritingProps['onSelectSection'];
   onChangeSection?: ProjectWritingProps['onChangeSection'];
-  onGenerateSectionDraft?: (key: string) => Promise<string>;
+  onGenerateSectionDraft?: (key: string) => Promise<ProjectSectionDraft>;
 };
 
 function ProjectWritingHarness({
@@ -165,19 +167,18 @@ function ProjectWritingHarness({
   };
 
   const [generating, setGenerating] = useState<Record<string, boolean>>({});
-  const [generationErrors, setGenerationErrors] = useState<Record<string, string>>({});
-  const [drafts, setDrafts] = useState<{ sectionKey: string; sectionLabel: string; content: string }[]>([]);
+  const [draftPreview, setDraftPreview] = useState<DraftPreview>(null);
   const generateDraft = async (sectionKey: string, sectionLabel: string) => {
     setGenerating((current) => ({ ...current, [sectionKey]: true }));
-    setGenerationErrors((current) => ({ ...current, [sectionKey]: '' }));
     try {
-      const content = await (onGenerateSectionDraft ?? (async () => 'texto gerado'))(sectionKey);
-      setDrafts((current) => [...current, { sectionKey, sectionLabel, content }]);
-    } catch (error) {
-      setGenerationErrors((current) => ({
-        ...current,
-        [sectionKey]: error instanceof Error ? error.message : 'Falha ao gerar sugestão',
-      }));
+      const result = await (onGenerateSectionDraft ?? (async () => ({
+        content: 'texto gerado',
+        complete: true,
+        missing: [],
+      })))(sectionKey);
+      setDraftPreview({ sectionKey, sectionLabel, ...result });
+    } catch {
+      // O erro da API é apresentado pela página, fora deste componente dumb.
     } finally {
       setGenerating((current) => ({ ...current, [sectionKey]: false }));
     }
@@ -189,9 +190,8 @@ function ProjectWritingHarness({
     onChangeSection: handleChangeSection,
     onSectionMessagesChange: handleSectionMessagesChange,
     generating,
-    generationErrors,
-    draftPreview: drafts[0] ?? null,
-    onDismissDraftPreview: () => setDrafts((current) => current.slice(1)),
+    draftPreview,
+    onDismissDraftPreview: () => setDraftPreview(null),
     onGenerateSectionDraft: generateDraft,
   });
 
@@ -288,40 +288,45 @@ describe('ProjectWriting', () => {
   });
 
   describe('geração de sugestão', () => {
-    it('mantém gerações independentes e preserva as duas sugestões', async () => {
-      let finishBackground!: (value: string) => void;
-      let finishObjectives!: (value: string) => void;
-      const background = new Promise<string>((resolve) => { finishBackground = resolve; });
-      const objectives = new Promise<string>((resolve) => { finishObjectives = resolve; });
-      const onGenerateSectionDraft = vi.fn((key: string) => key === 'background' ? background : objectives);
+    it('gera uma sugestão para cada seção selecionada', async () => {
+      const onGenerateSectionDraft = vi.fn().mockResolvedValue({
+        content: 'texto gerado',
+        complete: true,
+        missing: [],
+      });
       renderProjectWriting({ onGenerateSectionDraft });
 
       await userEvent.click(screen.getByRole('button', { name: 'Gerar sugestão de texto' }));
+      const firstDialog = await screen.findByRole('dialog', { name: 'Revisar texto gerado' });
+      expect(within(firstDialog).getByText('Seção: Contexto')).toBeInTheDocument();
+      await userEvent.click(within(firstDialog).getByRole('button', { name: 'Cancelar' }));
+
       await userEvent.click(screen.getByRole('button', { name: 'Objetivos' }));
       await userEvent.click(screen.getByRole('button', { name: 'Gerar sugestão de texto' }));
-      await act(async () => { finishBackground('Sugestão contexto'); });
-      expect(screen.getByRole('button', { name: 'Gerando sugestão...' })).toBeDisabled();
-      await act(async () => { finishObjectives('Sugestão objetivos'); });
-      expect(screen.getByRole('dialog', { name: 'Contexto' })).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-      expect(screen.getByRole('dialog', { name: 'Objetivos' })).toBeInTheDocument();
-      expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('Sugestão objetivos');
+      const secondDialog = await screen.findByRole('dialog', { name: 'Revisar texto gerado' });
+      expect(within(secondDialog).getByText('Seção: Objetivos')).toBeInTheDocument();
+      expect(onGenerateSectionDraft).toHaveBeenNthCalledWith(1, 'background');
+      expect(onGenerateSectionDraft).toHaveBeenNthCalledWith(2, 'objectives');
     });
 
     it('abre o diálogo com o conteúdo gerado em caso de sucesso', async () => {
-      const onGenerateSectionDraft = vi.fn().mockResolvedValue('texto gerado');
+      const onGenerateSectionDraft = vi.fn().mockResolvedValue({
+        content: 'texto gerado',
+        complete: true,
+        missing: [],
+      });
       renderProjectWriting({ onGenerateSectionDraft });
 
       await userEvent.click(
         screen.getByRole('button', { name: 'Gerar sugestão de texto' }),
       );
 
-      const dialog = await screen.findByRole('dialog', { name: 'Contexto' });
-      expect(within(dialog).getByRole('textbox')).toHaveValue('texto gerado');
+      const dialog = await screen.findByRole('dialog', { name: 'Revisar texto gerado' });
+      expect(within(dialog).getByRole('textbox', { name: 'Texto gerado' })).toHaveValue('texto gerado');
       expect(onGenerateSectionDraft).toHaveBeenCalledWith('background');
     });
 
-    it('exibe o erro da seção em caso de falha, sem abrir o diálogo', async () => {
+    it('não abre o diálogo quando a geração falha; o erro é responsabilidade da página', async () => {
       const onGenerateSectionDraft = vi
         .fn()
         .mockRejectedValue(new Error('Falha simulada'));
@@ -331,24 +336,11 @@ describe('ProjectWriting', () => {
         screen.getByRole('button', { name: 'Gerar sugestão de texto' }),
       );
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Falha simulada');
+      expect(onGenerateSectionDraft).toHaveBeenCalledWith('background');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
-
-    it('não mostra o erro de uma seção em outra seção', async () => {
-      const onGenerateSectionDraft = vi
-        .fn()
-        .mockRejectedValue(new Error('Erro no contexto'));
-      renderProjectWriting({ onGenerateSectionDraft });
-
-      await userEvent.click(
+      await waitFor(() => expect(
         screen.getByRole('button', { name: 'Gerar sugestão de texto' }),
-      );
-      expect(await screen.findByRole('alert')).toHaveTextContent('Erro no contexto');
-
-      await userEvent.click(screen.getByRole('button', { name: 'Objetivos' }));
-
-      expect(screen.queryByText('Erro no contexto')).not.toBeInTheDocument();
+      ).toBeEnabled());
     });
 
     it('aplica a sugestão à seção de origem mesmo após trocar a seção', async () => {
@@ -358,7 +350,7 @@ describe('ProjectWriting', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Gerar sugestão de texto' }),
       );
-      const dialog = await screen.findByRole('dialog', { name: 'Contexto' });
+      const dialog = await screen.findByRole('dialog', { name: 'Revisar texto gerado' });
 
       await userEvent.click(screen.getByRole('button', { name: 'Objetivos' }));
       await userEvent.click(
