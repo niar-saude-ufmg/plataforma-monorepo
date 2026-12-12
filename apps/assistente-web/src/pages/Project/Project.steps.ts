@@ -14,7 +14,7 @@ import { useProjectQuestionnaire } from '../../hooks/use-project-questionnaire/u
 import { useProjectStart } from '../../hooks/use-project-start/use-project-start';
 import { useProjectReview } from '../../hooks/use-project-review/use-project-review';
 import { useProjectWriting } from '../../hooks/use-project-writing/use-project-writing';
-import { useProjectDataEngineering } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
+import { useProjectDataEngineering, type ProjectDataEngineeringOptions } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
 import type { ProjectSectionDraft } from '../../types/assistant.types';
 import type { ProjectContext, ProjectStep } from '../../hooks/use-project/use-project.types';
 import type { DataEngineeringTexts } from '../../components/DataEngineering/DataEngineering.types';
@@ -118,17 +118,18 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
     title: 'Selecionar conjunto de dados',
     description: 'Escolha o conjunto do estudo. O assistente usará o projeto de pesquisa como contexto para planejar a engenharia de dados.',
     datasetLabel: 'Conjunto de dados',
-    catalogNotice: 'Os dados exibidos nesta etapa são sintéticos e servem apenas para demonstração.',
-    loading: 'Carregando catálogo demonstrativo', empty: 'Nenhum conjunto disponível neste exemplo.',
-    error: 'Falha simulada ao carregar o catálogo.', retry: 'Tentar novamente',
+    catalogNotice: 'Selecione um conjunto de dados disponível para este projeto.',
+    loading: 'Carregando conjuntos de dados', empty: 'Nenhum conjunto de dados está disponível.',
+    error: 'Não foi possível carregar os conjuntos de dados.', retry: 'Tentar novamente',
   },
   exploration: {
     title: 'Explorar dados',
     description: 'Revise as tabelas, os atributos e as amostras do conjunto selecionado antes de refinar o planejamento.',
-    catalogNotice: 'Os dados exibidos nesta etapa são sintéticos e servem apenas para demonstração.',
-    empty: 'Selecione um conjunto para explorar suas tabelas. Você pode continuar mesmo sem seleção nesta prévia.',
-    structure: 'Estrutura', preview: (count) => `Prévia · ${count} linhas sintéticas`, select: 'Selecionar tabelas e atributos para o planejamento',
-    structureLabel: (name) => `Estrutura de ${name}`, samplesLabel: (name) => `Amostras sintéticas de ${name}`,
+    catalogNotice: 'Estrutura e amostras carregadas do catálogo de dados.',
+    loading: 'Carregando esquema do conjunto',
+    empty: 'O conjunto selecionado não possui tabelas disponíveis para explorar.',
+    structure: 'Estrutura', preview: (count) => `Amostra · ${count} linhas`, select: 'Selecionar tabelas e atributos para o planejamento',
+    structureLabel: (name) => `Estrutura de ${name}`, samplesLabel: (name) => `Amostras de ${name}`,
     useTable: (name) => `Usar tabela ${name}`, useColumn: (table, column) => `Usar ${table}.${column}`,
     columns: { name: 'Coluna', type: 'Tipo', key: 'Chaves', description: 'Descrição' },
   },
@@ -142,7 +143,8 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
   script: {
     title: 'Script de engenharia de dados',
     description: 'Revise e edite o script gerado a partir do projeto, do dicionário de dados e da discussão de planejamento.',
-    notice: 'Gerar novamente: nesta prévia, substitui o código atual por um exemplo local.\nSalvar esta versão: guarda uma cópia local do script, da validação e da conversa.\nReplanejar: apaga o rascunho, a validação e a conversa para voltar ao planejamento.\nRestaurar: recupera uma versão salva, substituindo o rascunho e a conversa atuais.\nSalvar e sair: encerra a prévia sem salvar no servidor nem criar uma versão.',
+    notice: 'Gerar novamente substitui o script atual. Salvar esta versão cria um ponto de recuperação no histórico do projeto. Replanejar inicia um novo rascunho; Restaurar recupera uma versão salva. As alterações são persistidas no servidor.',
+    generating: 'Gerando o script com base no projeto, no conjunto selecionado e no planejamento...',
     status: {
       empty: 'Rascunho · Nenhuma versão salva', changed: 'Rascunho com alterações',
       saved: (version) => `Versão v${version} salva`, restored: (version) => `Versão v${version} restaurada`,
@@ -150,7 +152,7 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
       changedDescription: 'O script, a validação ou a conversa foram alterados desde essa cópia.',
       restoredDescription: 'O script, a validação e a conversa foram recuperados.',
       cleanDescription: 'O rascunho corresponde à versão salva.',
-      emptyDescription: 'Salve uma versão para criar um ponto de recuperação nesta página.',
+      emptyDescription: 'Salve uma versão para criar um ponto de recuperação do projeto.',
       history: (count) => `Há ${count} ${count === 1 ? 'versão no histórico' : 'versões no histórico'}; Restaurar permite recuperar uma cópia.`, noChanges: 'Não há alterações para salvar ou restaurar.',
     },
     codeLabel: 'data_clean.py', placeholder: '# Escreva seu script aqui', editHint: 'Você pode editar o código. Depois de alterar, valide novamente antes de submeter.',
@@ -158,35 +160,43 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
   },
   validation: {
     title: 'Resultados da validação', description: 'Confira a sintaxe, a segurança e o lint do script antes de enviar o projeto para avaliação.',
-    stale: 'Resultado anterior obsoleto: o código foi alterado. Valide novamente para atualizar a demonstração.', validating: 'Validando script na simulação...',
-    valid: 'Script validado (simulação)', invalid: 'A simulação encontrou pontos para revisar.', empty: 'Script não validado para o texto atual.', validate: 'Validar script (simulação)', criteriaTitle: 'Critérios técnicos',
+    stale: 'O código foi alterado desde a última validação. Valide novamente para atualizar o resultado.', validating: 'Validando script...',
+    valid: 'Script validado', invalid: 'A validação encontrou pontos para revisar.', empty: 'Script ainda não validado para o texto atual.', validate: 'Validar script', criteriaTitle: 'Critérios técnicos',
     criteria: {
-      syntax: { title: 'Sintaxe', passed: 'O script tem sintaxe Python válida na simulação.', failed: 'Revise a sintaxe Python.' },
-      safety: { title: 'Segurança', passed: 'A simulação não identificou operações proibidas no script.', failed: 'A simulação identificou uma operação não permitida.' },
-      lint: { title: 'Lint', passed: 'Nenhum problema de lint foi identificado na simulação.', failed: 'Revise nomes e imports não utilizados.' },
+      syntax: { title: 'Sintaxe', passed: 'O script tem sintaxe Python válida.', failed: 'Revise a sintaxe Python.' },
+      safety: { title: 'Segurança', passed: 'Nenhuma operação proibida foi identificada no script.', failed: 'Foi identificada uma operação não permitida.' },
+      lint: { title: 'Lint', passed: 'Nenhum problema de lint foi identificado.', failed: 'Revise nomes e imports não utilizados.' },
     },
-    noIssues: 'Nenhum problema encontrado na simulação. Se você editar ou gerar o script novamente, será necessário repetir a validação.', statusLabels: { passed: 'OK', failed: 'Falha', warning: 'Atenção' }, codeLabel: 'Código Python',
+    noIssues: 'Nenhum problema encontrado. Se você editar ou gerar o script novamente, será necessário repetir a validação.', statusLabels: { passed: 'OK', failed: 'Falha', warning: 'Atenção' }, codeLabel: 'Código Python',
+    submissionRequirements: 'Para enviar, valide o script. Ele não pode criar ou alterar a estrutura do banco de dados, por exemplo com CREATE TABLE.',
   },
   submission: {
     title: 'Submeter para avaliação', sentTitle: 'Projeto enviado para avaliação',
     description: 'Confira os documentos e o script que comporão a entrega ao comitê gestor.',
-    sentDescription: 'Simulação concluída do envio dos documentos e do script ao comitê gestor.', untitled: 'Projeto sem título',
+    sentDescription: 'O projeto e os documentos foram enviados ao fluxo de avaliação.', untitled: 'Projeto sem título',
     documents: { project: 'Projeto de pesquisa', questionnaire: 'Formulário FIAR', engineering: 'Engenharia de dados' },
-    versionDescription: 'Versão 1 do projeto representada nesta simulação. Nenhuma avaliação foi criada.',
-    projectDocument: 'projeto.docx · Documento do projeto (prévia)', questionnaireDocument: 'Respostas do formulário de entrada (prévia)', engineeringDocument: (validated) => `data_clean.py · ${validated ? 'Script validado na simulação' : 'Rascunho não validado nesta prévia'}`,
-    futureVersion: 'Na integração futura, a primeira versão do projeto será criada ao enviar para avaliação.', validationRule: 'O script precisa estar validado e não pode criar ou alterar a estrutura do banco de dados, como em comandos CREATE TABLE. Nesta prévia, a navegação e o envio simulado permanecem liberados.',
-    idleHint: 'A edição será liberada quando houver uma solicitação de alterações. Nesta prévia, nenhum envio real ocorre.', sendingHint: 'Aguarde a confirmação antes de sair.', errorHint: 'Consulte o estado do projeto antes de tentar novamente em um envio real.', sentHint: 'Nenhum documento foi enviado nem avaliação criada nesta prévia.',
-    sending: 'Enviando projeto', error: 'Não foi possível concluir o envio simulado. Seu rascunho foi preservado.', sent: 'Projeto enviado para avaliação na simulação. Acompanhe em Meus projetos na Plataforma.',
-    sendingDescription: (includeForm) => `Enviando projeto${includeForm ? ', formulário FIAR' : ''} e script na simulação.`,
-    idle: 'Após enviar, acompanhe a avaliação em Meus projetos na Plataforma.', review: 'Revisar script', submit: 'Enviar para avaliação', exit: 'Sair', track: 'Acompanhar na Plataforma',
+    versionDescription: 'O envio registra uma nova versão do projeto para avaliação.',
+    projectDocument: 'Documento do projeto em DOCX', questionnaireDocument: 'Respostas do formulário de entrada', engineeringDocument: (validated) => `data_clean.py · ${validated ? 'Script validado' : 'Script ainda não validado'}`,
+    sendingHint: 'Aguarde a confirmação antes de sair.', errorHint: 'O rascunho foi preservado. Confira o erro e tente novamente.', sentHint: 'O documento DOCX foi baixado após a confirmação do envio.',
+    sending: 'Enviando projeto', error: 'Não foi possível concluir o envio. Seu rascunho foi preservado.', sent: 'Projeto enviado para avaliação. Acompanhe em Meus projetos na Plataforma.',
+    sendingDescription: (includeForm) => `Enviando projeto${includeForm ? ', formulário FIAR' : ''} e script para avaliação.`,
+    idle: 'Após enviar, acompanhe a avaliação em Meus projetos na Plataforma.',
+    validateScript: 'Ver detalhes', reviewDetails: 'Ver detalhes',
+    projectPending: 'Há pendências no projeto. Acesse a revisão para conferir.',
+    questionnairePending: 'Há pendências no formulário FIAR. Acesse a revisão para conferir.',
+    scriptPending: 'O script ainda não foi validado. Revise o script antes de enviar.',
+    projectComplete: 'Tudo certo com o projeto.',
+    questionnaireComplete: 'Tudo certo com o formulário FIAR.',
+    scriptComplete: 'O script está validado e pronto para ser enviado junto ao projeto.',
+    submit: 'Enviar para avaliação', exit: 'Sair', track: 'Acompanhar na Plataforma',
   },
   dialogs: {
     generateTitle: 'Gerar outro script?', replanTitle: 'Replanejar engenharia de dados?', restoreTitle: 'Restaurar uma versão salva?',
     versionLabel: (version) => `v${version}`,
     generateConfirm: 'Gerar novamente', replanConfirm: 'Replanejar', restoreConfirm: 'Restaurar versão', cancel: 'Cancelar',
-    generateBody: 'Nesta prévia, outro script de exemplo substituirá o código em edição, sem chamadas de IA.', generateHint: 'Para guardar uma cópia do código atual, cancele e use Salvar esta versão.',
-    replanBody: 'O script em edição, a validação e a conversa de planejamento serão apagados.', replanHint: 'Você voltará ao Planejamento. O conjunto, o projeto, o formulário FIAR e as versões locais já salvas serão preservados.',
-    restoreBody: 'A cópia escolhida substituirá o script, a validação e a conversa do rascunho atual. As versões locais já salvas serão preservadas.', restoreLabel: 'Versão salva', savedAt: (date) => `Salva em ${date}`,
+    generateBody: 'Um novo script será gerado com base no projeto, no conjunto selecionado e na conversa de planejamento.', generateHint: 'Para guardar uma cópia do código atual, cancele e salve uma versão antes de gerar novamente.',
+    replanBody: 'O script em edição, a validação e a conversa de planejamento serão reiniciados.', replanHint: 'A sessão, o conjunto e as versões já salvas serão preservados.',
+    restoreBody: 'A versão escolhida substituirá o script, a validação e a conversa do rascunho atual.', restoreLabel: 'Versão salva', savedAt: (date) => `Salva em ${date}`,
   },
   navigation: { back: 'Voltar', backToScript: 'Voltar ao script', continue: 'Continuar', validate: 'Validar script', goToSubmission: 'Ir para submissão', sending: 'Enviando...', retry: 'Tentar novamente', submit: 'Enviar para avaliação', saveAndExit: 'Salvar e sair' },
 };
@@ -197,10 +207,10 @@ export const DATA_ENGINEERING_PRESENTATION = {
   }),
   stepLabels: ['Selecionar conjunto', 'Explorar dados', 'Planejamento', 'Script', 'Validação', 'Submissão'],
   notices: {
-    saved: (version?: number) => `Versão ${version} salva localmente.`,
-    restored: (version?: number) => `Versão ${version} restaurada. Histórico preservado.`,
-    generated: () => 'Script de exemplo gerado localmente.',
-    replanned: () => 'Planejamento reiniciado. Conjunto e histórico preservados.',
+    saved: (version?: number) => `Versão ${version} salva no projeto.`,
+    restored: (version?: number) => `Versão ${version} restaurada.`,
+    generated: () => 'Script gerado e salvo no projeto.',
+    replanned: () => 'Planejamento reiniciado. Conjunto e versões salvas foram preservados.',
   },
   actions: [
     { back: 'Voltar', next: 'Continuar' },
@@ -456,6 +466,7 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
   onRetryQualityCheck: () => void;
   onNavigateToPlatform: () => void;
   onImport: (source: 'text' | 'docx', content: string | File) => Promise<void>;
+  dataEngineering: Omit<ProjectDataEngineeringOptions, 'submissionReview'>;
 }) {
   const boundQuestionnaire = questionnaire ?? (!options.id && options.session?.section_data._questionnaire?.questionnaire_id === questionnairePreview?.id ? questionnairePreview : null);
   const includeQuestionnaire = options.session ? boundQuestionnaire !== null
@@ -487,7 +498,16 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
     onRunQualityCheck: options.onRunQualityCheck,
     onRetryQualityCheck: options.onRetry,
   });
-  const dataEngineering = useProjectDataEngineering({ project });
+  const dataEngineering = useProjectDataEngineering({
+    project,
+    ...options.dataEngineering,
+    submissionReview: {
+      projectPending: Boolean(review.props.projectProgress?.pending.length),
+      questionnairePending: includeQuestionnaire && (!review.props.progress || review.props.progress.pending.length > 0),
+      questionnaireRequiredPending: Boolean(review.props.progress?.pending.some(({ required }) => required)),
+      onReviewDetails: () => { void project.goToStep('review'); },
+    },
+  });
   const stages: ProjectStepHooks = { start, questionnaire: questionnaireStage, writing, review, dataEngineering };
   const context = { project, stages, includeQuestionnaire, onNavigateToPlatform: options.onNavigateToPlatform };
 

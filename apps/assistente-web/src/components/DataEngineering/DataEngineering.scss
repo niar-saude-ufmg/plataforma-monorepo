@@ -16,11 +16,15 @@
 .data-engineering__selection { display: flex; flex-direction: column; padding-top: var(--niar-spacing-sm); }
 .data-engineering__subtitle { color: var(--niar-colors-brand-descriptive); font-weight: var(--niar-font-weight-medium); }
 .data-engineering__version { gap: var(--niar-spacing-2xs); font-size: var(--niar-font-size-caption); margin-bottom: var(--niar-spacing-xl); }
+.data-engineering__generating { display: flex; align-items: center; gap: var(--niar-spacing-sm); color: var(--niar-colors-brand-descriptive); }
 .data-engineering__success { color: var(--niar-colors-feedback-success); }
 .data-engineering__warning { color: var(--niar-colors-feedback-warning); }
 .data-engineering__documents { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--niar-spacing-xl); }
 .data-engineering__documents li { display: flex; align-items: flex-start; gap: var(--niar-spacing-sm); color: var(--niar-colors-brand-descriptive); }
 .data-engineering__documents p { color: var(--niar-colors-neutral-charcoal); margin-top: var(--niar-spacing-2xs); }
+.data-engineering__document-content { flex: 1; min-width: 0; }
+.data-engineering__document-status { box-sizing: border-box; margin-top: var(--niar-spacing-md); width: 100%; }
+.data-engineering__submission-hint { color: var(--niar-colors-neutral-charcoal); }
 .data-engineering__stack summary { cursor: pointer; }
 .data-engineering__card-content { padding: var(--niar-spacing-md); }
 .data-engineering__datasets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

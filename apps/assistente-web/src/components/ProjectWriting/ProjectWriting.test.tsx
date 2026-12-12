@@ -96,6 +96,7 @@ const buildProps = (
   preview: defaultPreview,
   chats: defaultChats,
   generalChatOpen: false,
+  assistantPending: false,
   onMinimizeGeneralChat: vi.fn(),
   onRestoreGeneralChat: vi.fn(),
   generating: {},
@@ -109,14 +110,12 @@ const buildProps = (
     content: 'ok',
     created_at: '',
   }),
-  onSectionMessagesChange: vi.fn(),
   onSendGeneralMessage: vi.fn().mockResolvedValue({
     id: '2',
     role: 'assistant',
     content: 'ok',
     created_at: '',
   }),
-  onGeneralMessagesChange: vi.fn(),
   onGenerateSectionDraft: vi.fn().mockResolvedValue(undefined),
   ...overrides,
 });
@@ -139,7 +138,7 @@ function ProjectWritingHarness({
   const [preview, setPreview] = useState<WritingPreview>(
     initialPreview ?? defaultPreview,
   );
-  const [chats, setChats] = useState<WritingChats>(
+  const [chats] = useState<WritingChats>(
     initialChats ?? defaultChats,
   );
 
@@ -153,16 +152,6 @@ function ProjectWritingHarness({
     setPreview((current) => ({
       ...current,
       values: { ...current.values, [key]: value },
-    }));
-  };
-
-  const handleSectionMessagesChange = (
-    sectionKey: string,
-    messages: ChatMessage[],
-  ) => {
-    setChats((current) => ({
-      ...current,
-      sections: { ...current.sections, [sectionKey]: messages },
     }));
   };
 
@@ -188,7 +177,6 @@ function ProjectWritingHarness({
     chats,
     onSelectSection: handleSelectSection,
     onChangeSection: handleChangeSection,
-    onSectionMessagesChange: handleSectionMessagesChange,
     generating,
     draftPreview,
     onDismissDraftPreview: () => setDraftPreview(null),

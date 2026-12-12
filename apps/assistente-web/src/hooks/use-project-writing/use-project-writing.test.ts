@@ -12,6 +12,13 @@ const sectionTemplate = { id: 2, template_key: 'research', version: 1, sections:
 ] };
 
 describe('useProjectWriting', () => {
+  const writingOptions = {
+    assistantPending: false,
+    onSendSectionMessage: vi.fn().mockResolvedValue({ id: 'section-message', role: 'assistant', content: 'Resposta', created_at: '' }),
+    onSendGeneralMessage: vi.fn().mockResolvedValue({ id: 'general-message', role: 'assistant', content: 'Resposta', created_at: '' }),
+    onGenerateSectionDraft: vi.fn().mockResolvedValue({ content: '', complete: true, missing: [] }),
+  };
+
   it('controla a seção e seus valores sem conexão com store ou API', async () => {
     const onSaveDraft = vi.fn().mockResolvedValue(undefined);
     const session = projectSession({
@@ -21,6 +28,7 @@ describe('useProjectWriting', () => {
     });
     const { result } = renderHook(() => useProjectWriting({
       project: createProjectContext({ id: String(session.id), session, onSaveDraft }),
+      ...writingOptions,
     }));
 
     expect(result.current.props.preview.activeSectionKey).toBe('research_questions');
@@ -50,6 +58,7 @@ describe('useProjectWriting', () => {
     const session = projectSession({ section_template: sectionTemplate });
     const { result } = renderHook(() => useProjectWriting({
       project: createProjectContext({ id: String(session.id), session, onSaveDraft, goToStep: onGoToReview, onActivateStep: onGoToPreviousStep }),
+      ...writingOptions,
     }));
 
     act(() => result.current.navigation.onBack());

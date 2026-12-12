@@ -81,6 +81,27 @@ export type DatasetSummary = {
   description: string;
 };
 
+export type DatasetSchema = DatasetSummary & {
+  schema_text: string;
+  tables: Array<{
+    id: number;
+    name: string;
+    description: string;
+    sample_rows: Array<Record<string, unknown>>;
+    columns: Array<{
+      id: number;
+      name: string;
+      data_type: string;
+      nullable: boolean;
+      is_primary_key: boolean;
+      is_foreign_key: boolean;
+      description: string;
+      valid_values: string;
+      is_phi: boolean;
+    }>;
+  }>;
+};
+
 export type AdminDataset = DatasetSummary & { enabled: boolean };
 export type Setting = { key: string; value: string };
 export type AuditEntry = Record<string, unknown>;

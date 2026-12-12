@@ -1,5 +1,5 @@
 import './Project.scss';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Card, PageIntro, Stepper } from '@niar/ui';
 import { StepNavigation } from '../../components/StepNavigation';
@@ -11,16 +11,27 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
   createProject, getActiveProjectQuestionnaire, getProject, getProjectQuestionnaire, importProjectDocx,
   importProjectText, saveProjectDraft, sendAdvisoryChat, sendProjectChat, extractProjectSection,
-  runProjectQualityCheck,
+  runProjectQualityCheck, createProjectCleaning, getProjectCleaning, submitProjectForReview,
 } from '../../store/projects/projects.api';
-import { clearProjectsError, setSelectedProject } from '../../store/projects/projects.slice';
+import { clearProjectsError, setLinkedCleaning, setSelectedProject } from '../../store/projects/projects.slice';
 import {
-  selectActiveProjectQuestionnaire, selectCurrentProject, selectProjectQuestionnaire,
+  generateCleaningScript, generateInitialCleaningScript, getCleaning, getCleaningVersions, restoreCleaningVersion,
+  saveCleaningVersion, sendCleaningChat, startCleaningKickoff, startNewCleaningVersion,
+  updateCleaning, validateCleaningScript,
+} from '../../store/cleaning/cleaning.api';
+import { clearCleaningError } from '../../store/cleaning/cleaning.slice';
+import { selectCleaningVersions, selectCleaningVersionsOperation, selectCleaningChatOperation, selectCleaningKickoffOperation, selectCleaningSaveOperation, selectCleaningScriptOperation, selectCleaningValidationOperation } from '../../store/cleaning/cleaning.selectors';
+import { getDatasetSchema, getDatasets } from '../../store/datasets/datasets.api';
+import { clearDatasetSchema } from '../../store/datasets/datasets.slice';
+import { selectDatasetSchema, selectDatasetSchemaLoad, selectDatasets, selectDatasetsCatalogLoad } from '../../store/datasets/datasets.selectors';
+import {
+  selectActiveProjectQuestionnaire, selectCurrentProject, selectLinkedCleaning, selectProjectQuestionnaire,
   selectProjectQuestionnaireOperation, selectProjectLoadOperation, selectProjectSaveOperation,
   selectProjectCreateOperation,
   selectProjectImportOperation,
   selectProjectChatOperation, selectProjectExtractOperation,
   selectProjectQualityOperation,
+  selectProjectCleaningOperation, selectProjectDownloadOperation,
 } from '../../store/projects/projects.selectors';
 import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
 import { useAuth } from '../../context/AuthContext';
@@ -31,6 +42,20 @@ export function Project() {
   const dispatch = useAppDispatch();
   const { user } = useAuth();
   const selected = useAppSelector(selectCurrentProject);
+  const linkedCleaning = useAppSelector(selectLinkedCleaning);
+  const datasets = useAppSelector(selectDatasets);
+  const datasetSchema = useAppSelector(selectDatasetSchema);
+  const datasetsOperation = useAppSelector(selectDatasetsCatalogLoad);
+  const datasetSchemaOperation = useAppSelector(selectDatasetSchemaLoad);
+  const cleaningVersions = useAppSelector(selectCleaningVersions);
+  const cleaningVersionsOperation = useAppSelector(selectCleaningVersionsOperation);
+  const cleaningChatOperation = useAppSelector(selectCleaningChatOperation);
+  const cleaningKickoffOperation = useAppSelector(selectCleaningKickoffOperation);
+  const cleaningSaveOperation = useAppSelector(selectCleaningSaveOperation);
+  const cleaningScriptOperation = useAppSelector(selectCleaningScriptOperation);
+  const cleaningValidationOperation = useAppSelector(selectCleaningValidationOperation);
+  const projectCleaningOperation = useAppSelector(selectProjectCleaningOperation);
+  const projectDownloadOperation = useAppSelector(selectProjectDownloadOperation);
   const session = id && selected?.id !== Number(id) ? null : selected;
   const questionnairePreview = useAppSelector(selectActiveProjectQuestionnaire);
   const questionnaire = useAppSelector(selectProjectQuestionnaire);
@@ -44,6 +69,7 @@ export function Project() {
   const qualityOperation = useAppSelector(selectProjectQualityOperation);
   const sessionRef = useRef<WizardSession | null>(session);
   const creation = useRef<Promise<WizardSession> | null>(null);
+  const engineeringLoadId = useRef<number | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   sessionRef.current = session;
 
@@ -51,6 +77,10 @@ export function Project() {
     let cancelled = false;
     sessionRef.current = null;
     dispatch(setSelectedProject(null));
+    dispatch(setLinkedCleaning(null));
+    dispatch(clearDatasetSchema());
+    dispatch(clearCleaningError());
+    engineeringLoadId.current = null;
     dispatch(clearProjectsError());
     if (!id) {
       void dispatch(getActiveProjectQuestionnaire());
@@ -63,6 +93,26 @@ export function Project() {
     });
     return () => { cancelled = true; };
   }, [dispatch, id, retryCount]);
+
+  useEffect(() => {
+    const projectId = session?.id;
+    if (!projectId || session?.section_data._assistant_step !== 'data_engineering' || engineeringLoadId.current === projectId) return;
+    engineeringLoadId.current = projectId;
+    if (datasetsOperation.status === 'idle') void dispatch(getDatasets());
+    if (linkedCleaning?.linked_project_id === projectId) {
+      if (linkedCleaning.dataset_id) void dispatch(getDatasetSchema(linkedCleaning.dataset_id));
+      void dispatch(getCleaningVersions(linkedCleaning.id));
+      return;
+    }
+    dispatch(clearDatasetSchema());
+    void dispatch(createProjectCleaning(projectId)).unwrap().then((cleaning) => {
+      dispatch(setLinkedCleaning(cleaning));
+      if (cleaning.dataset_id) void dispatch(getDatasetSchema(cleaning.dataset_id));
+      void dispatch(getCleaningVersions(cleaning.id));
+    }).catch(() => {
+      engineeringLoadId.current = null;
+    });
+  }, [dispatch, session?.id, session?.section_data._assistant_step, datasetsOperation.status, linkedCleaning]);
 
   const ensureSession = async (title: string): Promise<WizardSession> => {
     let current = sessionRef.current;
@@ -145,12 +195,104 @@ export function Project() {
     if (current) void dispatch(runProjectQualityCheck(current.id));
   };
 
+  const onLoadDatasets = useCallback(() => {
+    void dispatch(getDatasets());
+  }, [dispatch]);
+  const onSessionChange = useCallback((cleaning: WizardSession) => {
+    dispatch(setLinkedCleaning(cleaning));
+  }, [dispatch]);
+  const onUpdateCleaning = useCallback(async (data: Record<string, unknown>) => {
+    if (!linkedCleaning) throw new Error('A sessão de engenharia de dados ainda não foi carregada.');
+    const updated = await dispatch(updateCleaning({ id: linkedCleaning.id, data })).unwrap();
+    dispatch(setLinkedCleaning(updated));
+    return updated;
+  }, [dispatch, linkedCleaning]);
+  const onSelectDataset = useCallback(async (datasetId: number) => {
+    const updated = await onUpdateCleaning({ dataset_id: datasetId, current_step: 'select_dataset' });
+    dispatch(clearDatasetSchema());
+    await dispatch(getDatasetSchema(datasetId)).unwrap();
+    return updated;
+  }, [dispatch, onUpdateCleaning]);
+  const onStartPlanning = useCallback(async () => {
+    if (!linkedCleaning) throw new Error('A sessão de engenharia de dados ainda não foi carregada.');
+    await dispatch(startCleaningKickoff(linkedCleaning.id)).unwrap();
+    const updated = await dispatch(getCleaning(linkedCleaning.id)).unwrap();
+    dispatch(setLinkedCleaning(updated));
+    return updated;
+  }, [dispatch, linkedCleaning]);
+  const onSendCleaningMessage = useCallback(async (content: string) => {
+    if (!linkedCleaning) throw new Error('A sessão de engenharia de dados ainda não foi carregada.');
+    await dispatch(sendCleaningChat({ id: linkedCleaning.id, content })).unwrap();
+    const updated = await dispatch(getCleaning(linkedCleaning.id)).unwrap();
+    dispatch(setLinkedCleaning(updated));
+    return updated;
+  }, [dispatch, linkedCleaning]);
+  const onGenerateCleaningScript = useCallback(async () => {
+    if (!linkedCleaning) throw new Error('A sessão de engenharia de dados ainda não foi carregada.');
+    await dispatch(generateCleaningScript(linkedCleaning.id)).unwrap();
+    const updated = await dispatch(getCleaning(linkedCleaning.id)).unwrap();
+    dispatch(setLinkedCleaning(updated));
+    return updated;
+  }, [dispatch, linkedCleaning]);
+  const onGenerateInitialCleaningScript = useCallback(async () => {
+    if (!linkedCleaning) throw new Error('A sessão de engenharia de dados ainda não foi carregada.');
+    await dispatch(generateInitialCleaningScript(linkedCleaning.id)).unwrap();
+    const updated = await dispatch(getCleaning(linkedCleaning.id)).unwrap();
+    dispatch(setLinkedCleaning(updated));
+    return updated;
+  }, [dispatch, linkedCleaning]);
+  const onValidateCleaningScript = useCallback(async (script: string) => {
+    const saved = await onUpdateCleaning({ script_content: script });
+    const validation = await dispatch(validateCleaningScript(saved.id)).unwrap();
+    const updated = { ...await dispatch(getCleaning(saved.id)).unwrap(), validation_result: validation };
+    dispatch(setLinkedCleaning(updated));
+    return updated;
+  }, [dispatch, onUpdateCleaning]);
+  const onLoadCleaningVersions = useCallback(() => {
+    if (linkedCleaning) void dispatch(getCleaningVersions(linkedCleaning.id));
+  }, [dispatch, linkedCleaning]);
+  const onSaveCleaningVersion = useCallback(async (label: string, notes: string) => {
+    if (!linkedCleaning) throw new Error('A sessão de engenharia de dados ainda não foi carregada.');
+    return dispatch(saveCleaningVersion({ id: linkedCleaning.id, data: { label, notes } })).unwrap();
+  }, [dispatch, linkedCleaning]);
+  const onStartNewCleaningVersion = useCallback(async (saveCurrent: boolean, currentLabel: string, notes: string) => {
+    if (!linkedCleaning) throw new Error('A sessão de engenharia de dados ainda não foi carregada.');
+    const updated = await dispatch(startNewCleaningVersion({
+      id: linkedCleaning.id, data: { save_current: saveCurrent, current_label: currentLabel, notes },
+    })).unwrap();
+    dispatch(setLinkedCleaning(updated));
+    return updated;
+  }, [dispatch, linkedCleaning]);
+  const onRestoreCleaningVersion = useCallback(async (versionId: number) => {
+    if (!linkedCleaning) throw new Error('A sessão de engenharia de dados ainda não foi carregada.');
+    const updated = await dispatch(restoreCleaningVersion({ id: linkedCleaning.id, versionId })).unwrap();
+    dispatch(setLinkedCleaning(updated));
+    return updated;
+  }, [dispatch, linkedCleaning]);
+  const onSubmitProject = useCallback(async () => {
+    if (!session) throw new Error('Salve o projeto antes de enviar para avaliação.');
+    await dispatch(submitProjectForReview(session.id)).unwrap();
+    await dispatch(getProject(session.id)).unwrap();
+    if (linkedCleaning) {
+      const updated = await dispatch(getProjectCleaning(session.id)).unwrap();
+      dispatch(setLinkedCleaning(updated));
+      void dispatch(getCleaningVersions(updated.id));
+    }
+  }, [dispatch, linkedCleaning, session]);
+
   const loading = Boolean(id)
     ? (!session && loadOperation.status !== 'failed') || loadOperation.status === 'pending'
       || (questionnaireOperation.status !== 'succeeded' && questionnaireOperation.status !== 'failed')
     : !session && questionnaireOperation.status === 'pending';
   const saving = saveOperation.status === 'pending' || createOperation.status === 'pending' || importOperation.status === 'pending';
-  const apiError = extractOperation.error ?? importOperation.error ?? saveOperation.error ?? createOperation.error ?? loadOperation.error ?? questionnaireOperation.error;
+  const isEngineeringStep = session?.section_data._assistant_step === 'data_engineering';
+  const engineeringError = isEngineeringStep
+    ? projectCleaningOperation.error ?? datasetsOperation.error ?? datasetSchemaOperation.error ?? cleaningSaveOperation.error
+      ?? cleaningChatOperation.error ?? cleaningKickoffOperation.error ?? cleaningScriptOperation.error
+      ?? cleaningValidationOperation.error ?? cleaningVersionsOperation.error ?? projectDownloadOperation.error
+    : null;
+  const apiError = extractOperation.error ?? importOperation.error ?? saveOperation.error ?? createOperation.error
+    ?? loadOperation.error ?? questionnaireOperation.error ?? engineeringError;
   const { project, stepViews, stepConfig } = useProjectSteps({
     id, session, questionnaire, questionnairePreview,
     questionnaireResearcher: {
@@ -164,14 +306,35 @@ export function Project() {
     onGenerateSectionDraft: generateSectionDraft,
     qualityOperation,
     onRunQualityCheck: runQualityCheck,
+    onRetryQualityCheck: runQualityCheck,
     loading, saving,
     apiError: apiError?.message,
-    canRetry: loadOperation.status === 'failed' || questionnaireOperation.status === 'failed' || qualityOperation.status === 'failed',
+    canRetry: loadOperation.status === 'failed' || questionnaireOperation.status === 'failed' || qualityOperation.status === 'failed'
+      || (isEngineeringStep && (projectCleaningOperation.status === 'failed' || datasetsOperation.status === 'failed' || datasetSchemaOperation.status === 'failed'
+        || cleaningScriptOperation.status === 'failed' || cleaningKickoffOperation.status === 'failed')),
     onRetry: () => {
       if (sessionRef.current && qualityOperation.status === 'failed') {
         void dispatch(runProjectQualityCheck(sessionRef.current.id));
       } else if (sessionRef.current && questionnaireOperation.status === 'failed') {
         void dispatch(getProjectQuestionnaire(sessionRef.current.id));
+      } else if (isEngineeringStep && cleaningKickoffOperation.status === 'failed' && linkedCleaning) {
+        void dispatch(startCleaningKickoff(linkedCleaning.id)).unwrap()
+          .then(() => dispatch(getCleaning(linkedCleaning.id)).unwrap())
+          .then((updated) => dispatch(setLinkedCleaning(updated)))
+          .catch(() => undefined);
+      } else if (isEngineeringStep && cleaningScriptOperation.status === 'failed' && linkedCleaning) {
+        const retryScript = linkedCleaning.script_content.trim()
+          ? dispatch(generateCleaningScript(linkedCleaning.id))
+          : dispatch(generateInitialCleaningScript(linkedCleaning.id));
+        void retryScript.unwrap().then(() => dispatch(getCleaning(linkedCleaning.id)).unwrap())
+          .then((updated) => dispatch(setLinkedCleaning(updated)))
+          .catch(() => undefined);
+      } else if (sessionRef.current && projectCleaningOperation.status === 'failed') {
+        void dispatch(createProjectCleaning(sessionRef.current.id));
+      } else if (datasetsOperation.status === 'failed') {
+        onLoadDatasets();
+      } else if (datasetSchemaOperation.status === 'failed' && linkedCleaning?.dataset_id) {
+        void dispatch(getDatasetSchema(linkedCleaning.dataset_id));
       } else {
         setRetryCount((count) => count + 1);
       }
@@ -180,6 +343,34 @@ export function Project() {
     onNavigateToPlatform: () => navigate(researcherPlatformRoute('projetos')),
     onSaveDraft: persistDraft,
     onImport: importContent,
+    dataEngineering: {
+      session: linkedCleaning,
+      datasets,
+      schema: datasetSchema,
+      versions: cleaningVersions,
+      datasetsOperation,
+      schemaOperation: datasetSchemaOperation,
+      cleaningOperation: projectCleaningOperation.status === 'pending' ? projectCleaningOperation : cleaningSaveOperation,
+      planningOperation: cleaningChatOperation.status === 'pending' ? cleaningChatOperation : cleaningKickoffOperation,
+      scriptOperation: cleaningScriptOperation,
+      validationOperation: cleaningValidationOperation,
+      versionsOperation: cleaningVersionsOperation,
+      submissionOperation: projectDownloadOperation,
+      onLoadDatasets,
+      onSelectDataset,
+      onSessionChange,
+      onUpdateSession: onUpdateCleaning,
+      onStartPlanning,
+      onSendMessage: onSendCleaningMessage,
+      onGenerateScript: onGenerateCleaningScript,
+      onGenerateInitialScript: onGenerateInitialCleaningScript,
+      onValidateScript: onValidateCleaningScript,
+      onLoadVersions: onLoadCleaningVersions,
+      onSaveVersion: onSaveCleaningVersion,
+      onStartNewVersion: onStartNewCleaningVersion,
+      onRestoreVersion: onRestoreCleaningVersion,
+      onSubmit: onSubmitProject,
+    },
   });
   const { currentStep, steps } = project;
   const StepContainer = stepConfig.unframed ? 'div' : Card;

@@ -1,9 +1,9 @@
-import type { AdminDataset, DatasetSummary } from '../../types/assistant.types';
+import type { AdminDataset, DatasetSchema, DatasetSummary } from '../../types/assistant.types';
 import { request } from '../http';
 
 export const listDatasetsRequest = () => request<DatasetSummary[]>('/cleaning/datasets');
 export const getSchemaRequest = (datasetId: number) =>
-  request<Record<string, unknown>>(`/cleaning/datasets/${datasetId}/schema`);
+  request<DatasetSchema>(`/cleaning/datasets/${datasetId}/schema`);
 
 export const listAdminDatasetsRequest = () => request<AdminDataset[]>('/admin/datasets');
 export const createDatasetRequest = (data: Omit<AdminDataset, 'id'>) =>

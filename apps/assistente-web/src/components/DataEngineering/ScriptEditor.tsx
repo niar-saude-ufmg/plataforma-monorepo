@@ -1,6 +1,6 @@
-import { Alert, Button, Textarea } from '@niar/ui';
+import { Alert, Button, Loading, Textarea } from '@niar/ui';
 import type { ScriptEditorProps } from './DataEngineering.types';
-export function ScriptEditor({ script, onChange, status, versions, reference, changed, canRestore, onGenerate, onSave, onReplan, onRestore, formatVersionDate, texts }: ScriptEditorProps) {
+export function ScriptEditor({ script, onChange, onBlur, generating, status, versions, reference, changed, canRestore, onGenerate, onSave, onReplan, onRestore, formatVersionDate, texts }: ScriptEditorProps) {
   return <div className="data-engineering__stack">
     <h2>{texts.title}</h2>
     <p>{texts.description}</p>
@@ -14,13 +14,17 @@ export function ScriptEditor({ script, onChange, status, versions, reference, ch
         <p>{changed ? texts.status.changedDescription : status === 'restored' ? texts.status.restoredDescription : texts.status.cleanDescription} {canRestore ? texts.status.history(versions.length) : !changed ? texts.status.noChanges : ''}</p>
       </> : <p>{texts.status.emptyDescription}</p>}
     </div>
-    <Textarea label={texts.codeLabel} slotProps={{ htmlInput: { 'aria-label': texts.codeLabel } }} mode="code" fullWidth minRows={22} value={script} onChange={(e) => onChange(e.target.value)} placeholder={texts.placeholder} />
+    {generating && <div className="data-engineering__generating" role="status">
+      <Loading aria-label={texts.generating} />
+      <span>{texts.generating}</span>
+    </div>}
+    <Textarea label={texts.codeLabel} disabled={generating} slotProps={{ htmlInput: { 'aria-label': texts.codeLabel, onBlur } }} mode="code" fullWidth minRows={22} value={script} onChange={(e) => onChange(e.target.value)} placeholder={texts.placeholder} />
     <p>{texts.editHint}</p>
     <div className="data-engineering__actions">
-      <Button variant="outlined" color="secondary" onClick={onGenerate}>{texts.actions.generate}</Button>
-      <Button variant="outlined" color="secondary" onClick={onSave} disabled={!changed}>{texts.actions.save}</Button>
-      <Button variant="outlined" color="secondary" onClick={onReplan}>{texts.actions.replan}</Button>
-      <Button variant="outlined" color="secondary" onClick={onRestore} disabled={!canRestore}>{texts.actions.restore}</Button>
+      <Button variant="outlined" color="secondary" onClick={onGenerate} disabled={generating}>{texts.actions.generate}</Button>
+      <Button variant="outlined" color="secondary" onClick={onSave} disabled={generating || !changed}>{texts.actions.save}</Button>
+      <Button variant="outlined" color="secondary" onClick={onReplan} disabled={generating}>{texts.actions.replan}</Button>
+      <Button variant="outlined" color="secondary" onClick={onRestore} disabled={generating || !canRestore}>{texts.actions.restore}</Button>
     </div>
   </div>;
 }

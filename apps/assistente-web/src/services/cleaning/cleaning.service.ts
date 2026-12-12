@@ -26,7 +26,7 @@ export const validateScriptRequest = (id: number) =>
 export const listCleaningVersionsRequest = (id: number) =>
   request<CleaningVersion[]>(`/cleaning/${id}/versions`);
 export const saveCleaningVersionRequest = (id: number, data: { label?: string; notes?: string }) =>
-  request<void>(`/cleaning/${id}/versions`, { method: 'POST', body: JSON.stringify(data) });
+  request<CleaningVersion>(`/cleaning/${id}/versions`, { method: 'POST', body: JSON.stringify(data) });
 export const startNewCleaningVersionRequest = (
   id: number,
   data: { save_current?: boolean; current_label?: string; notes?: string },

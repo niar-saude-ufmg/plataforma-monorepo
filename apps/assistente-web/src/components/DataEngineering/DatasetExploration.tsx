@@ -1,14 +1,15 @@
-import { Alert, Checkbox, Table } from '@niar/ui';
+import { Alert, Checkbox, Loading, Table } from '@niar/ui';
 import type { DatasetExplorationProps } from './DataEngineering.types';
-export function DatasetExploration({ datasetName, tables, selected, onChange, texts }: DatasetExplorationProps) {
+export function DatasetExploration({ datasetName, loading, tables, selected, onChange, texts }: DatasetExplorationProps) {
   const toggle = (key: string, checked: boolean) => onChange(checked ? [...selected, key] : selected.filter((value) => value !== key));
   return <div className="data-engineering__stack">
     <h2>{texts.title}</h2>
     <p>{texts.description}</p>
     <Alert severity="info">{texts.catalogNotice}</Alert>
-    {!datasetName ? <p>{texts.empty}</p>
+    {loading ? <Loading aria-label={texts.loading} />
+      : !datasetName || tables.length === 0 ? <p>{texts.empty}</p>
       : <p className="data-engineering__subtitle">{datasetName}</p>}
-    {tables.map((table) => <section key={table.name} className="data-engineering__stack">
+    {!loading && tables.map((table) => <section key={table.name} className="data-engineering__stack">
       <h3>{table.name} · {table.description}</h3>
       <h4>{texts.structure}</h4>
       <div className="data-engineering__table"><Table size="small" aria-label={texts.structureLabel(table.name)} rows={table.columns} columns={[
