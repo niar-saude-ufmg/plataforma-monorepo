@@ -3,14 +3,14 @@ import { PlatformLayout } from '@niar/shared';
 import { APP_ROUTES } from '@niar/config';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
+import { assistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
 import '../../styles/niar.css';
 import './AssistantLayout.scss';
 
 const tabs = [
-  { label: 'Início', value: newAssistantRoute() },
-  { label: 'Projetos', value: newAssistantRoute('/projetos') },
-  { label: 'Informações', value: newAssistantRoute('/informacoes') },
+  { label: 'Início', value: assistantRoute() },
+  { label: 'Sessões de projetos', value: assistantRoute('/projetos') },
+  { label: 'Informações', value: assistantRoute('/informacoes') },
 ];
 
 export function AssistantLayout() {

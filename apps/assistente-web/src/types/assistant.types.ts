@@ -30,6 +30,12 @@ export type ProjectSubmission = {
   } | null;
 };
 
+export type ProjectSubmissionAcknowledgement = {
+  submitted: boolean;
+  project_id: number;
+  version_number: number;
+};
+
 export interface WizardSession {
   submission?: ProjectSubmission | null;
   id: number;

@@ -31,9 +31,9 @@ import {
   selectProjectImportOperation,
   selectProjectChatOperation, selectProjectExtractOperation,
   selectProjectQualityOperation,
-  selectProjectCleaningOperation, selectProjectDownloadOperation,
+  selectProjectCleaningOperation, selectProjectDownloadOperation, selectProjectSubmissionOperation,
 } from '../../store/projects/projects.selectors';
-import { newAssistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
+import { assistantRoute, researcherPlatformRoute } from '../../routes/assistant-routes';
 import { useAuth } from '../../context/AuthContext';
 
 export function Project() {
@@ -56,6 +56,7 @@ export function Project() {
   const cleaningValidationOperation = useAppSelector(selectCleaningValidationOperation);
   const projectCleaningOperation = useAppSelector(selectProjectCleaningOperation);
   const projectDownloadOperation = useAppSelector(selectProjectDownloadOperation);
+  const projectSubmissionOperation = useAppSelector(selectProjectSubmissionOperation);
   const session = id && selected?.id !== Number(id) ? null : selected;
   const questionnairePreview = useAppSelector(selectActiveProjectQuestionnaire);
   const questionnaire = useAppSelector(selectProjectQuestionnaire);
@@ -140,7 +141,7 @@ export function Project() {
       },
     })).unwrap();
     sessionRef.current = saved;
-    if (!id) navigate(newAssistantRoute(`/projetos/${saved.id}`), { replace: true });
+    if (!id) navigate(assistantRoute(`/projetos/${saved.id}`), { replace: true });
     return saved;
   };
 
@@ -339,7 +340,7 @@ export function Project() {
         setRetryCount((count) => count + 1);
       }
     },
-    onNavigateToProjects: () => navigate(newAssistantRoute('/projetos')),
+    onNavigateToProjects: () => navigate(assistantRoute('/projetos')),
     onNavigateToPlatform: () => navigate(researcherPlatformRoute('projetos')),
     onSaveDraft: persistDraft,
     onImport: importContent,
@@ -355,7 +356,7 @@ export function Project() {
       scriptOperation: cleaningScriptOperation,
       validationOperation: cleaningValidationOperation,
       versionsOperation: cleaningVersionsOperation,
-      submissionOperation: projectDownloadOperation,
+      submissionOperation: projectSubmissionOperation,
       onLoadDatasets,
       onSelectDataset,
       onSessionChange,

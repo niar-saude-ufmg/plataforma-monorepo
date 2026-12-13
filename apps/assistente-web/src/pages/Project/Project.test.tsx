@@ -23,9 +23,9 @@ const questionnaire: ProjectQuestionnaireResponse = {
     ],
   },
 };
-function setup(path = '/assistente/novo/projetos/12') {
+function setup(path = '/assistente/projetos/12') {
   const store = configureStore({ reducer: rootReducer });
-  render(<Provider store={store}><MemoryRouter initialEntries={[path]}><Routes><Route path="/assistente/novo/*" element={<AssistantRoutes />} /></Routes></MemoryRouter></Provider>);
+  render(<Provider store={store}><MemoryRouter initialEntries={[path]}><Routes><Route path="/assistente/*" element={<AssistantRoutes />} /></Routes></MemoryRouter></Provider>);
   return store;
 }
 function existingBackend(saveError?: string) {
@@ -107,7 +107,7 @@ describe('Salvamento comum do projeto', () => {
     expect(store.getState().projects.operations.save).toMatchObject({ status: 'failed', error: { status: 503 } });
   });
   it('cria uma única sessão no primeiro avanço e salva o texto escrito nas próximas etapas', async () => {
-    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); const store = setup('/assistente/novo/projetos/novo');
+    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); const store = setup('/assistente/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
     expect(api.fetcher.mock.calls.filter(([url, options]) => url.endsWith('/projects') && options?.method === 'POST')).toHaveLength(0);
@@ -123,7 +123,7 @@ describe('Salvamento comum do projeto', () => {
     expect(await screen.findByRole('region', { name: 'Resultado da verificação' })).toBeInTheDocument();
   });
   it('importa texto, avança ao formulário e Redux conserva os dados para a etapa 3', async () => {
-    const api = projectBackend({ form: FIAR_QUESTIONNAIRE }); vi.stubGlobal('fetch', api.fetcher); const store = setup('/assistente/novo/projetos/novo');
+    const api = projectBackend({ form: FIAR_QUESTIONNAIRE }); vi.stubGlobal('fetch', api.fetcher); const store = setup('/assistente/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
     await userEvent.click(screen.getByRole('tab', { name: 'Importar texto' }));
@@ -153,7 +153,7 @@ describe('Salvamento comum do projeto', () => {
     expect(screen.getByRole('textbox', { name: 'Atualizado por' })).toHaveValue('Pesquisadora Teste');
   });
   it('não cria sessão com título vazio e exige texto antes de importar', async () => {
-    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/novo/projetos/novo');
+    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByText('Informe o título do projeto.')).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe('Salvamento comum do projeto', () => {
     expect(api.fetcher.mock.calls.filter(([url, options]) => url.endsWith('/projects') && options?.method === 'POST')).toHaveLength(0);
   });
   it('preserva texto e sessão após falha de importação e permite tentar novamente', async () => {
-    const api = projectBackend({ importError: 'Importação indisponível' }); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/novo/projetos/novo');
+    const api = projectBackend({ importError: 'Importação indisponível' }); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Pesquisa piloto');
     await userEvent.click(screen.getByRole('tab', { name: 'Importar texto' }));
@@ -177,7 +177,7 @@ describe('Salvamento comum do projeto', () => {
     expect(api.fetcher.mock.calls.filter(([url, options]) => url.endsWith('/projects') && options?.method === 'POST')).toHaveLength(1);
   });
   it('usa Sair na revisão sem disparar um novo salvamento', async () => {
-    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/novo/projetos/novo');
+    const api = projectBackend(); vi.stubGlobal('fetch', api.fetcher); setup('/assistente/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     await userEvent.type(screen.getByRole('textbox', { name: /Título do projeto/ }), 'Projeto de teste');
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));

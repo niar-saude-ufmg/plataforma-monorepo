@@ -3,6 +3,8 @@ import type { WizardSession } from '../../types/assistant.types';
 import type { ProjectNavigationOptions, ProjectStep } from './use-project.types';
 import { createProjectNavigation } from './use-project.steps';
 
+const REVISION_EVALUATION_ID_KEY = '_revision_evaluation_id';
+
 export type UseProjectArgs = {
   steps: readonly { key: ProjectStep; label: string }[];
   id?: string;
@@ -34,7 +36,12 @@ export function useProject({
     // Uma sessão criada a partir desta tela já possui edição local; preservá-la.
     if (id) {
       setTitle(session.title);
-      const savedStep = steps.find(({ key }) => key === session.section_data._assistant_step);
+      const revisionEvaluationId = session.submission?.revision_request?.evaluation_id;
+      const hasStartedThisRevision = revisionEvaluationId != null
+        && session.section_data[REVISION_EVALUATION_ID_KEY] === revisionEvaluationId;
+      const savedStep = revisionEvaluationId != null && !hasStartedThisRevision
+        ? steps[0]
+        : steps.find(({ key }) => key === session.section_data._assistant_step);
       const savedStepIndex = savedStep ? steps.indexOf(savedStep) : 0;
       setActiveStepKey(savedStep?.key ?? 'start');
       setFurthestStep(savedStepIndex);
@@ -53,6 +60,8 @@ export function useProject({
   const saveDraft = async (next: ProjectStep, data: Partial<WizardSession['section_data']> = {}) => {
     if (readOnly) return;
     const draft = Object.assign({}, ...Array.from(draftProviders.current.values(), (getDraft) => getDraft()), data);
+    const revisionEvaluationId = session?.submission?.revision_request?.evaluation_id;
+    if (revisionEvaluationId != null) draft[REVISION_EVALUATION_ID_KEY] = revisionEvaluationId;
     await persistDraft(title, next, draft);
     setError('');
   };

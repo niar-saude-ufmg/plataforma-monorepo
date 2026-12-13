@@ -35,10 +35,10 @@ function submission(status = 'under_review', revision = false): ProjectSubmissio
     version_number: 2, status, snapshot: {}, revision_request: revision ? { evaluation_id: 30, justification: 'Rever método', requested_at: null } : null };
 }
 function Location() { return <output aria-label="Destino">{useLocation().pathname}</output>; }
-function setup(path = '/assistente/novo') {
+function setup(path = '/assistente') {
   const store = configureStore({ reducer: rootReducer });
   return render(<Provider store={store}><MemoryRouter initialEntries={[path]}><Routes>
-    <Route path="/assistente/novo/*" element={<AssistantRoutes />} />
+    <Route path="/assistente/*" element={<AssistantRoutes />} />
     <Route path="*" element={<Location />} />
   </Routes></MemoryRouter></Provider>);
 }
@@ -91,7 +91,7 @@ describe('Nova área do assistente', () => {
     ['não publicado', { ...activeForm(), published_at: null }],
   ])('omite o formulário %s e avança diretamente para o projeto', async (_label, form) => {
     vi.stubGlobal('fetch', projectBackend({ form }).fetcher);
-    setup('/assistente/novo/projetos/novo');
+    setup('/assistente/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
     expect(within(stepper).getAllByRole('tab')).toHaveLength(4);
@@ -107,7 +107,7 @@ describe('Nova área do assistente', () => {
   it('exibe o erro de criação e mantém o início quando a API não permite criar a sessão', async () => {
     const api = projectBackend({ createError: 'Nenhum modelo de seções ativo encontrado' });
     vi.stubGlobal('fetch', api.fetcher);
-    setup('/assistente/novo/projetos/novo');
+    setup('/assistente/projetos/novo');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
     expect(api.fetcher.mock.calls.filter(([url, options]) => url.endsWith('/projects') && options?.method === 'POST')).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
@@ -120,7 +120,7 @@ describe('Nova área do assistente', () => {
     let finish: (response: Response) => void = () => {};
     const fetcher = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; }));
     vi.stubGlobal('fetch', fetcher);
-    setup('/assistente/novo/projetos/novo');
+    setup('/assistente/projetos/novo');
     expect(screen.getByRole('status')).toHaveTextContent('Carregando o projeto e seu formulário');
     finish(Response.json(activeForm()));
     const stepper = screen.getByRole('tablist', { name: 'Etapas do projeto' });
@@ -131,7 +131,7 @@ describe('Nova área do assistente', () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(Response.json({ detail: 'Não foi possível consultar o formulário' }, { status: 503 }))
       .mockResolvedValueOnce(Response.json(null)));
-    setup('/assistente/novo/projetos/novo');
+    setup('/assistente/projetos/novo');
     expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
     expect(screen.getByText('Não foi possível consultar o formulário')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled();
@@ -145,8 +145,8 @@ describe('Nova área do assistente', () => {
       session(4, submission('needs_changes')), session(5, submission('report_under_review')),
     ]));
     vi.stubGlobal('fetch', fetcher);
-    setup('/assistente/novo/projetos');
-    const table = await screen.findByRole('table', { name: 'Projetos do assistente' });
+    setup('/assistente/projetos');
+    const table = await screen.findByRole('table', { name: 'Sessões de projetos do assistente' });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/projects'), expect.anything());
     expect(within(rows[0]).getByText('Rascunho')).toBeInTheDocument();
@@ -159,26 +159,26 @@ describe('Nova área do assistente', () => {
     expect(within(rows[4]).getByText('Relatório em avaliação')).toBeInTheDocument();
     expect(within(table).queryByRole('columnheader', { name: 'Etapa atual' })).not.toBeInTheDocument();
     await userEvent.click(within(rows[2]).getByRole('button', { name: 'Editar' }));
-    expect(screen.getByLabelText('Destino')).toHaveTextContent('/assistente/projects/3');
+    expect(screen.getByLabelText('Destino')).toHaveTextContent('/assistente/projetos/3');
   });
   it('permite recuperar erro e iniciar projeto na lista vazia', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ detail: 'API indisponível' }, { status: 503 }))
       .mockResolvedValueOnce(Response.json([]));
     vi.stubGlobal('fetch', fetcher);
-    setup('/assistente/novo/projetos');
+    setup('/assistente/projetos');
     expect(await screen.findByRole('alert')).toHaveTextContent('API indisponível');
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-    expect(await screen.findByText('Nenhum projeto por enquanto')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma sessão por enquanto')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Novo projeto' })).toBeInTheDocument();
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
   });
   it('mostra carregamento enquanto aguarda a API', async () => {
     let finish: (response: Response) => void = () => {};
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; })));
-    setup('/assistente/novo/projetos');
-    expect(screen.queryByText('Nenhum projeto por enquanto')).not.toBeInTheDocument();
+    setup('/assistente/projetos');
+    expect(screen.queryByText('Nenhuma sessão por enquanto')).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     finish(Response.json([]));
-    expect(await screen.findByText('Nenhum projeto por enquanto')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma sessão por enquanto')).toBeInTheDocument();
   });
 });

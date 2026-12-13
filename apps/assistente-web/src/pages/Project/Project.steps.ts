@@ -177,7 +177,7 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
     documents: { project: 'Projeto de pesquisa', questionnaire: 'Formulário FIAR', engineering: 'Engenharia de dados' },
     versionDescription: 'O envio registra uma nova versão do projeto para avaliação.',
     projectDocument: 'Documento do projeto em DOCX', questionnaireDocument: 'Respostas do formulário de entrada', engineeringDocument: (validated) => `data_clean.py · ${validated ? 'Script validado' : 'Script ainda não validado'}`,
-    sendingHint: 'Aguarde a confirmação antes de sair.', errorHint: 'O rascunho foi preservado. Confira o erro e tente novamente.', sentHint: 'O documento DOCX foi baixado após a confirmação do envio.',
+    sendingHint: 'Aguarde a confirmação antes de sair.', errorHint: 'O rascunho foi preservado. Confira o erro e tente novamente.', sentHint: 'Os documentos enviados ficam associados à versão do projeto na Plataforma.',
     sending: 'Enviando projeto', error: 'Não foi possível concluir o envio. Seu rascunho foi preservado.', sent: 'Projeto enviado para avaliação. Acompanhe em Meus projetos na Plataforma.',
     sendingDescription: (includeForm) => `Enviando projeto${includeForm ? ', formulário FIAR' : ''} e script para avaliação.`,
     idle: 'Após enviar, acompanhe a avaliação em Meus projetos na Plataforma.',

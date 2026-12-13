@@ -1,5 +1,5 @@
 import type { ProjectQuestionnaireResponse } from '@niar/contracts';
-import type { AssistantMessage, ProjectSectionDraft, WizardSession } from '../../types/assistant.types';
+import type { AssistantMessage, ProjectSectionDraft, ProjectSubmissionAcknowledgement, WizardSession } from '../../types/assistant.types';
 import { request, requestFile } from '../http';
 
 export const listProjectsRequest = () => request<WizardSession[]>('/projects');
@@ -31,11 +31,9 @@ export const qualityCheckRequest = (id: number) => request<WizardSession['qualit
 );
 export const exportProjectRequest = (id: number) =>
   requestFile(`/projects/${id}/export`, { method: 'POST' }, 'project.docx');
-export const submitForReviewRequest = (id: number) => requestFile(
+export const submitForReviewRequest = (id: number) => request<ProjectSubmissionAcknowledgement>(
   `/projects/${id}/submit-for-review`,
   { method: 'POST' },
-  `projeto_submetido_${id}.docx`,
-  'Não foi possível confirmar a submissão. Verifique o status do projeto antes de tentar novamente.',
 );
 export const getProjectCleaningRequest = (projectId: number) =>
   request<WizardSession>(`/projects/${projectId}/cleaning`);

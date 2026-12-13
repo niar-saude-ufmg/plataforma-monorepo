@@ -1,17 +1,18 @@
+/** @deprecated Legacy admin screen kept temporarily as a reference for migration to admin-web. */
 import { useEffect, useState } from 'react';
-import { errorMessage } from '../services/http';
-import { getAudit } from '../store/audit/audit.api';
-import { selectAudit } from '../store/audit/audit.selectors';
+import { errorMessage } from '../../services/http';
+import { getAudit } from '../../store/audit/audit.api';
+import { selectAudit } from '../../store/audit/audit.selectors';
 import {
   createDataset, createDatasetTable, createTableColumn, deleteDataset,
   deleteTableColumn, getAdminDatasets, getDatasetTables,
-} from '../store/datasets/datasets.api';
-import { selectAdminDatasets, selectDatasetTables } from '../store/datasets/datasets.selectors';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { getSettings, updateSetting } from '../store/settings/settings.api';
-import { selectSettings } from '../store/settings/settings.selectors';
-import { createUser as createAdminUser, getUsers } from '../store/users/users.api';
-import { selectUsers, selectUsersMutation } from '../store/users/users.selectors';
+} from '../../store/datasets/datasets.api';
+import { selectAdminDatasets, selectDatasetTables } from '../../store/datasets/datasets.selectors';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { getSettings, updateSetting } from '../../store/settings/settings.api';
+import { selectSettings } from '../../store/settings/settings.selectors';
+import { createUser as createAdminUser, getUsers } from '../../store/users/users.api';
+import { selectUsers, selectUsersMutation } from '../../store/users/users.selectors';
 
 export default function AdminPage() {
   const dispatch = useAppDispatch();
