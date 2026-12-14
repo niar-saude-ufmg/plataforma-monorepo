@@ -115,6 +115,7 @@ function runComposeWithCapturedOutput(composeArgs) {
 
 async function deployWithDiskRecovery() {
   const deployArgs = [
+    "--parallel", "1",
     ...prodComposeArgs,
     "up", "-d", "--build", "--force-recreate", "--remove-orphans", "--wait", "--wait-timeout", "120"
   ];
