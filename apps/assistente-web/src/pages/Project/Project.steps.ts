@@ -161,7 +161,7 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
   validation: {
     title: 'Resultados da validação', description: 'Confira a sintaxe, a segurança e o lint do script antes de enviar o projeto para avaliação.',
     stale: 'O código foi alterado desde a última validação. Valide novamente para atualizar o resultado.', validating: 'Validando script...',
-    valid: 'Script validado', invalid: 'A validação encontrou pontos para revisar.', empty: 'Script ainda não validado para o texto atual.', validate: 'Validar script', criteriaTitle: 'Critérios técnicos',
+    valid: 'Script validado', invalid: 'A validação encontrou pontos para revisar.', empty: 'Script ainda não validado para o texto atual.', validate: 'Validar script', validateAgain: 'Validar novamente', criteriaTitle: 'Critérios técnicos',
     criteria: {
       syntax: { title: 'Sintaxe', passed: 'O script tem sintaxe Python válida.', failed: 'Revise a sintaxe Python.' },
       safety: { title: 'Segurança', passed: 'Nenhuma operação proibida foi identificada no script.', failed: 'Foi identificada uma operação não permitida.' },

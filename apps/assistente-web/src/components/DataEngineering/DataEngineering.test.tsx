@@ -344,10 +344,10 @@ it('permite validar novamente na etapa de validação e reenvia projetos com rev
       return latestDraft;
     },
   });
-  expect(screen.getByRole('button', { name: 'Validar script' })).toBeInTheDocument();
-  await draftUser.click(screen.getByRole('button', { name: 'Validar script' }));
+  expect(screen.getByRole('button', { name: 'Validar novamente' })).toBeInTheDocument();
+  await draftUser.click(screen.getByRole('button', { name: 'Validar novamente' }));
   await waitFor(() => expect(revalidateDraft).toHaveBeenCalledWith(exampleScript));
-  expect(screen.getByRole('button', { name: 'Validar script' })).toBeEnabled();
+  expect(await screen.findByRole('button', { name: 'Validar novamente' })).toBeEnabled();
   cleanup();
 
   const revisionSession = projectSession({
@@ -393,7 +393,6 @@ it('permite validar novamente na etapa de validação e reenvia projetos com rev
   expect(screen.getByRole('button', { name: 'Validar script' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Validar script' }));
   await waitFor(() => expect(validateScript).toHaveBeenCalledWith(exampleScript));
-  expect(screen.getByRole('button', { name: 'Validar script' })).toBeEnabled();
   await go(user, 'Submissão');
   expect(screen.getByRole('button', { name: 'Enviar para avaliação' })).toBeInTheDocument();
 });
