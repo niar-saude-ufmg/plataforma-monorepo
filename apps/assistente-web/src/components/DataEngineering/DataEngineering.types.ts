@@ -86,6 +86,7 @@ export type DataEngineeringTexts = {
     invalid: string;
     empty: string;
     validate: string;
+    validateAgain: string;
     criteriaTitle: string;
     criteria: {
       syntax: { title: string; passed: string; failed: string };
@@ -99,6 +100,8 @@ export type DataEngineeringTexts = {
   };
   submission: {
     title: string;
+    revisionTitle: string;
+    revisionDescription: string;
     sentTitle: string;
     description: string;
     sentDescription: string;
@@ -116,10 +119,11 @@ export type DataEngineeringTexts = {
     error: string;
     sent: string;
     idle: string;
-    validateScript: string;
     reviewDetails: string;
     projectPending: string;
+    projectOptionalPending: string;
     questionnairePending: string;
+    questionnaireOptionalPending: string;
     scriptPending: string;
     projectComplete: string;
     questionnaireComplete: string;
@@ -216,7 +220,9 @@ export type ProjectSubmissionProps = {
   includeForm: boolean;
   projectTitle: string;
   validated: boolean;
+  revisionRequested: boolean;
   projectPending: boolean;
+  projectRequiredPending: boolean;
   questionnairePending: boolean;
   questionnaireRequiredPending: boolean;
   status: SubmissionStatus;

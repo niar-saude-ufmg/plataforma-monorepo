@@ -19,7 +19,7 @@ type TestOptions = Partial<ProjectDataEngineeringOptions> & {
   initialSubmissionFail?: boolean;
   submissionDelay?: boolean;
   validationDelay?: boolean;
-  generationDelay?: boolean;
+  generationDelay?: Promise<void>;
 };
 
 const datasets = datasetFixtures.map((dataset, index) => ({ ...dataset, id: index + 1 }));
@@ -64,7 +64,7 @@ function Harness({ includeForm, options, onExit, onTrack }: {
     ...idleOperation(), status: initialCatalog === 'loading' ? 'pending' as const : initialCatalog === 'error' ? 'failed' as const : 'succeeded' as const,
   }));
   const project = useProject({
-    steps: getProjectSteps(includeForm), session: projectSession({ section_data: { _engineering_selection: selectedAttributes } }), loading: false, saving: false,
+    steps: getProjectSteps(includeForm), session: projectSession({ ...session, section_data: { ...session.section_data, _engineering_selection: selectedAttributes } }), loading: false, saving: false,
     canRetry: false, onRetry: vi.fn(), onNavigateToProjects: onExit,
     onSaveDraft: vi.fn(async (_title, _step, data) => {
       if (Array.isArray(data?._engineering_selection)) setSelectedAttributes(data._engineering_selection as string[]);
@@ -120,8 +120,10 @@ function Harness({ includeForm, options, onExit, onTrack }: {
       return next;
     },
     onGenerateScript: async () => {
-      if (options.generationDelay) setGenerationPending(true);
-      if (options.generationDelay) await new Promise((resolve) => setTimeout(resolve, 50));
+      if (options.generationDelay) {
+        setGenerationPending(true);
+        await options.generationDelay;
+      }
       setGenerationPending(false);
       const next = { ...session, script_content: exampleScript, current_step: 'script_draft' };
       setSession(next);
@@ -159,7 +161,7 @@ function Harness({ includeForm, options, onExit, onTrack }: {
       setSubmissionPending(false);
       if (options.initialSubmissionFail) throw new Error('Falha simulada no envio');
     },
-    submissionReview: { projectPending: false, questionnairePending: false, questionnaireRequiredPending: false, onReviewDetails: vi.fn() },
+    submissionReview: { revisionRequested: false, projectPending: false, projectRequiredPending: false, questionnairePending: false, questionnaireRequiredPending: false, onReviewDetails: vi.fn() },
     ...options,
   };
   const controller = useProjectDataEngineering({ project, ...optionsWithApi });
@@ -305,10 +307,13 @@ it('exibe catálogo carregando, vazio e erro e preserva seleção de atributos a
 });
 
 it('gera somente após confirmar, bloqueia o diálogo durante a operação e representa falha técnica', async () => {
-  const { user } = setup(false, { generationDelay: true }); await go(user, 'Script');
+  let finishGeneration!: () => void;
+  const generationDelay = new Promise<void>((resolve) => { finishGeneration = resolve; });
+  const { user } = setup(false, { generationDelay }); await go(user, 'Script');
   await go(user, 'Gerar novamente');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gerar novamente' }));
   await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+  finishGeneration();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect((screen.getByRole('textbox', { name: 'data_clean.py' }) as HTMLTextAreaElement).value).toContain('import pandas');
   expect(screen.getByRole('button', { name: 'Salvar esta versão' })).toBeEnabled();
@@ -319,6 +324,77 @@ it('gera somente após confirmar, bloqueia o diálogo durante a operação e rep
   await screen.findByText('A validação encontrou pontos para revisar.');
   expect(screen.getByText('Segurança')).toBeInTheDocument();
   await go(failedValidation.user, 'Ir para submissão'); expect(screen.getByRole('heading', { name: 'Submeter para avaliação' })).toBeInTheDocument();
+});
+
+it('permite validar novamente na etapa de validação e reenvia projetos com revisão solicitada', async () => {
+  const draftSession = projectSession({
+    wizard_type: 'data_clean', current_step: 'validation', dataset_id: 1,
+    script_content: exampleScript, validation_result: validationFixtures.success,
+  });
+  let latestDraft = draftSession;
+  const revalidateDraft = vi.fn(async (script: string) => {
+    latestDraft = { ...latestDraft, script_content: script, validation_result: validationFixtures.success, current_step: 'validation' };
+    return latestDraft;
+  });
+  const { user: draftUser } = setup(false, {
+    session: draftSession,
+    onValidateScript: revalidateDraft,
+    onUpdateSession: async (data) => {
+      latestDraft = { ...latestDraft, ...data };
+      return latestDraft;
+    },
+  });
+  expect(screen.getByRole('button', { name: 'Validar novamente' })).toBeInTheDocument();
+  await draftUser.click(screen.getByRole('button', { name: 'Validar novamente' }));
+  await waitFor(() => expect(revalidateDraft).toHaveBeenCalledWith(exampleScript));
+  expect(await screen.findByRole('button', { name: 'Validar novamente' })).toBeEnabled();
+  cleanup();
+
+  const revisionSession = projectSession({
+    current_step: 'export', dataset_id: 1,
+    script_content: exampleScript,
+    submission: {
+      project_id: 12,
+      project_version_id: 4,
+      version_number: 2,
+      source_wizard_session_id: 12,
+      status: 'needs_changes',
+      snapshot: {},
+      revision_request: { evaluation_id: 7, justification: 'Revisar análise', requested_at: null },
+    },
+  });
+  let latestSession = revisionSession;
+  const validateScript = vi.fn(async (script: string) => {
+    latestSession = { ...latestSession, script_content: script, validation_result: validationFixtures.success, current_step: 'validation' };
+    return latestSession;
+  });
+  const { user } = setup(true, {
+    session: revisionSession,
+    onValidateScript: validateScript,
+    onUpdateSession: async (data) => {
+      latestSession = { ...latestSession, ...data };
+      return latestSession;
+    },
+    submissionReview: {
+      revisionRequested: true,
+      projectPending: true,
+      projectRequiredPending: true,
+      questionnairePending: true,
+      questionnaireRequiredPending: true,
+      onReviewDetails: vi.fn(),
+    },
+  });
+
+  expect(screen.getByText('Há campos obrigatórios pendentes no projeto. Acesse a revisão para conferir.')).toBeInTheDocument();
+  expect(screen.getByText('Há campos obrigatórios pendentes no formulário FIAR. Acesse a revisão para conferir.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Enviar para avaliação' })).toBeInTheDocument();
+
+  await go(user, 'Validação');
+  expect(screen.getByRole('button', { name: 'Validar script' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Validar script' }));
+  await waitFor(() => expect(validateScript).toHaveBeenCalledWith(exampleScript));
+  await go(user, 'Submissão');
+  expect(screen.getByRole('button', { name: 'Enviar para avaliação' })).toBeInTheDocument();
 });
 
 it('preserva conversa local no snapshot e a recupera após replanejar', async () => {

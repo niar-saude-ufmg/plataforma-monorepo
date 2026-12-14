@@ -131,9 +131,26 @@ const definitionFields = {
   sections: sectionsSchema
 };
 
+// PostgreSQL JSONB não aceita U+0000 em strings. Removemos esse caractere de
+// valores recebidos antes da validação e persistência para evitar erro interno.
+const removeNullBytes = (value: unknown): unknown => {
+  if (typeof value === "string") return value.replace(/\u0000/g, "");
+  if (Array.isArray(value)) return value.map(removeNullBytes);
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, removeNullBytes(item)]));
+  }
+  return value;
+};
+
 // O cliente não escolhe a versão. Ela é atribuída ao criar o registro.
-export const createQuestionnaireSchema: z.ZodType<CreateQuestionnaireInput> = z.object(definitionFields).strict();
-export const updateQuestionnaireSchema: z.ZodType<UpdateQuestionnaireInput> = z.object({ use_in_project: z.boolean().optional(), sections: sectionsSchema, information: informationSchema.nullable().optional() }).strict();
+export const createQuestionnaireSchema: z.ZodType<CreateQuestionnaireInput, z.ZodTypeDef, unknown> = z.preprocess(
+  removeNullBytes,
+  z.object(definitionFields).strict()
+);
+export const updateQuestionnaireSchema: z.ZodType<UpdateQuestionnaireInput, z.ZodTypeDef, unknown> = z.preprocess(
+  removeNullBytes,
+  z.object({ use_in_project: z.boolean().optional(), sections: sectionsSchema, information: informationSchema.nullable().optional() }).strict()
+);
 export const questionnaireDefinitionSchema: z.ZodType<QuestionnaireDefinition> = z.object({
   ...definitionFields,
   version: z.number().int().positive().max(2147483647)
