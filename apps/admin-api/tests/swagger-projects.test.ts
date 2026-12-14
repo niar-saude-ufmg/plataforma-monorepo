@@ -13,6 +13,11 @@ const resolveSchema = (schema: Schema): Schema => schema.$ref
   : schema;
 
 describe("Swagger dos projetos", () => {
+  it("declara o esquema de autenticação Bearer usado pelas rotas protegidas", () => {
+    expect((swaggerSpec as { components: { securitySchemes: Record<string, unknown> } }).components.securitySchemes.bearerAuth)
+      .toEqual({ type: "http", scheme: "bearer", bearerFormat: "JWT" });
+  });
+
   it("documenta os mesmos status de projeto no filtro e no histórico", () => {
     const filter = spec.paths["/admin/projects"].get.parameters.find((item) => item.name === "status")!;
     const history = spec.components.schemas.ProjectStatusResponse.properties!.code;

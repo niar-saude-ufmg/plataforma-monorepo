@@ -36,6 +36,7 @@ from app.schemas import (
 from app.services.docgen.builder import build_project_doc
 from app.services.llm.prompts import PROJECT_DOC_SECTIONS
 from app.services.llm.json_utils import extract_draft_content
+from app.services.llm.gateway import LLMQuotaError
 from app.services.scriptgen.validator import validate_script
 from app.services.docgen.questionnaire import build_questionnaire_doc
 from app.services.submission.materializer import (
@@ -594,7 +595,17 @@ async def project_chat(
     db.add(user_msg)
     await db.flush()
 
-    reply = await run_doc_intake(db, session, body.content)
+    try:
+        reply = await run_doc_intake(db, session, body.content)
+    except LLMQuotaError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=503,
+            detail="Assistente de seção indisponível no momento. Tente novamente mais tarde.",
+        ) from exc
     assistant_msg = ChatMessage(
         session_id=session.id,
         role="assistant",
@@ -638,7 +649,17 @@ async def project_advisory_chat(
     db.add(user_msg)
     await db.flush()
 
-    reply = await run_advisory_chat(db, session, body.content)
+    try:
+        reply = await run_advisory_chat(db, session, body.content)
+    except LLMQuotaError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=503,
+            detail="Assistente geral indisponível no momento. Tente novamente mais tarde.",
+        ) from exc
     assistant_msg = ChatMessage(
         session_id=session.id, role="assistant", content=reply, channel="advisory"
     )
@@ -675,6 +696,13 @@ async def extract_section(
         extracted = await extract_section_content(db, session, section_key)
     except InsufficientSectionContextError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except LLMQuotaError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível gerar a sugestão no momento. Tente novamente mais tarde.",
+        ) from exc
     return {
         "content": extract_draft_content(extracted),
         "complete": bool(extracted.get("complete")),

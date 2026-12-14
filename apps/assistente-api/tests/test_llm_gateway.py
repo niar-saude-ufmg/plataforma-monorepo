@@ -6,6 +6,18 @@ import pytest
 
 from app.core.config import Settings, get_settings
 from app.services.llm.gateway import LLMGateway
+from app.services.llm.gateway import LLMQuotaError
+from unittest.mock import AsyncMock
+
+
+@pytest.mark.asyncio
+async def test_json_does_not_retry_when_quota_is_exhausted(monkeypatch):
+    gateway = LLMGateway()
+    complete = AsyncMock(side_effect=LLMQuotaError("Cota esgotada"))
+    monkeypatch.setattr(gateway, "complete", complete)
+    with pytest.raises(LLMQuotaError):
+        await gateway.complete_json([{"role": "user", "content": "Teste"}])
+    assert complete.await_count == 1
 
 
 @pytest.fixture(autouse=True)

@@ -7,10 +7,34 @@ import pytest
 
 from app.services.wizards.chat_context import messages_for_channel, trim_chat_history
 from app.services.wizards.orchestrator import extract_section_content, run_advisory_chat
+from app.services.llm.gateway import LLMQuotaError
+from fastapi import HTTPException
 
 
 def _msg(role: str, content: str, channel: str = "intake", section_key: str | None = None):
     return SimpleNamespace(role=role, content=content, channel=channel, section_key=section_key)
+
+
+@pytest.mark.asyncio
+async def test_section_chat_quota_error_rolls_back_and_explains_failure():
+    from app.api import projects as projects_module
+    from app.schemas import ChatMessageCreate
+
+    session = SimpleNamespace(id=14, section_data='{"_current_section":"objectives"}', messages=[])
+    db = MagicMock()
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = session
+    db.execute = AsyncMock(return_value=result)
+    db.flush = AsyncMock()
+    db.rollback = AsyncMock()
+
+    with patch.object(projects_module, 'run_doc_intake', new_callable=AsyncMock, side_effect=LLMQuotaError('Cota esgotada')):
+        with pytest.raises(HTTPException) as error:
+            await projects_module.project_chat(14, ChatMessageCreate(content='Minha pergunta'), SimpleNamespace(id=1), db)
+
+    assert error.value.status_code == 503
+    assert error.value.detail == 'Cota esgotada'
+    db.rollback.assert_awaited_once()
 
 
 def test_messages_for_channel_filters_intake_and_advisory():

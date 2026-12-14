@@ -15,6 +15,10 @@ from app.services.llm.output_sanitize import looks_truncated, sanitize_assistant
 
 logger = logging.getLogger(__name__)
 
+
+class LLMQuotaError(RuntimeError):
+    pass
+
 # Gemini 2.5+ e 3.x usam tokens de "pensamento" que podem esgotar max_tokens e devolver conteúdo vazio.
 _GEMINI_REASONING_PREFIXES = ("gemini/gemini-2", "gemini/gemini-3", "gemini-2", "gemini-3")
 
@@ -143,10 +147,10 @@ class LLMGateway:
                 response = await acompletion(**kwargs)
             except RateLimitError as exc:
                 logger.warning("LLM rate limit: %s", exc)
-                raise RuntimeError(
-                    "Limite de taxa da API Gemini excedido (plano gratuito ~20 requisições/dia). "
-                    "Aguarde cerca de um minuto e tente novamente, ou verifique o uso em https://ai.dev/rate-limit. "
-                    f"Detalhes: {exc}"
+                raise LLMQuotaError(
+                    "A cota de uso da IA foi atingida. "
+                    "Consulte o prazo de renovação e os limites do projeto no Google AI Studio. "
+                    "Tente novamente após a renovação da cota."
                 ) from exc
             except Exception as exc:
                 logger.exception("LLM call failed")
@@ -225,6 +229,8 @@ class LLMGateway:
                 json_mode=True,
                 disable_reasoning=disable_reasoning,
             )
+        except LLMQuotaError:
+            raise
         except RuntimeError:
             content, prompt_tokens, completion_tokens = await self.complete(
                 messages,
