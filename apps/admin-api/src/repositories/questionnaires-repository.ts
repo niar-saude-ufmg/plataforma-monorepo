@@ -32,7 +32,8 @@ const transaction = async <T>(operation: (client: Prisma.TransactionClient) => P
       return await prisma.$transaction(operation, { isolationLevel: "Serializable" });
     } catch (error) {
       const conflict = error instanceof Prisma.PrismaClientKnownRequestError
-        && (error.code === "P2034" || error.code === "P2002");
+        && (error.code === "P2034" || error.code === "P2002"
+          || (error.code === "P2010" && error.meta?.code === "23505"));
       if (!conflict) throw error;
       if (attempt >= 2) throw new AppError(API_MESSAGES.questionnaireSaveConflict, 409);
     }
@@ -81,14 +82,15 @@ export const questionnairesRepository = {
     const version = (previous?.version ?? 0) + 1;
     if (version > 2147483647) throw new AppError(API_MESSAGES.versionLimitReached, 409);
     const definition: QuestionnaireDefinition = { ...input, version };
-    return client.questionnaire.create({
-      data: {
-        questionnaireKey: input.key,
-        version,
-        title: input.title,
-        definitionJson: definition
-      }
-    });
+    // Prisma create envia este JSONB com um byte nulo neste ambiente; o INSERT parametrizado evita a falha.
+    const [created] = await client.$queryRaw<QuestionnaireRecord[]>`
+      INSERT INTO admin.questionnaires (questionnaire_key, version, title, definition_json)
+      VALUES (${input.key}, ${version}, ${input.title}, ${JSON.stringify(definition)}::jsonb)
+      RETURNING id, questionnaire_key AS "questionnaireKey", version, title,
+        definition_json AS "definitionJson", is_active AS "isActive",
+        published_at AS "publishedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+    `;
+    return created;
   }),
 
   update: (id: number, input: UpdateQuestionnaireInput) => transaction(async (client) => {
