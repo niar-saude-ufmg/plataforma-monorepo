@@ -28,6 +28,31 @@ describe("contrato do questionário", () => {
     expect(updateQuestionnaireSchema.parse({ sections: input.sections, information: input.information })).toEqual({ sections: input.sections, information: input.information });
   });
 
+  it("remove U+0000 de textos aninhados antes de criar ou editar o formulário", () => {
+    const section = questionnaireInput.sections[0];
+    const input = {
+      ...questionnaireInput,
+      title: "Formulário\u0000 FIAR",
+      sections: [{
+        ...section,
+        description: "Descrição\u0000 da seção",
+        questions: [{ ...section.questions[0], label: "Objetivo\u0000 da pesquisa" }]
+      }]
+    };
+    const expected = {
+      ...input,
+      title: "Formulário FIAR",
+      sections: [{
+        ...input.sections[0],
+        description: "Descrição da seção",
+        questions: [{ ...input.sections[0].questions[0], label: "Objetivo da pesquisa" }]
+      }]
+    };
+
+    expect(createQuestionnaireSchema.parse(input)).toEqual(expected);
+    expect(updateQuestionnaireSchema.parse({ sections: input.sections })).toEqual({ sections: expected.sections });
+  });
+
   it("não altera definições anteriores nem presume repetição em seções sem a propriedade", () => {
     const parsed = createQuestionnaireSchema.parse(questionnaireInput);
     expect(parsed.sections[0]).not.toHaveProperty("repeatable");
