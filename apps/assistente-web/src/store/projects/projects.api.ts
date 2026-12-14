@@ -73,9 +73,7 @@ export const exportProject = createApiThunk('projects/export', async (id: number
   return { filename: file.filename };
 }, 'Falha na exportação');
 export const submitProjectForReview = createApiThunk('projects/submitForReview', async (id: number) => {
-  const file = await submitForReviewRequest(id);
-  downloadFile(file);
-  return { filename: file.filename };
+  return submitForReviewRequest(id);
 }, 'Falha na submissão');
 
 export const getActiveProjectQuestionnaire = createApiThunk(

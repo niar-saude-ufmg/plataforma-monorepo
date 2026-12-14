@@ -5,6 +5,7 @@ export function ScriptValidation({ result, stale, busy, onValidate, texts }: Scr
   return <div className="data-engineering__stack">
     <h2>{texts.title}</h2>
     <p>{texts.description}</p>
+    <Alert severity="warning">{texts.submissionRequirements}</Alert>
     {stale && <Alert severity="warning">{texts.stale}</Alert>}
     {busy ? <><Loading aria-label={texts.validating} /><p role="status">{texts.validating}</p></> : result && !stale ? <>
       <p role="status" className={result.valid ? 'data-engineering__success' : 'data-engineering__warning'}>{result.valid ? texts.valid : texts.invalid}</p>
@@ -15,6 +16,6 @@ export function ScriptValidation({ result, stale, busy, onValidate, texts }: Scr
       ]} />
       {result.issues.length > 0 ? <ul>{result.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : <p>{texts.noIssues}</p>}
     </> : <p role="status">{texts.empty}</p>}
-    {(!result || stale || !result.valid) && <div><Button variant="outlined" disabled={busy} onClick={onValidate}>{texts.validate}</Button></div>}
+    <div><Button variant="outlined" disabled={busy} onClick={onValidate}>{result && !stale ? texts.validateAgain : texts.validate}</Button></div>
   </div>;
 }

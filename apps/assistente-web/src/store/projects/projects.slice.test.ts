@@ -108,4 +108,14 @@ describe('projects slice', () => {
     expect(state.operations.save.status).toBe('succeeded');
   });
 
+  it('guarda a lista de verificação da API no projeto selecionado', () => {
+    const project = session(22);
+    const checklist = { items: [{ id: 'context', item: 'Contexto', passed: true, note: '' }] };
+    let state = reducer(undefined, setSelectedProject(project));
+    state = reducer(state, runProjectQualityCheck.fulfilled(checklist, 'quality', project.id));
+
+    expect(state.selected?.quality_checklist).toEqual(checklist);
+    expect(state.operations.quality.status).toBe('succeeded');
+  });
+
 });

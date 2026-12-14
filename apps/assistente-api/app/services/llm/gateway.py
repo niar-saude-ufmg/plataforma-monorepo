@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 from collections.abc import AsyncGenerator
@@ -9,7 +10,7 @@ from litellm import acompletion
 from litellm.exceptions import RateLimitError
 
 from app.core.config import get_settings
-from app.services.llm.json_utils import parse_json_object
+from app.services.llm.json_utils import parse_json_object, strip_code_fence
 from app.services.llm.output_sanitize import looks_truncated, sanitize_assistant_text
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,13 @@ def _extract_content(response) -> str:
         return content or ""
     except (AttributeError, IndexError, KeyError):
         return ""
+
+
+def _is_complete_json_object(content: str) -> bool:
+    try:
+        return isinstance(json.loads(strip_code_fence(content)), dict)
+    except (json.JSONDecodeError, TypeError):
+        return False
 
 
 class LLMGateway:
@@ -146,15 +154,20 @@ class LLMGateway:
 
             raw_content = _extract_content(response)
             last_finish_reason = _finish_reason(response)
-            content = sanitize_assistant_text(raw_content)
+            structured_response = json_mode and _is_complete_json_object(raw_content)
+            content = raw_content.strip() if json_mode else sanitize_assistant_text(raw_content)
             last_content = content
 
             if not content.strip():
                 continue
-            if attempt < 2 and (
-                looks_truncated(raw_content, finish_reason=last_finish_reason)
-                or looks_truncated(content, finish_reason=last_finish_reason)
-            ):
+            is_truncated = last_finish_reason == "length" or (
+                not structured_response
+                and (
+                    looks_truncated(raw_content, finish_reason=last_finish_reason)
+                    or looks_truncated(content, finish_reason=last_finish_reason)
+                )
+            )
+            if attempt < 2 and is_truncated:
                 continue
 
             usage = getattr(response, "usage", None)
@@ -170,11 +183,9 @@ class LLMGateway:
             return last_content, 0, 0
 
         raise RuntimeError(
-            "O LLM retornou uma resposta vazia. "
+            "O LLM não retornou conteúdo após novas tentativas. "
             f"Modelo: {self.model}, finish_reason={last_finish_reason}. "
-            "Isso costuma ocorrer quando o modelo usa tokens de 'pensamento' e esgota o limite. "
-            "O backend já tenta desativar o reasoning automaticamente; se persistir, "
-            "verifique GET /api/assistente/llm/status ou ajuste ASSISTANT_LLM_MODEL no .env."
+            "Verifique a disponibilidade do modelo e os logs do provedor."
         )
 
     async def stream(

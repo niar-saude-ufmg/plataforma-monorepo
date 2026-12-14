@@ -1,0 +1,16 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps
+!apps/admin-api
+!apps/admin-api/**
+!packages
+!packages/config
+!packages/config/**
+!packages/contracts
+!packages/contracts/**
+!packages/database
+!packages/database/**
+apps/admin-api/**/node_modules
+packages/**/node_modules

@@ -9,13 +9,16 @@ import { ProjectQuestionnaire } from '../../components/ProjectQuestionnaire';
 import { ProjectReview } from '../../components/ProjectReview';
 import { ProjectStart, type ProjectStartProps } from '../../components/ProjectStart';
 import { ProjectWriting } from '../../components/ProjectWriting';
+import type { ProjectWritingProps } from '../../components/ProjectWriting/ProjectWriting.types';
 import { useProjectQuestionnaire } from '../../hooks/use-project-questionnaire/use-project-questionnaire';
 import { useProjectStart } from '../../hooks/use-project-start/use-project-start';
 import { useProjectReview } from '../../hooks/use-project-review/use-project-review';
 import { useProjectWriting } from '../../hooks/use-project-writing/use-project-writing';
-import { useProjectDataEngineering } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
+import { useProjectDataEngineering, type ProjectDataEngineeringOptions } from '../../hooks/use-project-data-engineering/use-project-data-engineering';
+import type { ProjectSectionDraft } from '../../types/assistant.types';
 import type { ProjectContext, ProjectStep } from '../../hooks/use-project/use-project.types';
 import type { DataEngineeringTexts } from '../../components/DataEngineering/DataEngineering.types';
+import type { OperationState } from '../../types/api.types';
 
 const PROJECT_DESCRIPTION = 'Estruture seu projeto de pesquisa com o apoio do assistente.';
 
@@ -37,11 +40,15 @@ export const PROJECT_WRITING_TEXTS = {
   sectionHint: 'Em conversa no assistente',
   sectionChatTitle: 'Assistente de seção',
   sectionChatSubtitle: (label: string) => `Conversando sobre: ${label}`,
+  sectionChatWelcome: (label: string) => `Olá! Posso ajudar a organizar as ideias e redigir a seção “${label}”. Conte o que você já sabe ou tire suas dúvidas.`,
   generate: 'Gerar sugestão de texto',
   generating: 'Gerando sugestão...',
   suggestionHint: 'Revise a sugestão antes de aplicar ao documento. As mensagens do chat não alteram o texto automaticamente.',
+  draftMissing: (items: string[]) => `Ainda faltam informações para esta seção: ${items.join('; ')}. Revise a sugestão antes de aplicar.`,
+  draftIncomplete: 'A sugestão pode precisar de mais informações. Revise o texto antes de aplicá-lo.',
   generalChatTitle: 'Assistente geral',
   generalChatSubtitle: 'Conversa geral do projeto',
+  generalChatWelcome: 'Olá! Posso ajudar com dúvidas e decisões sobre o projeto como um todo. O que você gostaria de discutir?',
 };
 
 export const PROJECT_START_TEXTS = {
@@ -56,15 +63,16 @@ export const PROJECT_START_TEXTS = {
   panelTitles: { blank: 'Projeto em branco', text: 'Importar texto', docx: 'Importar documento' },
   blankDescription: 'Crie um documento vazio e preencha as seções manualmente ou com o apoio do chat de cada seção, na etapa Projeto de pesquisa.',
   nextHint: '',
-  textDescription: 'Cole o texto completo do seu projeto. A importação está em demonstração; o conteúdo ainda não será processado.',
+  textDescription: 'Cole o texto completo do seu projeto para importar e organizar as seções.',
   textLabel: 'Texto completo do projeto',
-  importHint: 'Na etapa Projeto de pesquisa, você poderá revisar e editar o conteúdo de cada seção. A importação real será disponibilizada após a integração.',
-  docxDescription: 'Selecione um arquivo Word (.docx). Nesta demonstração, o arquivo fica apenas selecionado e não será enviado nem processado.',
-  selectedFile: 'arquivo selecionado, ainda não enviado',
+  importHint: 'Na etapa Projeto de pesquisa, você poderá revisar e editar o conteúdo importado de cada seção.',
+  docxDescription: 'Selecione um arquivo Word (.docx) para importar e organizar as seções.',
+  selectedFile: 'arquivo selecionado',
   removeFile: 'Remover arquivo',
   selectFile: 'Selecionar arquivo',
   uploadDescription: 'Arraste seu documento Word (.docx) ou selecione no dispositivo.',
-  importing: 'Simulando importação de conteúdo...',
+  importing: 'Importando conteúdo do projeto...',
+  importingButton: 'Importando...',
   cancel: 'Cancelar',
   next: 'Continuar',
 } satisfies ProjectStartProps['texts'];
@@ -74,22 +82,33 @@ export const PROJECT_REVIEW_TEXTS = {
   description: 'Confira o projeto de pesquisa antes de avançar para a engenharia de dados.',
   questionnaireTitle: 'Formulário FIAR',
   questionnaireDescription: 'Confira as respostas do formulário de entrada e complete os itens pendentes.',
-  pending: (sections: string[]) => `Seções sem resposta: ${sections.join('; ')}.`,
-  complete: 'Todas as seções do formulário têm resposta.',
+  pending: 'Campos em branco',
+  pendingSummary: (total: number, required: number) => `${total} campo(s) pendente(s); ${required} obrigatório(s).`,
+  complete: 'Todos os campos obrigatórios foram preenchidos.',
+  noRequiredFields: 'O formulário não define campos obrigatórios; os campos são opcionais.',
+  noFields: 'A definição do formulário não possui campos para conferir.',
   reviewQuestionnaire: 'Revisar formulário',
   projectTitle: 'Projeto de pesquisa',
+  projectTitleField: 'Título do projeto',
   projectDescription: 'Confira o texto das seções, incluindo as sugestões aplicadas pelo assistente.',
+  projectPending: 'Campos do projeto em branco',
+  projectPendingSummary: (total: number, required: number) => `${total} campo(s) pendente(s); ${required} obrigatório(s).`,
+  projectComplete: 'Todos os campos obrigatórios do projeto foram preenchidos.',
+  projectNoFields: 'O modelo de projeto não possui campos para conferir.',
+  projectNoRequiredFields: 'O modelo de projeto não define campos obrigatórios.',
   noContent: 'Nenhuma seção do projeto tem texto até aqui.',
   reviewProject: 'Revisar projeto',
   run: 'Executar lista de verificação',
-  idle: 'Execute a lista de verificação para revisar o projeto. Os resultados desta prévia são demonstrativos.',
+  idle: 'Execute a lista de verificação para revisar o projeto.',
   running: 'Verificando o projeto...',
-  runningDescription: 'Simulando a verificação das seções do projeto.',
+  runningDescription: 'A lista de verificação está sendo processada pela API.',
   resultTitle: 'Resultado da verificação',
   resultDescription: (passed: number, total: number) => `${passed} critérios atendidos · ${total - passed} pendentes`,
   statusLabels: { passed: 'Atendido', warning: 'Pendente', failed: 'Pendente' },
-  error: 'Não foi possível executar a verificação.',
-  errorDescription: 'Adicione o texto das seções na etapa Projeto de pesquisa e execute novamente.',
+  continueConfirmationTitle: 'Continuar com campos em branco?',
+  continueConfirmationDescription: 'Há campos em branco ou itens sinalizados na revisão do Formulário FIAR ou do projeto. Você pode seguir para Engenharia de Dados e revisá-los novamente antes do envio final.',
+  continueConfirmationConfirm: 'Continuar mesmo assim',
+  continueConfirmationCancel: 'Voltar à revisão',
 };
 
 export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
@@ -99,17 +118,18 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
     title: 'Selecionar conjunto de dados',
     description: 'Escolha o conjunto do estudo. O assistente usará o projeto de pesquisa como contexto para planejar a engenharia de dados.',
     datasetLabel: 'Conjunto de dados',
-    catalogNotice: 'Os dados exibidos nesta etapa são sintéticos e servem apenas para demonstração.',
-    loading: 'Carregando catálogo demonstrativo', empty: 'Nenhum conjunto disponível neste exemplo.',
-    error: 'Falha simulada ao carregar o catálogo.', retry: 'Tentar novamente',
+    catalogNotice: 'Selecione um conjunto de dados disponível para este projeto.',
+    loading: 'Carregando conjuntos de dados', empty: 'Nenhum conjunto de dados está disponível.',
+    error: 'Não foi possível carregar os conjuntos de dados.', retry: 'Tentar novamente',
   },
   exploration: {
     title: 'Explorar dados',
     description: 'Revise as tabelas, os atributos e as amostras do conjunto selecionado antes de refinar o planejamento.',
-    catalogNotice: 'Os dados exibidos nesta etapa são sintéticos e servem apenas para demonstração.',
-    empty: 'Selecione um conjunto para explorar suas tabelas. Você pode continuar mesmo sem seleção nesta prévia.',
-    structure: 'Estrutura', preview: (count) => `Prévia · ${count} linhas sintéticas`, select: 'Selecionar tabelas e atributos para o planejamento',
-    structureLabel: (name) => `Estrutura de ${name}`, samplesLabel: (name) => `Amostras sintéticas de ${name}`,
+    catalogNotice: 'Estrutura e amostras carregadas do catálogo de dados.',
+    loading: 'Carregando esquema do conjunto',
+    empty: 'O conjunto selecionado não possui tabelas disponíveis para explorar.',
+    structure: 'Estrutura', preview: (count) => `Amostra · ${count} linhas`, select: 'Selecionar tabelas e atributos para o planejamento',
+    structureLabel: (name) => `Estrutura de ${name}`, samplesLabel: (name) => `Amostras de ${name}`,
     useTable: (name) => `Usar tabela ${name}`, useColumn: (table, column) => `Usar ${table}.${column}`,
     columns: { name: 'Coluna', type: 'Tipo', key: 'Chaves', description: 'Descrição' },
   },
@@ -123,7 +143,8 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
   script: {
     title: 'Script de engenharia de dados',
     description: 'Revise e edite o script gerado a partir do projeto, do dicionário de dados e da discussão de planejamento.',
-    notice: 'Gerar novamente: nesta prévia, substitui o código atual por um exemplo local.\nSalvar esta versão: guarda uma cópia local do script, da validação e da conversa.\nReplanejar: apaga o rascunho, a validação e a conversa para voltar ao planejamento.\nRestaurar: recupera uma versão salva, substituindo o rascunho e a conversa atuais.\nSalvar e sair: encerra a prévia sem salvar no servidor nem criar uma versão.',
+    notice: 'Gerar novamente substitui o script atual. Salvar esta versão cria um ponto de recuperação no histórico do projeto. Replanejar inicia um novo rascunho; Restaurar recupera uma versão salva. As alterações são persistidas no servidor.',
+    generating: 'Gerando o script com base no projeto, no conjunto selecionado e no planejamento...',
     status: {
       empty: 'Rascunho · Nenhuma versão salva', changed: 'Rascunho com alterações',
       saved: (version) => `Versão v${version} salva`, restored: (version) => `Versão v${version} restaurada`,
@@ -131,7 +152,7 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
       changedDescription: 'O script, a validação ou a conversa foram alterados desde essa cópia.',
       restoredDescription: 'O script, a validação e a conversa foram recuperados.',
       cleanDescription: 'O rascunho corresponde à versão salva.',
-      emptyDescription: 'Salve uma versão para criar um ponto de recuperação nesta página.',
+      emptyDescription: 'Salve uma versão para criar um ponto de recuperação do projeto.',
       history: (count) => `Há ${count} ${count === 1 ? 'versão no histórico' : 'versões no histórico'}; Restaurar permite recuperar uma cópia.`, noChanges: 'Não há alterações para salvar ou restaurar.',
     },
     codeLabel: 'data_clean.py', placeholder: '# Escreva seu script aqui', editHint: 'Você pode editar o código. Depois de alterar, valide novamente antes de submeter.',
@@ -139,35 +160,45 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
   },
   validation: {
     title: 'Resultados da validação', description: 'Confira a sintaxe, a segurança e o lint do script antes de enviar o projeto para avaliação.',
-    stale: 'Resultado anterior obsoleto: o código foi alterado. Valide novamente para atualizar a demonstração.', validating: 'Validando script na simulação...',
-    valid: 'Script validado (simulação)', invalid: 'A simulação encontrou pontos para revisar.', empty: 'Script não validado para o texto atual.', validate: 'Validar script (simulação)', criteriaTitle: 'Critérios técnicos',
+    stale: 'O código foi alterado desde a última validação. Valide novamente para atualizar o resultado.', validating: 'Validando script...',
+    valid: 'Script validado', invalid: 'A validação encontrou pontos para revisar.', empty: 'Script ainda não validado para o texto atual.', validate: 'Validar script', validateAgain: 'Validar novamente', criteriaTitle: 'Critérios técnicos',
     criteria: {
-      syntax: { title: 'Sintaxe', passed: 'O script tem sintaxe Python válida na simulação.', failed: 'Revise a sintaxe Python.' },
-      safety: { title: 'Segurança', passed: 'A simulação não identificou operações proibidas no script.', failed: 'A simulação identificou uma operação não permitida.' },
-      lint: { title: 'Lint', passed: 'Nenhum problema de lint foi identificado na simulação.', failed: 'Revise nomes e imports não utilizados.' },
+      syntax: { title: 'Sintaxe', passed: 'O script tem sintaxe Python válida.', failed: 'Revise a sintaxe Python.' },
+      safety: { title: 'Segurança', passed: 'Nenhuma operação proibida foi identificada no script.', failed: 'Foi identificada uma operação não permitida.' },
+      lint: { title: 'Lint', passed: 'Nenhum problema de lint foi identificado.', failed: 'Revise nomes e imports não utilizados.' },
     },
-    noIssues: 'Nenhum problema encontrado na simulação. Se você editar ou gerar o script novamente, será necessário repetir a validação.', statusLabels: { passed: 'OK', failed: 'Falha', warning: 'Atenção' }, codeLabel: 'Código Python',
+    noIssues: 'Nenhum problema encontrado. Se você editar ou gerar o script novamente, será necessário repetir a validação.', statusLabels: { passed: 'OK', failed: 'Falha', warning: 'Atenção' }, codeLabel: 'Código Python',
+    submissionRequirements: 'Para enviar, valide o script. Ele não pode criar ou alterar a estrutura do banco de dados, por exemplo com CREATE TABLE.',
   },
   submission: {
-    title: 'Submeter para avaliação', sentTitle: 'Projeto enviado para avaliação',
+    title: 'Submeter para avaliação', revisionTitle: 'Revisar projeto', revisionDescription: 'A comissão solicitou alterações. Confira os status dos arquivos e ajuste as pendências antes de enviar uma nova versão.', sentTitle: 'Projeto enviado para avaliação',
     description: 'Confira os documentos e o script que comporão a entrega ao comitê gestor.',
-    sentDescription: 'Simulação concluída do envio dos documentos e do script ao comitê gestor.', untitled: 'Projeto sem título',
+    sentDescription: 'O projeto e os documentos foram enviados ao fluxo de avaliação.', untitled: 'Projeto sem título',
     documents: { project: 'Projeto de pesquisa', questionnaire: 'Formulário FIAR', engineering: 'Engenharia de dados' },
-    versionDescription: 'Versão 1 do projeto representada nesta simulação. Nenhuma avaliação foi criada.',
-    projectDocument: 'projeto.docx · Documento do projeto (prévia)', questionnaireDocument: 'Respostas do formulário de entrada (prévia)', engineeringDocument: (validated) => `data_clean.py · ${validated ? 'Script validado na simulação' : 'Rascunho não validado nesta prévia'}`,
-    futureVersion: 'Na integração futura, a primeira versão do projeto será criada ao enviar para avaliação.', validationRule: 'O script precisa estar validado e não pode criar ou alterar a estrutura do banco de dados, como em comandos CREATE TABLE. Nesta prévia, a navegação e o envio simulado permanecem liberados.',
-    idleHint: 'A edição será liberada quando houver uma solicitação de alterações. Nesta prévia, nenhum envio real ocorre.', sendingHint: 'Aguarde a confirmação antes de sair.', errorHint: 'Consulte o estado do projeto antes de tentar novamente em um envio real.', sentHint: 'Nenhum documento foi enviado nem avaliação criada nesta prévia.',
-    sending: 'Enviando projeto', error: 'Não foi possível concluir o envio simulado. Seu rascunho foi preservado.', sent: 'Projeto enviado para avaliação na simulação. Acompanhe em Meus projetos na Plataforma.',
-    sendingDescription: (includeForm) => `Enviando projeto${includeForm ? ', formulário FIAR' : ''} e script na simulação.`,
-    idle: 'Após enviar, acompanhe a avaliação em Meus projetos na Plataforma.', review: 'Revisar script', submit: 'Enviar para avaliação', exit: 'Sair', track: 'Acompanhar na Plataforma',
+    versionDescription: 'O envio registra uma nova versão do projeto para avaliação.',
+    projectDocument: 'Documento do projeto em DOCX', questionnaireDocument: 'Respostas do formulário de entrada', engineeringDocument: (validated) => `data_clean.py · ${validated ? 'Script validado' : 'Script ainda não validado'}`,
+    sendingHint: 'Aguarde a confirmação antes de sair.', errorHint: 'O rascunho foi preservado. Confira o erro e tente novamente.', sentHint: 'Os documentos enviados ficam associados à versão do projeto na Plataforma.',
+    sending: 'Enviando projeto', error: 'Não foi possível concluir o envio. Seu rascunho foi preservado.', sent: 'Projeto enviado para avaliação. Acompanhe em Meus projetos na Plataforma.',
+    sendingDescription: (includeForm) => `Enviando projeto${includeForm ? ', formulário FIAR' : ''} e script para avaliação.`,
+    idle: 'Após enviar, acompanhe a avaliação em Meus projetos na Plataforma.',
+    reviewDetails: 'Ver detalhes',
+    projectPending: 'Há campos obrigatórios pendentes no projeto. Acesse a revisão para conferir.',
+    projectOptionalPending: 'Há campos opcionais não preenchidos no projeto.',
+    questionnairePending: 'Há campos obrigatórios pendentes no formulário FIAR. Acesse a revisão para conferir.',
+    questionnaireOptionalPending: 'Há campos opcionais não preenchidos no formulário FIAR.',
+    scriptPending: 'O script ainda não foi validado. Revise o script antes de enviar.',
+    projectComplete: 'Tudo certo com o projeto.',
+    questionnaireComplete: 'Tudo certo com o formulário FIAR.',
+    scriptComplete: 'O script está validado e pronto para ser enviado junto ao projeto.',
+    submit: 'Enviar para avaliação', exit: 'Sair', track: 'Acompanhar na Plataforma',
   },
   dialogs: {
     generateTitle: 'Gerar outro script?', replanTitle: 'Replanejar engenharia de dados?', restoreTitle: 'Restaurar uma versão salva?',
     versionLabel: (version) => `v${version}`,
     generateConfirm: 'Gerar novamente', replanConfirm: 'Replanejar', restoreConfirm: 'Restaurar versão', cancel: 'Cancelar',
-    generateBody: 'Nesta prévia, outro script de exemplo substituirá o código em edição, sem chamadas de IA.', generateHint: 'Para guardar uma cópia do código atual, cancele e use Salvar esta versão.',
-    replanBody: 'O script em edição, a validação e a conversa de planejamento serão apagados.', replanHint: 'Você voltará ao Planejamento. O conjunto, o projeto, o formulário FIAR e as versões locais já salvas serão preservados.',
-    restoreBody: 'A cópia escolhida substituirá o script, a validação e a conversa do rascunho atual. As versões locais já salvas serão preservadas.', restoreLabel: 'Versão salva', savedAt: (date) => `Salva em ${date}`,
+    generateBody: 'Um novo script será gerado com base no projeto, no conjunto selecionado e na conversa de planejamento.', generateHint: 'Para guardar uma cópia do código atual, cancele e salve uma versão antes de gerar novamente.',
+    replanBody: 'O script em edição, a validação e a conversa de planejamento serão reiniciados.', replanHint: 'A sessão, o conjunto e as versões já salvas serão preservados.',
+    restoreBody: 'A versão escolhida substituirá o script, a validação e a conversa do rascunho atual.', restoreLabel: 'Versão salva', savedAt: (date) => `Salva em ${date}`,
   },
   navigation: { back: 'Voltar', backToScript: 'Voltar ao script', continue: 'Continuar', validate: 'Validar script', goToSubmission: 'Ir para submissão', sending: 'Enviando...', retry: 'Tentar novamente', submit: 'Enviar para avaliação', saveAndExit: 'Salvar e sair' },
 };
@@ -178,10 +209,10 @@ export const DATA_ENGINEERING_PRESENTATION = {
   }),
   stepLabels: ['Selecionar conjunto', 'Explorar dados', 'Planejamento', 'Script', 'Validação', 'Submissão'],
   notices: {
-    saved: (version?: number) => `Versão ${version} salva localmente.`,
-    restored: (version?: number) => `Versão ${version} restaurada. Histórico preservado.`,
-    generated: () => 'Script de exemplo gerado localmente.',
-    replanned: () => 'Planejamento reiniciado. Conjunto e histórico preservados.',
+    saved: (version?: number) => `Versão ${version} salva no projeto.`,
+    restored: (version?: number) => `Versão ${version} restaurada.`,
+    generated: () => 'Script gerado e salvo no projeto.',
+    replanned: () => 'Planejamento reiniciado. Conjunto e versões salvas foram preservados.',
   },
   actions: [
     { back: 'Voltar', next: 'Continuar' },
@@ -260,6 +291,7 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
       return {
         content: createElement(ProjectStart, {
           ...stages.start.props,
+          errors: stages.start.props.errors,
           texts: {
             ...PROJECT_START_TEXTS,
             nextHint: includeQuestionnaire
@@ -267,7 +299,6 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
               : 'Na próxima etapa, você avançará para a escrita do projeto.',
             next: source === 'blank' ? 'Continuar' : 'Importar e continuar',
           },
-          errorMessage: stages.start.error === 'invalidFile' ? 'Selecione um arquivo no formato .docx.' : undefined,
           onCancel: stages.start.navigation.onBack,
           onContinue: stages.start.navigation.onNext,
         }),
@@ -381,7 +412,7 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
             idle: PROJECT_REVIEW_TEXTS.run,
             pending: 'Executando lista...',
             succeeded: 'Executar novamente',
-            failed: 'Tentar novamente',
+            failed: PROJECT_REVIEW_TEXTS.run,
           }[stages.review.props.status],
         },
       }),
@@ -427,15 +458,35 @@ export const PROJECT_STEP_CONFIG: Record<ProjectStep, ProjectStepConfig> = {
 export function useProjectSteps({ questionnaire, questionnairePreview, ...options }: Omit<UseProjectArgs, 'steps'> & {
   questionnaire: ProjectQuestionnaireResponse | null;
   questionnairePreview: ProjectQuestionnaireResponse | null;
+  questionnaireResearcher: { fullName: string; institution?: string | null; organizationalUnit?: string | null };
+  assistantPending: boolean;
+  onSendSectionMessage: ProjectWritingProps['onSendSectionMessage'];
+  onSendGeneralMessage: ProjectWritingProps['onSendGeneralMessage'];
+  onGenerateSectionDraft: (sectionKey: string) => Promise<ProjectSectionDraft>;
+  qualityOperation: OperationState;
+  onRunQualityCheck: () => void;
+  onRetryQualityCheck: () => void;
   onNavigateToPlatform: () => void;
+  onImport: (source: 'text' | 'docx', content: string | File) => Promise<void>;
+  dataEngineering: Omit<ProjectDataEngineeringOptions, 'submissionReview'>;
 }) {
   const boundQuestionnaire = questionnaire ?? (!options.id && options.session?.section_data._questionnaire?.questionnaire_id === questionnairePreview?.id ? questionnairePreview : null);
   const includeQuestionnaire = options.session ? boundQuestionnaire !== null
     : questionnairePreview?.is_active === true && questionnairePreview.use_in_project === true && Boolean(questionnairePreview.published_at);
   const project = useProject({ ...options, steps: getProjectSteps(includeQuestionnaire) });
-  const start = useProjectStart({ project });
-  const questionnaireStage = useProjectQuestionnaire({ project, questionnaire: options.session ? boundQuestionnaire : includeQuestionnaire ? questionnairePreview : null });
-  const writing = useProjectWriting({ project });
+  const start = useProjectStart({ project, onImport: options.onImport });
+  const questionnaireStage = useProjectQuestionnaire({
+    project,
+    questionnaire: options.session ? boundQuestionnaire : includeQuestionnaire ? questionnairePreview : null,
+    researcher: options.questionnaireResearcher,
+  });
+  const writing = useProjectWriting({
+    project,
+    assistantPending: options.assistantPending,
+    onSendSectionMessage: options.onSendSectionMessage,
+    onSendGeneralMessage: options.onSendGeneralMessage,
+    onGenerateSectionDraft: options.onGenerateSectionDraft,
+  });
   const review = useProjectReview({
     project,
     questionnaire: questionnaireStage.props ? {
@@ -443,8 +494,24 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
       answers: questionnaireStage.props.answers,
     } : null,
     values: writing.props.preview.values,
+    sections: writing.props.preview.sections,
+    projectTitleLabel: PROJECT_REVIEW_TEXTS.projectTitleField,
+    qualityOperation: options.qualityOperation,
+    onRunQualityCheck: options.onRunQualityCheck,
+    onRetryQualityCheck: options.onRetry,
   });
-  const dataEngineering = useProjectDataEngineering({ project });
+  const dataEngineering = useProjectDataEngineering({
+    project,
+    ...options.dataEngineering,
+    submissionReview: {
+      revisionRequested: options.dataEngineering.session?.submission?.revision_request != null,
+      projectPending: Boolean(review.props.projectProgress?.pending.length),
+      projectRequiredPending: Boolean(review.props.projectProgress?.pending.some(({ required }) => required)),
+      questionnairePending: includeQuestionnaire && (!review.props.progress || review.props.progress.pending.length > 0),
+      questionnaireRequiredPending: Boolean(review.props.progress?.pending.some(({ required }) => required)),
+      onReviewDetails: () => { void project.goToStep('review'); },
+    },
+  });
   const stages: ProjectStepHooks = { start, questionnaire: questionnaireStage, writing, review, dataEngineering };
   const context = { project, stages, includeQuestionnaire, onNavigateToPlatform: options.onNavigateToPlatform };
 

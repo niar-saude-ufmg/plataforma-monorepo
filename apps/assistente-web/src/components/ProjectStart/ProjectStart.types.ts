@@ -17,6 +17,7 @@ export type ProjectStartTexts = {
   selectFile: string;
   uploadDescription: string;
   importing: string;
+  importingButton: string;
   cancel: string;
   next: string;
 };
@@ -24,16 +25,18 @@ export type ProjectStartTexts = {
 export type ProjectStartProps = {
   title: string;
   onTitleChange: (title: string) => void;
+  onTitleBlur: () => void;
   source: ProjectStartSource;
   onSourceChange: (source: ProjectStartSource) => void;
   text: string;
   onTextChange: (text: string) => void;
+  onTextBlur: () => void;
   file: File | null;
   onFileChange: (file: File | null) => void;
   onCancel: () => void;
   onContinue: () => void;
   texts: ProjectStartTexts;
   importing: boolean;
-  errorMessage?: string;
+  errors: Partial<Record<'title' | 'text' | 'file', string>>;
   disabled?: boolean;
 };

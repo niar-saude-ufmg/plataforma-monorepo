@@ -1,6 +1,4 @@
-import {
-  ChatMessage,
-} from '@niar/ui';
+import type { ChatMessage } from '@niar/ui';
 
 export type WritingChats = {
   sections: Record<string, ChatMessage[]>;
@@ -24,6 +22,8 @@ export type DraftPreview = {
   sectionKey: string;
   sectionLabel: string;
   content: string;
+  complete: boolean;
+  missing: string[];
 } | null;
 
 export type ProjectWritingTexts = {
@@ -34,11 +34,15 @@ export type ProjectWritingTexts = {
   sectionHint: string;
   sectionChatTitle: string;
   sectionChatSubtitle: (label: string) => string;
+  sectionChatWelcome: (label: string) => string;
   generate: string;
   generating: string;
   suggestionHint: string;
+  draftMissing: (items: string[]) => string;
+  draftIncomplete: string;
   generalChatTitle: string;
   generalChatSubtitle: string;
+  generalChatWelcome: string;
 };
 
 export type ProjectWritingProps = {
@@ -46,10 +50,10 @@ export type ProjectWritingProps = {
   preview: WritingPreview;
   chats: WritingChats,
   generalChatOpen: boolean;
+  assistantPending: boolean;
   onMinimizeGeneralChat: () => void;
   onRestoreGeneralChat: () => void;
   generating: Record<string, boolean>;
-  generationErrors: Record<string, string>;
   draftPreview: DraftPreview;
   onDismissDraftPreview: () => void;
 
@@ -57,11 +61,9 @@ export type ProjectWritingProps = {
   onChangeSection: (key: string, value: string) => void;
 
   onSendSectionMessage: (sectionKey: string, content: string) => Promise<ChatMessage>;
-  onSectionMessagesChange: (sectionKey: string, messages: ChatMessage[]) => void;
 
   onSendGeneralMessage: (content: string) => Promise<ChatMessage>;
-  onGeneralMessagesChange: (messages: ChatMessage[]) => void;
 
-  onGenerateSectionDraft: (sectionKey: string, sectionLabel: string) => Promise<unknown>;
+  onGenerateSectionDraft: (sectionKey: string, sectionLabel: string) => Promise<void>;
 
 }

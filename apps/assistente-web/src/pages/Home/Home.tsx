@@ -1,7 +1,7 @@
 import { PlatformHome } from '@niar/shared';
 import { Button } from '@niar/ui';
 import { useNavigate } from 'react-router-dom';
-import { newAssistantRoute } from '../../routes/assistant-routes';
+import { assistantRoute } from '../../routes/assistant-routes';
 
 export function Home() {
   const navigate = useNavigate();
@@ -9,8 +9,8 @@ export function Home() {
     description="Estruture seu projeto de pesquisa com o apoio do assistente. Preencha o formulário FIAR, escreva as seções do projeto, revise o documento e avance para a engenharia de dados."
   >
     <PlatformHome.Actions>
-      <Button variant="inverse" onClick={() => navigate(newAssistantRoute('/projetos/novo'))}>Iniciar projeto</Button>
-      <Button variant="outlined" color="inverse" onClick={() => navigate(newAssistantRoute('/projetos'))}>Ver projetos</Button>
+      <Button variant="inverse" onClick={() => navigate(assistantRoute('/projetos/novo'))}>Iniciar projeto</Button>
+      <Button variant="outlined" color="inverse" onClick={() => navigate(assistantRoute('/projetos'))}>Ver sessões</Button>
     </PlatformHome.Actions>
   </PlatformHome>;
 }

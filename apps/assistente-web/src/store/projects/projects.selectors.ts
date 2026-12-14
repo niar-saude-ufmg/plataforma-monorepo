@@ -13,6 +13,7 @@ export const selectProjectExtractOperation = (state: RootState) => state.project
 export const selectProjectQualityOperation = (state: RootState) => state.projects.operations.quality;
 export const selectProjectCleaningOperation = (state: RootState) => state.projects.operations.cleaning;
 export const selectProjectDownloadOperation = (state: RootState) => state.projects.operations.download;
+export const selectProjectSubmissionOperation = (state: RootState) => state.projects.operations.submission;
 
 export const selectActiveProjectQuestionnaire = (state: RootState) => state.projects.activeQuestionnaire;
 export const selectProjectQuestionnaireOperation = (state: RootState) => state.projects.operations.questionnaire;

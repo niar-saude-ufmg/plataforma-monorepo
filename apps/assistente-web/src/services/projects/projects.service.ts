@@ -1,5 +1,5 @@
 import type { ProjectQuestionnaireResponse } from '@niar/contracts';
-import type { AssistantMessage, WizardSession } from '../../types/assistant.types';
+import type { AssistantMessage, ProjectSectionDraft, ProjectSubmissionAcknowledgement, WizardSession } from '../../types/assistant.types';
 import { request, requestFile } from '../http';
 
 export const listProjectsRequest = () => request<WizardSession[]>('/projects');
@@ -25,17 +25,15 @@ export const projectChatRequest = (id: number, content: string) =>
 export const advisoryChatRequest = (id: number, content: string) =>
   request<AssistantMessage>(`/projects/${id}/advisory-chat`, { method: 'POST', body: JSON.stringify({ content }) });
 export const extractSectionRequest = (id: number, sectionKey: string) =>
-  request<Record<string, unknown>>(`/projects/${id}/extract/${sectionKey}`, { method: 'POST' });
+  request<ProjectSectionDraft>(`/projects/${id}/extract/${sectionKey}`, { method: 'POST' });
 export const qualityCheckRequest = (id: number) => request<WizardSession['quality_checklist']>(
   `/projects/${id}/quality-check`, { method: 'POST' },
 );
 export const exportProjectRequest = (id: number) =>
   requestFile(`/projects/${id}/export`, { method: 'POST' }, 'project.docx');
-export const submitForReviewRequest = (id: number) => requestFile(
+export const submitForReviewRequest = (id: number) => request<ProjectSubmissionAcknowledgement>(
   `/projects/${id}/submit-for-review`,
   { method: 'POST' },
-  `projeto_submetido_${id}.docx`,
-  'Não foi possível confirmar a submissão. Verifique o status do projeto antes de tentar novamente.',
 );
 export const getProjectCleaningRequest = (projectId: number) =>
   request<WizardSession>(`/projects/${projectId}/cleaning`);

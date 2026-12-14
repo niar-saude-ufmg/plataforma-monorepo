@@ -143,11 +143,11 @@ const removeNullBytes = (value: unknown): unknown => {
 };
 
 // O cliente não escolhe a versão. Ela é atribuída ao criar o registro.
-export const createQuestionnaireSchema: z.ZodType<CreateQuestionnaireInput> = z.preprocess(
+export const createQuestionnaireSchema: z.ZodType<CreateQuestionnaireInput, z.ZodTypeDef, unknown> = z.preprocess(
   removeNullBytes,
   z.object(definitionFields).strict()
 );
-export const updateQuestionnaireSchema: z.ZodType<UpdateQuestionnaireInput> = z.preprocess(
+export const updateQuestionnaireSchema: z.ZodType<UpdateQuestionnaireInput, z.ZodTypeDef, unknown> = z.preprocess(
   removeNullBytes,
   z.object({ use_in_project: z.boolean().optional(), sections: sectionsSchema, information: informationSchema.nullable().optional() }).strict()
 );

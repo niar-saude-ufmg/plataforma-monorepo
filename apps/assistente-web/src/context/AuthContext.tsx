@@ -14,6 +14,10 @@ export type User = {
   full_name: string;
   role: string;
   account_status: 'pending' | 'active' | 'rejected' | 'disabled';
+  profile?: {
+    institution: string | null;
+    organizational_unit: string | null;
+  };
 };
 
 const readUserFromShellSession = (): User | null => {
@@ -26,6 +30,12 @@ const readUserFromShellSession = (): User | null => {
     full_name: session.name,
     role: session.role,
     account_status: session.accountStatus ?? 'active',
+    ...(session.profile ? {
+      profile: {
+        institution: session.profile.institution,
+        organizational_unit: session.profile.organizationalUnit,
+      },
+    } : {}),
   };
 };
 
@@ -50,7 +60,6 @@ const isSessionStillValid = async (): Promise<boolean> => {
 
 interface AuthContextType {
   user: User | null;
-  loading: boolean;
   logout: () => void;
 }
 
@@ -60,7 +69,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const initialUser = readUserFromShellSession();
   const [user, setUser] = useState<User | null>(initialUser);
   const userKeyRef = useRef(initialUser ? `${initialUser.id}:${initialUser.role}` : null);
-  const [loading, setLoading] = useState(true);
 
   const syncUser = (nextUser: User | null) => {
     const nextKey = nextUser ? `${nextUser.id}:${nextUser.role}` : null;
@@ -81,8 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         //Falha de rede/servidor não deve deslogar ninguém, só significa
         // que não deu pra confirmar a validade agora. Mantém a sessão.
         console.warn("Não foi possível confirmar a validade da sessão.");
-      })
-      .finally(() => setLoading(false));
+      });
   }, []);
 
   useEffect(() => {
@@ -97,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, logout }}>
+    <AuthContext.Provider value={{ user, logout }}>
       {children}
     </AuthContext.Provider>
   );

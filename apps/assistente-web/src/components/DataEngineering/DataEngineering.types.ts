@@ -13,7 +13,7 @@ export type EngineeringTable = {
   name: string;
   description: string;
   columns: Array<{ name: string; type: string; key: string; description: string }>;
-  samples: Array<Record<string, string | number>>;
+  samples: Array<Record<string, unknown>>;
 };
 
 export type DataEngineeringTexts = {
@@ -33,6 +33,7 @@ export type DataEngineeringTexts = {
     title: string;
     description: string;
     catalogNotice: string;
+    loading: string;
     empty: string;
     structure: string;
     structureLabel: (name: string) => string;
@@ -57,6 +58,7 @@ export type DataEngineeringTexts = {
     title: string;
     description: string;
     notice: string;
+    generating: string;
     status: {
       empty: string;
       changed: string;
@@ -84,6 +86,7 @@ export type DataEngineeringTexts = {
     invalid: string;
     empty: string;
     validate: string;
+    validateAgain: string;
     criteriaTitle: string;
     criteria: {
       syntax: { title: string; passed: string; failed: string };
@@ -91,11 +94,14 @@ export type DataEngineeringTexts = {
       lint: { title: string; passed: string; failed: string };
     };
     noIssues: string;
+    submissionRequirements: string;
     statusLabels: { passed: string; failed: string; warning: string };
     codeLabel: string;
   };
   submission: {
     title: string;
+    revisionTitle: string;
+    revisionDescription: string;
     sentTitle: string;
     description: string;
     sentDescription: string;
@@ -105,9 +111,6 @@ export type DataEngineeringTexts = {
     projectDocument: string;
     questionnaireDocument: string;
     engineeringDocument: (validated: boolean) => string;
-    futureVersion: string;
-    validationRule: string;
-    idleHint: string;
     sendingHint: string;
     errorHint: string;
     sentHint: string;
@@ -116,7 +119,15 @@ export type DataEngineeringTexts = {
     error: string;
     sent: string;
     idle: string;
-    review: string;
+    reviewDetails: string;
+    projectPending: string;
+    projectOptionalPending: string;
+    questionnairePending: string;
+    questionnaireOptionalPending: string;
+    scriptPending: string;
+    projectComplete: string;
+    questionnaireComplete: string;
+    scriptComplete: string;
     submit: string;
     exit: string;
     track: string;
@@ -162,6 +173,7 @@ export type DatasetSelectionProps = {
 
 export type DatasetExplorationProps = {
   datasetName?: string;
+  loading: boolean;
   tables: EngineeringTable[];
   selected: string[];
   onChange: (selected: string[]) => void;
@@ -174,14 +186,16 @@ export type DataPlanningProps = {
   onMessagesChange: (messages: ChatMessage[]) => void;
   error: string;
   onError: (message: string) => void;
-  onSend: () => Promise<ChatMessage>;
+  onSend: (content: string) => Promise<ChatMessage>;
   texts: DataEngineeringTexts['planning'];
 };
 
 export type ScriptEditorProps = {
   formatVersionDate: (value: string) => string;
+  generating: boolean;
   script: string;
   onChange: (script: string) => void;
+  onBlur: () => void;
   status: 'draft' | 'saved' | 'restored';
   versions: LocalVersion[];
   reference: LocalVersion | undefined;
@@ -206,8 +220,14 @@ export type ProjectSubmissionProps = {
   includeForm: boolean;
   projectTitle: string;
   validated: boolean;
+  revisionRequested: boolean;
+  projectPending: boolean;
+  projectRequiredPending: boolean;
+  questionnairePending: boolean;
+  questionnaireRequiredPending: boolean;
   status: SubmissionStatus;
-  onReview: () => void;
+  onReviewDetails: () => void;
+  onReviewScript: () => void;
   texts: DataEngineeringTexts['submission'];
 };
 

@@ -89,6 +89,57 @@ function runCompose(composeArgs, options = {}) {
   runCommand("docker", args, { cwd: rootDir });
 }
 
+function runComposeWithCapturedOutput(composeArgs) {
+  ensureDockerAvailable();
+
+  return new Promise((resolve, reject) => {
+    const child = spawn("docker", ["compose", ...composeArgs], {
+      cwd: rootDir,
+      env: process.env,
+      stdio: ["inherit", "pipe", "pipe"]
+    });
+    let diskFull = false;
+
+    const capture = (chunk, stream) => {
+      const text = chunk.toString();
+      stream.write(text);
+      diskFull ||= /no space left on device|not enough space|disk quota exceeded|\bENOSPC\b/i.test(text);
+    };
+
+    child.stdout.on("data", (chunk) => capture(chunk, process.stdout));
+    child.stderr.on("data", (chunk) => capture(chunk, process.stderr));
+    child.on("error", reject);
+    child.on("exit", (status) => resolve({ status: status ?? 1, diskFull }));
+  });
+}
+
+async function deployWithDiskRecovery() {
+  const deployArgs = [
+    "--parallel", "1",
+    ...prodComposeArgs,
+    "up", "-d", "--build", "--force-recreate", "--remove-orphans", "--wait", "--wait-timeout", "120"
+  ];
+  const firstAttempt = await runComposeWithCapturedOutput(deployArgs);
+
+  if (firstAttempt.status === 0) {
+    return;
+  }
+
+  if (!firstAttempt.diskFull) {
+    throw new Error(`Deploy falhou com código ${firstAttempt.status}; a recuperação de disco não foi acionada.`);
+  }
+
+  console.warn("Deploy sem espaço em disco. Iniciando recuperação automática; os volumes persistentes serão preservados.");
+  runCompose([...prodComposeArgs, "down", "--remove-orphans"]);
+  runCommand("docker", ["system", "prune", "-af"], { cwd: rootDir });
+
+  const retry = await runComposeWithCapturedOutput(deployArgs);
+
+  if (retry.status !== 0) {
+    throw new Error(`Deploy continuou falhando após a recuperação automática (código ${retry.status}).`);
+  }
+}
+
 function sleep(ms) {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -415,9 +466,7 @@ async function main() {
         runCompose([...prodComposeArgs, "up", "-d", "postgres"]);
       });
       await applySql(["--env-file", ".env.production"]);
-      await withInfraLock(() => {
-        runCompose([...prodComposeArgs, "up", "-d", "--build", "--force-recreate", "--remove-orphans", "--wait", "--wait-timeout", "120"]);
-      });
+      await withInfraLock(() => deployWithDiskRecovery());
       return;
 
     default:

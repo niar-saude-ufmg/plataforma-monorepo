@@ -1,4 +1,4 @@
-import { listSettingsRequest, updateSettingRequest } from '../../services/admin/admin.service';
+import { listSettingsRequest, updateSettingRequest } from '../../services/deprecated/admin.service';
 import { createApiThunk } from '../utils/create-api-thunk';
 
 export const getSettings = createApiThunk('settings/list', listSettingsRequest, 'Falha ao carregar configurações');
