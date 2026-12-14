@@ -9,7 +9,7 @@ COPY packages ./packages
 RUN corepack enable && pnpm install --frozen-lockfile --filter @niar/admin-api...
 RUN pnpm --filter @niar/database prisma:generate
 RUN pnpm --filter @niar/admin-api deploy --prod --config.inject-workspace-packages=true /deploy
-RUN pnpm --filter @niar/database exec prisma generate --schema /deploy/node_modules/@niar/database/prisma/schema.prisma
+RUN cd /deploy && /workspace/packages/database/node_modules/.bin/prisma generate --schema ./node_modules/@niar/database/prisma/schema.prisma
 
 FROM docker.io/library/node:22-alpine AS runtime
 
