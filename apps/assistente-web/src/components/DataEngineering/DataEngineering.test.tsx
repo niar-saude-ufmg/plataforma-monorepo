@@ -19,7 +19,7 @@ type TestOptions = Partial<ProjectDataEngineeringOptions> & {
   initialSubmissionFail?: boolean;
   submissionDelay?: boolean;
   validationDelay?: boolean;
-  generationDelay?: boolean;
+  generationDelay?: Promise<void>;
 };
 
 const datasets = datasetFixtures.map((dataset, index) => ({ ...dataset, id: index + 1 }));
@@ -120,8 +120,10 @@ function Harness({ includeForm, options, onExit, onTrack }: {
       return next;
     },
     onGenerateScript: async () => {
-      if (options.generationDelay) setGenerationPending(true);
-      if (options.generationDelay) await new Promise((resolve) => setTimeout(resolve, 50));
+      if (options.generationDelay) {
+        setGenerationPending(true);
+        await options.generationDelay;
+      }
       setGenerationPending(false);
       const next = { ...session, script_content: exampleScript, current_step: 'script_draft' };
       setSession(next);
@@ -305,10 +307,13 @@ it('exibe catálogo carregando, vazio e erro e preserva seleção de atributos a
 });
 
 it('gera somente após confirmar, bloqueia o diálogo durante a operação e representa falha técnica', async () => {
-  const { user } = setup(false, { generationDelay: true }); await go(user, 'Script');
+  let finishGeneration!: () => void;
+  const generationDelay = new Promise<void>((resolve) => { finishGeneration = resolve; });
+  const { user } = setup(false, { generationDelay }); await go(user, 'Script');
   await go(user, 'Gerar novamente');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gerar novamente' }));
   await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+  finishGeneration();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect((screen.getByRole('textbox', { name: 'data_clean.py' }) as HTMLTextAreaElement).value).toContain('import pandas');
   expect(screen.getByRole('button', { name: 'Salvar esta versão' })).toBeEnabled();
