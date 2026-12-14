@@ -4,17 +4,17 @@ import { questionnaireInput, questionnaireWithGroupInput, repeatableQuestionnair
 
 const findUnique = jest.fn<(args: unknown) => Promise<QuestionnaireRecord | null>>();
 const findFirst = jest.fn<(args: unknown) => Promise<QuestionnaireRecord | null>>();
-const create = jest.fn<(args: unknown) => Promise<QuestionnaireRecord>>();
+const queryRaw = jest.fn<(...args: unknown[]) => Promise<QuestionnaireRecord[]>>();
 const update = jest.fn<(args: unknown) => Promise<QuestionnaireRecord>>();
 const updateMany = jest.fn<(args: unknown) => Promise<{ count: number }>>();
 const findMany = jest.fn<(args: unknown) => Promise<QuestionnaireRecord[]>>();
 const count = jest.fn<(args: unknown) => Promise<number>>();
-const client = { questionnaire: { findUnique, findFirst, create, update, updateMany, findMany, count } };
+const client = { questionnaire: { findUnique, findFirst, update, updateMany, findMany, count }, $queryRaw: queryRaw };
 const transaction = jest.fn(async (operation: ((tx: typeof client) => Promise<unknown>) | Promise<unknown>[], _options?: unknown) =>
   typeof operation === "function" ? operation(client) : Promise.all(operation));
 
 class PrismaClientKnownRequestError extends Error {
-  constructor(public code: string) { super(code); }
+  constructor(public code: string, public meta?: { code: string }) { super(code); }
 }
 
 jest.unstable_mockModule("@niar/database", () => ({
@@ -28,12 +28,17 @@ const record = (overrides: Partial<QuestionnaireRecord> = {}): QuestionnaireReco
   definitionJson: { ...questionnaireInput, version: 1 }, isActive: false, publishedAt: null,
   createdAt: new Date(), updatedAt: new Date(), ...overrides
 });
+const expectInsert = (key: string, version: number, title: string, definition: unknown) => {
+  const [sql, ...values] = queryRaw.mock.lastCall ?? [];
+  expect((sql as TemplateStringsArray).join("?")).toContain("INSERT INTO admin.questionnaires");
+  expect(values).toEqual([key, version, title, JSON.stringify(definition)]);
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
-  findFirst.mockReset(); create.mockReset(); update.mockReset(); findUnique.mockReset();
+  findFirst.mockReset(); queryRaw.mockReset(); update.mockReset(); findUnique.mockReset();
   findFirst.mockResolvedValue(null);
-  create.mockResolvedValue(record()); update.mockResolvedValue(record());
+  queryRaw.mockResolvedValue([record()]); update.mockResolvedValue(record());
   updateMany.mockResolvedValue({ count: 1 });
 });
 
@@ -42,25 +47,20 @@ describe("questionnairesRepository", () => {
     await questionnairesRepository.create(questionnaireInput);
     expect(transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "Serializable" });
     expect(findFirst).toHaveBeenCalledWith({ where: { questionnaireKey: questionnaireInput.key }, orderBy: { version: "desc" } });
-    expect(create).toHaveBeenCalledWith({ data: {
-      questionnaireKey: questionnaireInput.key, title: questionnaireInput.title, version: 1,
-      definitionJson: { ...questionnaireInput, version: 1 }
-    } });
+    expectInsert(questionnaireInput.key, 1, questionnaireInput.title, { ...questionnaireInput, version: 1 });
   });
 
   it("gera 10 após 9, inclusive quando a última versão ainda está salva", async () => {
     findFirst.mockResolvedValue(record({ version: 9 }));
     await questionnairesRepository.create(questionnaireInput);
-    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ version: 10, definitionJson: { ...questionnaireInput, version: 10 } }) });
+    expectInsert(questionnaireInput.key, 10, questionnaireInput.title, { ...questionnaireInput, version: 10 });
   });
 
   it("persiste o JSON com grupos e revalida essa estrutura na publicação", async () => {
     const input = questionnaireWithGroupInput;
     const definitionJson = { ...input, version: 1 };
     await questionnairesRepository.create(input);
-    expect(create).toHaveBeenCalledWith({ data: {
-      questionnaireKey: input.key, title: input.title, version: 1, definitionJson
-    } });
+    expectInsert(input.key, 1, input.title, definitionJson);
     findUnique.mockResolvedValue(record({ questionnaireKey: input.key, title: input.title, definitionJson }));
     await questionnairesRepository.publish(1);
     expect(updateMany).toHaveBeenCalledWith({
@@ -81,28 +81,36 @@ describe("questionnairesRepository", () => {
   it("não permite trocar o título de uma família existente", async () => {
     findFirst.mockResolvedValue(record());
     await expect(questionnairesRepository.create({ ...questionnaireInput, title: "Outro título" })).rejects.toMatchObject({ statusCode: 400 });
-    expect(create).not.toHaveBeenCalled();
+    expect(queryRaw).not.toHaveBeenCalled();
   });
 
   it("não ultrapassa o limite numérico da versão", async () => {
     findFirst.mockResolvedValue(record({ version: 2147483647 }));
     await expect(questionnairesRepository.create(questionnaireInput)).rejects.toMatchObject({ statusCode: 409 });
-    expect(create).not.toHaveBeenCalled();
+    expect(queryRaw).not.toHaveBeenCalled();
   });
 
   it.each(["P2034", "P2002"])("recalcula a versão após conflito %s", async (code) => {
     findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(record({ version: 1 }));
-    create.mockRejectedValueOnce(new PrismaClientKnownRequestError(code)).mockResolvedValueOnce(record({ version: 2 }));
+    queryRaw.mockRejectedValueOnce(new PrismaClientKnownRequestError(code)).mockResolvedValueOnce([record({ version: 2 })]);
     expect((await questionnairesRepository.create(questionnaireInput)).version).toBe(2);
-    expect(create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ version: 2 }) });
+    expectInsert(questionnaireInput.key, 2, questionnaireInput.title, { ...questionnaireInput, version: 2 });
     expect(transaction).toHaveBeenCalledTimes(2);
   });
 
+  it("recalcula a versão após chave duplicada no INSERT SQL", async () => {
+    findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(record({ version: 1 }));
+    queryRaw.mockRejectedValueOnce(new PrismaClientKnownRequestError("P2010", { code: "23505" }))
+      .mockResolvedValueOnce([record({ version: 2 })]);
+    expect((await questionnairesRepository.create(questionnaireInput)).version).toBe(2);
+    expectInsert(questionnaireInput.key, 2, questionnaireInput.title, { ...questionnaireInput, version: 2 });
+  });
+
   it("limita tentativas de concorrência e preserva outros erros", async () => {
-    create.mockRejectedValue(new PrismaClientKnownRequestError("P2034"));
+    queryRaw.mockRejectedValue(new PrismaClientKnownRequestError("P2034"));
     await expect(questionnairesRepository.create(questionnaireInput)).rejects.toMatchObject({ statusCode: 409 });
     expect(transaction).toHaveBeenCalledTimes(3);
-    create.mockRejectedValue(new Error("database unavailable"));
+    queryRaw.mockRejectedValue(new Error("database unavailable"));
     await expect(questionnairesRepository.create(questionnaireInput)).rejects.toThrow("database unavailable");
   });
 
@@ -135,7 +143,7 @@ describe("questionnairesRepository", () => {
   it("cria e publica informação geral e seções repetíveis preservando o JSON", async () => {
     const input = repeatableQuestionnaireInput;
     await questionnairesRepository.create(input);
-    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ definitionJson: { ...input, version: 1 } }) });
+    expectInsert(input.key, 1, input.title, { ...input, version: 1 });
     findUnique.mockResolvedValue(record({ definitionJson: { ...input, version: 1 } }));
     await questionnairesRepository.publish(1);
     expect(updateMany).toHaveBeenCalledTimes(1);
@@ -201,7 +209,7 @@ describe("questionnairesRepository", () => {
  describe("publicação do formulário usado no projeto", () => {
   it("persiste a opção no JSON da definição", async () => {
     await questionnairesRepository.create({ ...questionnaireInput, use_in_project: true });
-    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } }) });
+    expectInsert(questionnaireInput.key, 1, questionnaireInput.title, { ...questionnaireInput, use_in_project: true, version: 1 });
   });
   it("preserva a opção omitida na edição e permite desmarcá-la no rascunho", async () => {
     findUnique.mockResolvedValue(record({ definitionJson: { ...questionnaireInput, use_in_project: true, version: 1 } }));
