@@ -26,6 +26,7 @@ from app.schemas import (
     ProjectRevisionRequestOut,
     ProjectQuestionnaireOut,
     ProjectSubmissionOut,
+    ProjectSubmissionAcknowledgement,
     SectionMetaOut,
     SectionTemplateMetaOut,
     WizardSessionCreate,
@@ -34,6 +35,7 @@ from app.schemas import (
 )
 from app.services.docgen.builder import build_project_doc
 from app.services.llm.prompts import PROJECT_DOC_SECTIONS
+from app.services.llm.json_utils import extract_draft_content
 from app.services.scriptgen.validator import validate_script
 from app.services.docgen.questionnaire import build_questionnaire_doc
 from app.services.submission.materializer import (
@@ -673,7 +675,11 @@ async def extract_section(
         extracted = await extract_section_content(db, session, section_key)
     except InsufficientSectionContextError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return extracted
+    return {
+        "content": extract_draft_content(extracted),
+        "complete": bool(extracted.get("complete")),
+        "missing": extracted.get("missing", []),
+    }
 
 
 @router.post("/{session_id}/quality-check")
@@ -757,10 +763,8 @@ async def export_project(
     )
 
 
-@router.post("/{session_id}/submit-for-review", response_class=FileResponse, responses={
-    200: {"description": "Projeto DOCX submetido; projeto, script e formulário preenchido (quando vinculado) preservados como documentos separados da versão", "content": {
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {"schema": {"type": "string", "format": "binary"}}
-    }},
+@router.post("/{session_id}/submit-for-review", response_model=ProjectSubmissionAcknowledgement, responses={
+    200: {"description": "Projeto submetido; documentos e script ficam associados à versão na Plataforma"},
     400: {"description": "Engenharia de dados ou script ausente ou inválido"},
     409: {"description": "Reenvio sem solicitação vigente, versão antiga, solicitação já atendida ou questionário não publicado"},
     422: {"description": "Respostas do formulário incompatíveis com a definição vinculada"},
@@ -850,7 +854,7 @@ async def submit_for_review(
                 artifact_type=kind, questionnaire_id=questionnaire_id,
             ))
         db.add_all(artifacts)
-        await materialize_project(
+        submitted_project = await materialize_project(
             db_session=db, session=project, user_id=current_user.id,
             docx_artifact=artifacts[0], additional_artifacts=artifacts[1:],
         )
@@ -876,9 +880,9 @@ async def submit_for_review(
                 os.unlink(path)
         raise
 
-    return FileResponse(
-        docx_path, filename=docx_filename,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    return ProjectSubmissionAcknowledgement(
+        project_id=submitted_project.id,
+        version_number=current_version.version_number + 1 if current_version else 1,
     )
 
 

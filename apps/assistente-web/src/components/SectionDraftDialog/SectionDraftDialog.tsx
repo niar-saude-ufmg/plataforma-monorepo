@@ -7,6 +7,7 @@ export type SectionDraftDialogProps = {
   open: boolean;
   sectionLabel: string;
   initialContent: string;
+  feedback?: string;
   applying?: boolean;
   onCancel: () => void;
   onApply: (content: string) => void;
@@ -14,13 +15,14 @@ export type SectionDraftDialogProps = {
 
 type DraftEditorProps = Omit<SectionDraftDialogProps, 'open'>;
 
-function DraftEditor({ sectionLabel, initialContent, applying = false, onCancel, onApply }: DraftEditorProps) {
+function DraftEditor({ sectionLabel, initialContent, feedback, applying = false, onCancel, onApply }: DraftEditorProps) {
   const id = useId();
   const [content, setContent] = useState(initialContent);
   return <FixedDialog open title="Revisar texto gerado" ariaLabel="Revisar texto gerado" minWidth="800px" onClose={() => { if (!applying) onCancel(); }}>
     <div className="section-draft-dialog">
       <p className="section-draft-dialog__description">Seção: {sectionLabel}. Revise e ajuste a sugestão antes de aplicá-la ao projeto.</p>
       <Alert severity="warning">Ao aplicar o texto gerado, o conteúdo atual desta seção, caso exista, será substituído.</Alert>
+      {feedback && <Alert severity="warning">{feedback}</Alert>}
       <Textarea id={id} label="Texto gerado" fullWidth minRows={10} value={content} disabled={applying}
         onChange={(event) => setContent(event.target.value)} />
     </div>

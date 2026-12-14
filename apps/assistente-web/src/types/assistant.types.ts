@@ -8,6 +8,12 @@ export type AssistantMessage = {
   section_key?: string | null;
 };
 
+export type ProjectSectionDraft = {
+  content: string;
+  complete: boolean;
+  missing: string[];
+};
+
 export type SectionData = QuestionnaireWizardSectionData;
 
 export type ProjectSubmission = {
@@ -22,6 +28,12 @@ export type ProjectSubmission = {
     justification: string | null;
     requested_at: string | null;
   } | null;
+};
+
+export type ProjectSubmissionAcknowledgement = {
+  submitted: boolean;
+  project_id: number;
+  version_number: number;
 };
 
 export interface WizardSession {
@@ -49,6 +61,12 @@ export interface WizardSession {
   updated_at: string;
   messages: AssistantMessage[];
   linked_cleaning_step?: string | null;
+  section_template?: {
+    id: number;
+    template_key: string;
+    version: number;
+    sections: Array<{ key: string; label: string; guidance: string[]; required: boolean }>;
+  } | null;
 }
 
 export type CleaningVersion = {
@@ -67,6 +85,27 @@ export type DatasetSummary = {
   id: number;
   name: string;
   description: string;
+};
+
+export type DatasetSchema = DatasetSummary & {
+  schema_text: string;
+  tables: Array<{
+    id: number;
+    name: string;
+    description: string;
+    sample_rows: Array<Record<string, unknown>>;
+    columns: Array<{
+      id: number;
+      name: string;
+      data_type: string;
+      nullable: boolean;
+      is_primary_key: boolean;
+      is_foreign_key: boolean;
+      description: string;
+      valid_values: string;
+      is_phi: boolean;
+    }>;
+  }>;
 };
 
 export type AdminDataset = DatasetSummary & { enabled: boolean };

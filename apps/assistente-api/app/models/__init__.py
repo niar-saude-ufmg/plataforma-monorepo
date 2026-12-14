@@ -345,7 +345,7 @@ class WizardSession(Base):
     quality_checklist: Mapped[str] = mapped_column(Text, default="{}")
     llm_model_used: Mapped[str] = mapped_column(String(100), default="")
     project_section_template_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("project_section_templates.id", ondelete="RESTRICT"), nullable=True
+        ForeignKey("admin.project_section_templates.id", ondelete="RESTRICT"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
@@ -533,6 +533,7 @@ class ProjectSectionTemplate(Base):
             "version",
             name="uq_admin_project_section_templates_key_version",
         ),
+        {"schema": "admin"},
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -574,7 +575,7 @@ class ProjectVersion(Base):
         ForeignKey("questionnaires.id", ondelete="RESTRICT"), nullable=True
     )
     project_section_template_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("project_section_templates.id", ondelete="RESTRICT"), nullable=True
+        ForeignKey("admin.project_section_templates.id", ondelete="RESTRICT"), nullable=True
     )
     user_coep_data_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("user_coep_data.id", ondelete="RESTRICT"), nullable=True

@@ -11,6 +11,7 @@ import {
   getProjectCleaning,
   getProjects,
   getActiveProjectQuestionnaire,
+  getProjectQuestionnaire,
   importProjectDocx,
   importProjectText,
   runProjectQualityCheck,
@@ -34,11 +35,11 @@ const sessionActions = [
 const operationThunks = [
   createProject, getProject, updateProject, saveProjectDraft, importProjectText, importProjectDocx,
   sendProjectChat, sendAdvisoryChat, extractProjectSection, runProjectQualityCheck,
-  getProjectCleaning, createProjectCleaning, exportProject, submitProjectForReview, getActiveProjectQuestionnaire,
+  getProjectCleaning, createProjectCleaning, exportProject, submitProjectForReview, getActiveProjectQuestionnaire, getProjectQuestionnaire,
 ] as const;
 
 export const PROJECT_OPERATION_KEYS = [
-  'create', 'load', 'save', 'import', 'chat', 'extract', 'quality', 'cleaning', 'download', 'questionnaire',
+  'create', 'load', 'save', 'import', 'chat', 'extract', 'quality', 'cleaning', 'download', 'submission', 'questionnaire',
 ] as const;
 export type ProjectOperationKey = (typeof PROJECT_OPERATION_KEYS)[number];
 export type ProjectOperations = Record<ProjectOperationKey, OperationState>;
@@ -48,6 +49,7 @@ const createProjectOperations = (): ProjectOperations => Object.fromEntries(
 ) as ProjectOperations;
 
 const operationByActionType: Record<string, ProjectOperationKey> = {
+  [getProjectQuestionnaire.pending.type]: 'questionnaire', [getProjectQuestionnaire.fulfilled.type]: 'questionnaire', [getProjectQuestionnaire.rejected.type]: 'questionnaire',
   [getActiveProjectQuestionnaire.pending.type]: 'questionnaire', [getActiveProjectQuestionnaire.fulfilled.type]: 'questionnaire', [getActiveProjectQuestionnaire.rejected.type]: 'questionnaire',
   [createProject.pending.type]: 'create', [createProject.fulfilled.type]: 'create', [createProject.rejected.type]: 'create',
   [getProject.pending.type]: 'load', [getProject.fulfilled.type]: 'load', [getProject.rejected.type]: 'load',
@@ -62,27 +64,31 @@ const operationByActionType: Record<string, ProjectOperationKey> = {
   [getProjectCleaning.pending.type]: 'cleaning', [getProjectCleaning.fulfilled.type]: 'cleaning', [getProjectCleaning.rejected.type]: 'cleaning',
   [createProjectCleaning.pending.type]: 'cleaning', [createProjectCleaning.fulfilled.type]: 'cleaning', [createProjectCleaning.rejected.type]: 'cleaning',
   [exportProject.pending.type]: 'download', [exportProject.fulfilled.type]: 'download', [exportProject.rejected.type]: 'download',
-  [submitProjectForReview.pending.type]: 'download', [submitProjectForReview.fulfilled.type]: 'download', [submitProjectForReview.rejected.type]: 'download',
+  [submitProjectForReview.pending.type]: 'submission', [submitProjectForReview.fulfilled.type]: 'submission', [submitProjectForReview.rejected.type]: 'submission',
 };
 
 export type ProjectsState = {
   items: WizardSession[];
   selected: WizardSession | null;
   activeQuestionnaire: ProjectQuestionnaireResponse | null;
+  questionnaire: ProjectQuestionnaireResponse | null;
   linkedCleaning: WizardSession | null;
   list: ReturnType<typeof idleOperation>;
   operations: ProjectOperations;
 };
 
 const initialState: ProjectsState = {
-  items: [], activeQuestionnaire: null, selected: null, linkedCleaning: null, list: idleOperation(), operations: createProjectOperations(),
+  items: [], activeQuestionnaire: null, questionnaire: null, selected: null, linkedCleaning: null, list: idleOperation(), operations: createProjectOperations(),
 };
 
 const projectsSlice = createSlice({
   name: 'projects',
   initialState,
   reducers: {
-    setSelectedProject(state, action: PayloadAction<WizardSession | null>) { state.selected = action.payload; },
+    setSelectedProject(state, action: PayloadAction<WizardSession | null>) {
+      if (state.selected?.id !== action.payload?.id || !action.payload) state.questionnaire = null;
+      state.selected = action.payload;
+    },
     setLinkedCleaning(state, action: PayloadAction<WizardSession | null>) { state.linkedCleaning = action.payload; },
     clearProjectsError(state) {
       state.list.error = null;
@@ -90,8 +96,15 @@ const projectsSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
+    builder.addCase(getProjectQuestionnaire.pending, (state) => { state.questionnaire = null; });
+    builder.addCase(getProjectQuestionnaire.fulfilled, (state, action) => {
+      if (state.selected?.id === action.meta.arg) state.questionnaire = action.payload;
+    });
     builder.addCase(getActiveProjectQuestionnaire.pending, (state) => { state.activeQuestionnaire = null; });
     builder.addCase(getActiveProjectQuestionnaire.fulfilled, (state, action) => { state.activeQuestionnaire = action.payload; });
+    builder.addCase(runProjectQualityCheck.fulfilled, (state, action) => {
+      if (state.selected?.id === action.meta.arg) state.selected.quality_checklist = action.payload;
+    });
     builder.addCase(getProjects.pending, (state) => { state.list = { status: 'pending', error: null, operation: 'list' }; });
     builder.addCase(getProjects.fulfilled, (state, action) => {
       state.items = action.payload;

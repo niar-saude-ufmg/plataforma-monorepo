@@ -88,4 +88,3 @@ export const getQuestionnaireNavigationView = (
     sourceName: source ? itemTitle(source) : undefined,
   };
 });
-

@@ -1,18 +1,23 @@
-FROM docker.io/library/node:22-alpine
+FROM docker.io/library/node:22-alpine AS build
 
 WORKDIR /workspace
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps ./apps
 COPY packages ./packages
-COPY scripts ./scripts
 
-RUN corepack enable && pnpm install --frozen-lockfile
+RUN corepack enable && pnpm install --frozen-lockfile --filter @niar/admin-api...
 RUN pnpm --filter @niar/database prisma:generate
-RUN pnpm --filter @niar/admin-api build
+RUN pnpm --filter @niar/admin-api deploy --prod --config.inject-workspace-packages=true /deploy
+RUN pnpm --filter @niar/database exec prisma generate --schema /deploy/node_modules/@niar/database/prisma/schema.prisma
 
+FROM docker.io/library/node:22-alpine AS runtime
+
+WORKDIR /app
 ENV NODE_ENV=production
+
+COPY --from=build /deploy/ ./
 
 EXPOSE 3333
 
-CMD ["pnpm", "--filter", "@niar/admin-api", "exec", "tsx", "src/server.ts"]
+CMD ["./node_modules/.bin/tsx", "src/server.ts"]

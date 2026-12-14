@@ -12,7 +12,7 @@ const definition: QuestionnaireDefinition = {
     { id: 'a', index: 'A', title: 'Projeto', description: 'Descrição cadastrada', questions: [
       { id: 'name', type: 'text', index: 'A1', title: 'Identificação', label: 'Nome do projeto', required: true, information: { severity: 'info', title: 'Orientação', content: 'Texto vindo do JSON.' } },
       { id: 'details', type: 'textarea', label: 'Detalhamento', required: false },
-      { id: 'status', type: 'radio', label: 'Situação', required: false, options: [{ id: 'new', value: 'Novo' }, { id: 'existing', value: 'Existente' }] },
+      { id: 'status', type: 'radio', label: 'Situação', required: true, options: [{ id: 'new', value: 'Novo' }, { id: 'existing', value: 'Existente' }] },
       { id: 'choices', type: 'checkbox', label: 'Características', required: false, options: [{ id: 'a', value: 'Opção A' }, { id: 'b', value: 'Opção B' }] },
       { id: 'level', type: 'select', label: 'Nível', required: false, options: [{ id: 'one', value: 'Primeiro' }, { id: 'two', value: 'Segundo' }] },
       { id: 'group', type: 'group', title: 'Entradas e saídas', fields: [
@@ -39,6 +39,7 @@ describe('QuestionnaireSection', () => {
     render(<Harness />);
     expect(screen.getByRole('heading', { name: 'A · Projeto' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Texto vindo do JSON.');
+    expect(screen.getByText('Situação *')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('textbox', { name: /Nome do projeto/ }));
     await userEvent.paste('Pesquisa');
     await userEvent.click(screen.getByRole('textbox', { name: 'Detalhamento' }));

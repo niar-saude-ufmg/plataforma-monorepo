@@ -17,7 +17,7 @@ function LongTextField({ question, id, value, onChange }: QuestionnaireFieldProp
   return <Textarea id={id} label={question.label} fullWidth value={text(value)} required={question.required} helperText={question.description} onChange={(event) => onChange(event.target.value)} />;
 }
 function RadioField({ question, id, value, onChange }: QuestionnaireFieldProps) {
-  return <RadioGroup id={id} name={id} label={question.label} aria-label={question.label} aria-required={question.required} options={options(question)} value={text(value)} onChange={(_, selected) => onChange(selected)} />;
+  return <RadioGroup id={id} name={id} label={`${question.label}${question.required ? ' *' : ''}`} aria-label={question.label} aria-required={question.required} options={options(question)} value={text(value)} onChange={(_, selected) => onChange(selected)} />;
 }
 function SelectField({ question, id, value, onChange }: QuestionnaireFieldProps) {
   return <Select id={id} label={question.label} fullWidth value={text(value)} required={question.required} helperText={question.description}

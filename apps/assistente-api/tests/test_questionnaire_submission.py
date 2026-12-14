@@ -89,9 +89,11 @@ def test_submission_writes_three_individual_files_and_no_zip(tmp_path):
     cleaning = SimpleNamespace(id=84, script_content="print('ok')", llm_model_used="", current_step="validation", updated_at=None)
     request = MagicMock(spec=Request)
     request.client = None
-    with patch.object(projects, "_get_project_doc_session", new=AsyncMock(return_value=session)), patch.object(projects, "assert_submission_allowed", new=AsyncMock(return_value=(None, None, None))), patch.object(projects, "_get_linked_cleaning_session", new=AsyncMock(return_value=cleaning)), patch.object(projects, "get_exports_dir", return_value=str(tmp_path)), patch.object(projects, "materialize_project", new_callable=AsyncMock) as persist, patch.object(projects, "log_audit", new_callable=AsyncMock):
+    with patch.object(projects, "_get_project_doc_session", new=AsyncMock(return_value=session)), patch.object(projects, "assert_submission_allowed", new=AsyncMock(return_value=(None, None, None))), patch.object(projects, "_get_linked_cleaning_session", new=AsyncMock(return_value=cleaning)), patch.object(projects, "get_exports_dir", return_value=str(tmp_path)), patch.object(projects, "materialize_project", new_callable=AsyncMock, return_value=SimpleNamespace(id=9)) as persist, patch.object(projects, "log_audit", new_callable=AsyncMock):
         response = asyncio.run(projects.submit_for_review(42, request, SimpleNamespace(id=7, email="pesquisador@example.org"), db))
-    assert response.status_code == 200
+    assert response.submitted is True
+    assert response.project_id == 9
+    assert response.version_number == 1
     files = list(tmp_path.iterdir())
     assert len(files) == 3
     assert not list(tmp_path.glob("*.zip"))

@@ -238,6 +238,12 @@ class ProjectSubmissionOut(BaseModel):
     revision_request: Optional[ProjectRevisionRequestOut] = None
 
 
+class ProjectSubmissionAcknowledgement(BaseModel):
+    submitted: bool = True
+    project_id: int
+    version_number: int
+
+
 class WizardSessionOut(BaseModel):
     submission: Optional[ProjectSubmissionOut] = None
     id: int

@@ -1,0 +1,51 @@
+@use '@niar/ui/typography.scss' as typography;
+
+.project-review {
+  display: grid;
+  gap: var(--niar-spacing-xl);
+
+  &__content {
+    display: grid;
+    gap: var(--niar-spacing-md);
+    min-width: 0;
+  }
+
+  &__title {
+    @include typography.typography-title;
+    margin: 0;
+    color: var(--niar-colors-brand-deep);
+  }
+
+  &__text {
+    @include typography.typography-body;
+    margin: 0;
+  }
+
+  &__hint {
+    @include typography.typography-caption;
+    margin: 0;
+    color: var(--niar-colors-neutral-charcoal);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--niar-spacing-md);
+  }
+
+  &__pending {
+    margin-block-start: var(--niar-spacing-sm);
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    ul {
+      display: grid;
+      gap: var(--niar-spacing-xs);
+      margin-block: var(--niar-spacing-sm) 0;
+      padding-inline-start: var(--niar-spacing-lg);
+    }
+  }
+}

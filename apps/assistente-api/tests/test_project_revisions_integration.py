@@ -165,7 +165,8 @@ def test_storage_failure_does_not_register_submission_and_can_be_retried(tmp_pat
                 unavailable.mkdir()
                 async with sessions() as db:
                     response = await projects.submit_for_review(wizard_id, request, user, db)
-                    assert response.status_code == 200
+                    assert response.submitted is True
+                    assert response.version_number == 1
                 assert len(list(unavailable.iterdir())) == 2
                 assert not fallback.exists()
         finally:
