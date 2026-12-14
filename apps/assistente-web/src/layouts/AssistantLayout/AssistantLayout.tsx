@@ -14,10 +14,9 @@ const tabs = [
 ];
 
 export function AssistantLayout() {
-  const { user, loading, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  if (loading) return <p role="status">Carregando...</p>;
   if (!user) return <Navigate to={APP_ROUTES.login} replace />;
   if (user.role !== 'researcher') return <Navigate to={APP_ROUTES.admin} replace />;
   const activeItem = tabs.slice(1).find(({ value }) => pathname === value || pathname.startsWith(`${value}/`))?.value ?? tabs[0].value;

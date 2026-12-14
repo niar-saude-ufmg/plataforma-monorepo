@@ -34,12 +34,12 @@ function submission(status = 'under_review', revision = false): ProjectSubmissio
   return { project_id: 10, project_version_id: 20, source_wizard_session_id: 2,
     version_number: 2, status, snapshot: {}, revision_request: revision ? { evaluation_id: 30, justification: 'Rever método', requested_at: null } : null };
 }
-function Location() { return <output aria-label="Destino">{useLocation().pathname}</output>; }
+function Location() { return <div aria-label="Destino">{useLocation().pathname}</div>; }
 function setup(path = '/assistente') {
   const store = configureStore({ reducer: rootReducer });
-  return render(<Provider store={store}><MemoryRouter initialEntries={[path]}><Routes>
+  return render(<Provider store={store}><MemoryRouter initialEntries={[path]}><Location /><Routes>
     <Route path="/assistente/*" element={<AssistantRoutes />} />
-    <Route path="*" element={<Location />} />
+    <Route path="*" element={null} />
   </Routes></MemoryRouter></Provider>);
 }
 beforeEach(() => { auth.user = { id: 1, role: 'researcher', full_name: 'Pesquisador' }; auth.loading = false; auth.logout.mockReset(); });
