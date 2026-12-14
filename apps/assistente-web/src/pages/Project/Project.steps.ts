@@ -161,7 +161,7 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
   validation: {
     title: 'Resultados da validação', description: 'Confira a sintaxe, a segurança e o lint do script antes de enviar o projeto para avaliação.',
     stale: 'O código foi alterado desde a última validação. Valide novamente para atualizar o resultado.', validating: 'Validando script...',
-    valid: 'Script validado', invalid: 'A validação encontrou pontos para revisar.', empty: 'Script ainda não validado para o texto atual.', validate: 'Validar script', criteriaTitle: 'Critérios técnicos',
+    valid: 'Script validado', invalid: 'A validação encontrou pontos para revisar.', empty: 'Script ainda não validado para o texto atual.', validate: 'Validar script', validateAgain: 'Executar validação novamente', criteriaTitle: 'Critérios técnicos',
     criteria: {
       syntax: { title: 'Sintaxe', passed: 'O script tem sintaxe Python válida.', failed: 'Revise a sintaxe Python.' },
       safety: { title: 'Segurança', passed: 'Nenhuma operação proibida foi identificada no script.', failed: 'Foi identificada uma operação não permitida.' },
@@ -171,7 +171,7 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
     submissionRequirements: 'Para enviar, valide o script. Ele não pode criar ou alterar a estrutura do banco de dados, por exemplo com CREATE TABLE.',
   },
   submission: {
-    title: 'Submeter para avaliação', sentTitle: 'Projeto enviado para avaliação',
+    title: 'Submeter para avaliação', revisionTitle: 'Revisar projeto', revisionDescription: 'A comissão solicitou alterações. Confira os status dos arquivos e ajuste as pendências antes de enviar uma nova versão.', sentTitle: 'Projeto enviado para avaliação',
     description: 'Confira os documentos e o script que comporão a entrega ao comitê gestor.',
     sentDescription: 'O projeto e os documentos foram enviados ao fluxo de avaliação.', untitled: 'Projeto sem título',
     documents: { project: 'Projeto de pesquisa', questionnaire: 'Formulário FIAR', engineering: 'Engenharia de dados' },
@@ -181,9 +181,11 @@ export const DATA_ENGINEERING_TEXTS: DataEngineeringTexts = {
     sending: 'Enviando projeto', error: 'Não foi possível concluir o envio. Seu rascunho foi preservado.', sent: 'Projeto enviado para avaliação. Acompanhe em Meus projetos na Plataforma.',
     sendingDescription: (includeForm) => `Enviando projeto${includeForm ? ', formulário FIAR' : ''} e script para avaliação.`,
     idle: 'Após enviar, acompanhe a avaliação em Meus projetos na Plataforma.',
-    validateScript: 'Ver detalhes', reviewDetails: 'Ver detalhes',
-    projectPending: 'Há pendências no projeto. Acesse a revisão para conferir.',
-    questionnairePending: 'Há pendências no formulário FIAR. Acesse a revisão para conferir.',
+    reviewDetails: 'Ver detalhes',
+    projectPending: 'Há campos obrigatórios pendentes no projeto. Acesse a revisão para conferir.',
+    projectOptionalPending: 'Há campos opcionais não preenchidos no projeto.',
+    questionnairePending: 'Há campos obrigatórios pendentes no formulário FIAR. Acesse a revisão para conferir.',
+    questionnaireOptionalPending: 'Há campos opcionais não preenchidos no formulário FIAR.',
     scriptPending: 'O script ainda não foi validado. Revise o script antes de enviar.',
     projectComplete: 'Tudo certo com o projeto.',
     questionnaireComplete: 'Tudo certo com o formulário FIAR.',
@@ -502,7 +504,9 @@ export function useProjectSteps({ questionnaire, questionnairePreview, ...option
     project,
     ...options.dataEngineering,
     submissionReview: {
+      revisionRequested: options.dataEngineering.session?.submission?.revision_request != null,
       projectPending: Boolean(review.props.projectProgress?.pending.length),
+      projectRequiredPending: Boolean(review.props.projectProgress?.pending.some(({ required }) => required)),
       questionnairePending: includeQuestionnaire && (!review.props.progress || review.props.progress.pending.length > 0),
       questionnaireRequiredPending: Boolean(review.props.progress?.pending.some(({ required }) => required)),
       onReviewDetails: () => { void project.goToStep('review'); },

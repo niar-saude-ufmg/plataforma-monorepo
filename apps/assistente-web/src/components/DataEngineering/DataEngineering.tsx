@@ -43,7 +43,9 @@ export function DataEngineering({ props, navigation, includeForm = false, projec
             includeForm={includeForm}
             projectTitle={projectTitle}
             validated={currentValidation?.valid === true}
+            revisionRequested={submissionReview.revisionRequested}
             projectPending={submissionReview.projectPending}
+            projectRequiredPending={submissionReview.projectRequiredPending}
             questionnairePending={submissionReview.questionnairePending}
             questionnaireRequiredPending={submissionReview.questionnaireRequiredPending}
             status={submission}

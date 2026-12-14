@@ -53,7 +53,9 @@ export type ProjectDataEngineeringOptions = {
   onRestoreVersion: (versionId: number) => Promise<WizardSession>;
   onSubmit: () => Promise<void>;
   submissionReview: {
+    revisionRequested: boolean;
     projectPending: boolean;
+    projectRequiredPending: boolean;
     questionnairePending: boolean;
     questionnaireRequiredPending: boolean;
     onReviewDetails: () => void;
@@ -78,11 +80,12 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
   const [dialog, setDialog] = useState<DataEngineeringDialog>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'saved' | 'restored' | 'generated' | 'replanned'; version?: number } | null>(null);
-  const [submission, setSubmission] = useState<SubmissionStatus>(() => project.session?.submission ? 'sent' : 'idle');
+  const hasPendingRevision = project.session?.submission?.revision_request != null;
+  const [submission, setSubmission] = useState<SubmissionStatus>(() => project.session?.submission && !hasPendingRevision ? 'sent' : 'idle');
 
   useEffect(() => {
-    setSubmission(project.session?.submission ? 'sent' : 'idle');
-  }, [project.session?.id, project.session?.submission?.project_version_id]);
+    setSubmission(project.session?.submission && !hasPendingRevision ? 'sent' : 'idle');
+  }, [project.session?.id, project.session?.submission?.project_version_id, hasPendingRevision]);
 
   useEffect(() => {
     const persistedStep = getPersistedStepIndex(
@@ -390,7 +393,7 @@ export function useProjectDataEngineering({ project, ...options }: ProjectDataEn
     onRetryCatalog: options.onLoadDatasets,
     onGenerate: () => setDialog('generate'),
     onReplan: () => setDialog('replan'),
-    onReviewScript: () => navigation.goToStep(3),
+    onReviewScript: () => navigation.goToStep(4),
     submissionReview: options.submissionReview,
     onCloseDialog: () => { if (!busy) setDialog(null); },
     onCloseNotice: () => setNotice(null),

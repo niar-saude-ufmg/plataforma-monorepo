@@ -20,7 +20,7 @@ const dataEngineeringOptions = (session: ReturnType<typeof projectSession>): Pro
   onValidateScript: vi.fn().mockResolvedValue(session), onLoadVersions: vi.fn(),
   onSaveVersion: vi.fn(), onStartNewVersion: vi.fn().mockResolvedValue(session),
   onRestoreVersion: vi.fn().mockResolvedValue(session), onSubmit: vi.fn().mockResolvedValue(undefined),
-  submissionReview: { projectPending: false, questionnairePending: false, questionnaireRequiredPending: false, onReviewDetails: vi.fn() },
+  submissionReview: { revisionRequested: false, projectPending: false, projectRequiredPending: false, questionnairePending: false, questionnaireRequiredPending: false, onReviewDetails: vi.fn() },
 });
 
 describe('useProject', () => {

@@ -1,15 +1,15 @@
 import { Alert, Button, Icon } from '@niar/ui';
 import type { ProjectSubmissionProps } from './DataEngineering.types';
 export type { SubmissionStatus } from './ProjectSubmission.types';
-export function ProjectSubmission({ includeForm, projectTitle, validated, projectPending, questionnairePending, questionnaireRequiredPending, status, onReviewDetails, onReviewScript, texts }: ProjectSubmissionProps) {
+export function ProjectSubmission({ includeForm, projectTitle, validated, revisionRequested, projectPending, projectRequiredPending, questionnairePending, questionnaireRequiredPending, status, onReviewDetails, onReviewScript, texts }: ProjectSubmissionProps) {
   const sent = status === 'sent';
   const documents = [
     {
       title: texts.documents.project,
       description: texts.projectDocument,
       pending: projectPending,
-      pendingSeverity: 'warning' as const,
-      pendingText: texts.projectPending,
+      pendingSeverity: projectRequiredPending ? 'warning' as const : 'info' as const,
+      pendingText: projectRequiredPending ? texts.projectPending : texts.projectOptionalPending,
       completeText: texts.projectComplete,
       actionLabel: texts.reviewDetails,
       onReview: onReviewDetails,
@@ -19,7 +19,7 @@ export function ProjectSubmission({ includeForm, projectTitle, validated, projec
       description: texts.questionnaireDocument,
       pending: questionnairePending,
       pendingSeverity: questionnaireRequiredPending ? 'warning' as const : 'info' as const,
-      pendingText: texts.questionnairePending,
+      pendingText: questionnaireRequiredPending ? texts.questionnairePending : texts.questionnaireOptionalPending,
       completeText: texts.questionnaireComplete,
       actionLabel: texts.reviewDetails,
       onReview: onReviewDetails,
@@ -31,13 +31,13 @@ export function ProjectSubmission({ includeForm, projectTitle, validated, projec
       pendingSeverity: 'warning' as const,
       pendingText: texts.scriptPending,
       completeText: texts.scriptComplete,
-      actionLabel: texts.validateScript,
+      actionLabel: texts.reviewDetails,
       onReview: onReviewScript,
     },
   ];
   return <div className="data-engineering__stack" aria-busy={status === 'sending'}>
-    <h2>{sent ? texts.sentTitle : texts.title}</h2>
-    <p>{sent ? texts.sentDescription : texts.description}</p>
+    <h2>{sent ? texts.sentTitle : revisionRequested ? texts.revisionTitle : texts.title}</h2>
+    <p>{sent ? texts.sentDescription : revisionRequested ? texts.revisionDescription : texts.description}</p>
     <p className="data-engineering__subtitle">{projectTitle || texts.untitled}</p>
     <ul className="data-engineering__documents">
       {documents.map((document) => <li key={document.title}>
@@ -45,11 +45,11 @@ export function ProjectSubmission({ includeForm, projectTitle, validated, projec
         <div className="data-engineering__document-content">
           <h3>{document.title}</h3>
           <p>{document.description}</p>
-          {!sent && <Alert
+          <Alert
             className="data-engineering__document-status"
             severity={document.pending ? document.pendingSeverity ?? 'warning' : 'success'}
             action={document.pending && document.onReview ? <Button variant="text" onClick={document.onReview}>{document.actionLabel}</Button> : undefined}
-          >{document.pending ? document.pendingText : document.completeText}</Alert>}
+          >{document.pending ? document.pendingText : document.completeText}</Alert>
         </div>
       </li>)}
     </ul>

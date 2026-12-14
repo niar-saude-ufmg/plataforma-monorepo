@@ -16,6 +16,6 @@ export function ScriptValidation({ result, stale, busy, onValidate, texts }: Scr
       ]} />
       {result.issues.length > 0 ? <ul>{result.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : <p>{texts.noIssues}</p>}
     </> : <p role="status">{texts.empty}</p>}
-    {(!result || stale || !result.valid) && <div><Button variant="outlined" disabled={busy} onClick={onValidate}>{texts.validate}</Button></div>}
+    <div><Button variant="outlined" disabled={busy} onClick={onValidate}>{result && !stale ? texts.validateAgain : texts.validate}</Button></div>
   </div>;
 }
