@@ -344,14 +344,14 @@ it('permite validar novamente na etapa de validação e reenvia projetos com rev
       return latestDraft;
     },
   });
-  expect(screen.getByRole('button', { name: 'Validar novamente' })).toBeInTheDocument();
-  await draftUser.click(screen.getByRole('button', { name: 'Validar novamente' }));
+  expect(screen.getByRole('button', { name: 'Validar script' })).toBeInTheDocument();
+  await draftUser.click(screen.getByRole('button', { name: 'Validar script' }));
   await waitFor(() => expect(revalidateDraft).toHaveBeenCalledWith(exampleScript));
-  expect(screen.getByRole('button', { name: 'Validar novamente' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Validar script' })).toBeEnabled();
   cleanup();
 
   const revisionSession = projectSession({
-    current_step: 'export',
+    current_step: 'export', dataset_id: 1,
     script_content: exampleScript,
     submission: {
       project_id: 12,
@@ -385,15 +385,15 @@ it('permite validar novamente na etapa de validação e reenvia projetos com rev
     },
   });
 
-  expect(screen.getByText('Há pendências no projeto. Acesse a revisão para conferir.')).toBeInTheDocument();
-  expect(screen.getByText('Há pendências no formulário FIAR. Acesse a revisão para conferir.')).toBeInTheDocument();
+  expect(screen.getByText('Há campos obrigatórios pendentes no projeto. Acesse a revisão para conferir.')).toBeInTheDocument();
+  expect(screen.getByText('Há campos obrigatórios pendentes no formulário FIAR. Acesse a revisão para conferir.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Enviar para avaliação' })).toBeInTheDocument();
 
   await go(user, 'Validação');
   expect(screen.getByRole('button', { name: 'Validar script' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Validar script' }));
   await waitFor(() => expect(validateScript).toHaveBeenCalledWith(exampleScript));
-  expect(screen.getByRole('button', { name: 'Validar novamente' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Validar script' })).toBeEnabled();
   await go(user, 'Submissão');
   expect(screen.getByRole('button', { name: 'Enviar para avaliação' })).toBeInTheDocument();
 });

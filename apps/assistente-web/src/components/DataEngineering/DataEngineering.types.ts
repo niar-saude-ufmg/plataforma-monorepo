@@ -86,7 +86,6 @@ export type DataEngineeringTexts = {
     invalid: string;
     empty: string;
     validate: string;
-    validateAgain: string;
     criteriaTitle: string;
     criteria: {
       syntax: { title: string; passed: string; failed: string };
