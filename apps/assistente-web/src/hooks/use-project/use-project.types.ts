@@ -38,6 +38,7 @@ export type ProjectContext = {
   activeStep: number;
   currentStep: { key: ProjectStep; label: string };
   goToStep: (step: ProjectStep) => Promise<void>;
+  furthestStep: number;
   goBack: () => void;
   goNext: () => void;
   goToPreviousStep: () => void;

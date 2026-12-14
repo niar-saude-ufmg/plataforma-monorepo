@@ -1,4 +1,6 @@
 import os
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -58,3 +60,49 @@ def test_gateway_adapts_the_assistant_key_to_sdk_names(monkeypatch):
     LLMGateway()._apply_api_keys()
     assert os.environ["GEMINI_API_KEY"] == "assistant-test-key"
     assert os.environ["GOOGLE_API_KEY"] == "assistant-test-key"
+
+
+@pytest.mark.asyncio
+async def test_complete_json_preserves_structured_output(monkeypatch):
+    monkeypatch.setenv("ASSISTANT_GOOGLE_API_KEY", "assistant-test-key")
+    content = '{"items":[{"item":"Objetivos claros","passed":true,"note":""}]}'
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(
+            finish_reason="stop",
+            message=SimpleNamespace(content=content),
+        )],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=12),
+    )
+    completion = AsyncMock(return_value=response)
+    monkeypatch.setattr("app.services.llm.gateway.acompletion", completion)
+
+    result, raw, _, _ = await LLMGateway().complete_json(
+        [{"role": "user", "content": "avalie"}],
+    )
+
+    assert raw == content
+    assert result == {"items": [{"item": "Objetivos claros", "passed": True, "note": ""}]}
+    assert completion.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_complete_json_preserves_structured_output(monkeypatch):
+    monkeypatch.setenv("ASSISTANT_GOOGLE_API_KEY", "assistant-test-key")
+    content = '{"items":[{"item":"Objetivos claros","passed":true,"note":""}]}'
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(
+            finish_reason="stop",
+            message=SimpleNamespace(content=content),
+        )],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=12),
+    )
+    completion = AsyncMock(return_value=response)
+    monkeypatch.setattr("app.services.llm.gateway.acompletion", completion)
+
+    result, raw, _, _ = await LLMGateway().complete_json(
+        [{"role": "user", "content": "avalie"}],
+    )
+
+    assert raw == content
+    assert result == {"items": [{"item": "Objetivos claros", "passed": True, "note": ""}]}
+    assert completion.await_count == 1

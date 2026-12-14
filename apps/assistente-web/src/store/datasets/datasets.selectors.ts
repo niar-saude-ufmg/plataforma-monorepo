@@ -1,7 +1,10 @@
 import type { RootState } from '..';
+import type { DatasetSchema } from '../../types/assistant.types';
 export const selectDatasets = (state: RootState) => state.datasets.catalog;
 export const selectAdminDatasets = (state: RootState) => state.datasets.adminItems;
-export const selectDatasetSchema = (state: RootState) => state.datasets.schema;
+export const selectDatasetSchema = (state: RootState) => state.datasets.schema as DatasetSchema | null;
 export const selectDatasetTables = (state: RootState) => state.datasets.tables;
 export const selectDatasetsLoad = (state: RootState) => state.datasets.load;
+export const selectDatasetsCatalogLoad = (state: RootState) => state.datasets.catalogLoad;
+export const selectDatasetSchemaLoad = (state: RootState) => state.datasets.schemaLoad;
 export const selectDatasetsMutation = (state: RootState) => state.datasets.mutation;

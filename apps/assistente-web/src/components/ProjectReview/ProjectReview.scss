@@ -32,4 +32,20 @@
     flex-wrap: wrap;
     gap: var(--niar-spacing-md);
   }
+
+  &__pending {
+    margin-block-start: var(--niar-spacing-sm);
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    ul {
+      display: grid;
+      gap: var(--niar-spacing-xs);
+      margin-block: var(--niar-spacing-sm) 0;
+      padding-inline-start: var(--niar-spacing-lg);
+    }
+  }
 }

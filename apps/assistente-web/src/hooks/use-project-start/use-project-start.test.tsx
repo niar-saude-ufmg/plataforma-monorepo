@@ -1,44 +1,66 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createProjectContext } from '../../tests/fixtures/project-context.fixture';
 import { useProjectStart } from './use-project-start';
 
-afterEach(() => vi.useRealTimers());
 describe('useProjectStart', () => {
-  it.each(['blank', 'text', 'docx'] as const)('avança pela base sem exigir conteúdo em %s', (source) => {
+  it('exige título e conteúdo da origem selecionada antes de criar ou importar', async () => {
+    const onImport = vi.fn();
     const goToStep = vi.fn();
-    const { result } = renderHook(() => useProjectStart({ project: createProjectContext({ goToStep }) }));
-    act(() => result.current.props.onSourceChange(source));
-    act(() => result.current.navigation.onNext());
-    expect(goToStep).toHaveBeenCalledWith('questionnaire');
+    const { result } = renderHook(() => useProjectStart({
+      project: createProjectContext({ title: '', goToStep }), onImport,
+    }));
+    await act(async () => result.current.navigation.onNext());
+    expect(result.current.props.errors.title).toBe('Informe o título do projeto.');
+    expect(goToStep).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
   });
-  it('preserva texto e arquivo ao alternar as origens e valida o formato no hook', () => {
-    const { result } = renderHook(() => useProjectStart({ project: createProjectContext() }));
-    const file = new File(['conteúdo'], 'projeto.docx');
-    act(() => {
-      result.current.props.onTextChange('Resumo do projeto');
-      result.current.props.onFileChange(file);
-      result.current.props.onSourceChange('text');
-    });
-    act(() => result.current.props.onSourceChange('docx'));
+
+  it('importa texto e avança automaticamente; preserva o conteúdo se a API falhar', async () => {
+    const onImport = vi.fn().mockRejectedValueOnce(new Error('Falha na importação')).mockResolvedValueOnce(undefined);
+    const goToStep = vi.fn();
+    const { result } = renderHook(() => useProjectStart({
+      project: createProjectContext({ title: 'Pesquisa', goToStep }), onImport,
+    }));
+    act(() => result.current.props.onSourceChange('text'));
+    await act(async () => result.current.navigation.onNext());
+    expect(result.current.props.errors.text).toBe('Informe o texto do projeto.');
+    act(() => result.current.props.onTextChange('Resumo do projeto'));
+    await act(async () => result.current.navigation.onNext());
+    expect(goToStep).not.toHaveBeenCalled();
     expect(result.current.props.text).toBe('Resumo do projeto');
+    await act(async () => result.current.navigation.onNext());
+    expect(onImport).toHaveBeenCalledWith('text', 'Resumo do projeto');
+    expect(goToStep).toHaveBeenCalledWith('questionnaire');
+    expect(result.current.props.importing).toBe(false);
+  });
+
+  it('mantém o arquivo ao alternar origens e rejeita arquivos fora do formato', () => {
+    const { result } = renderHook(() => useProjectStart({
+      project: createProjectContext({ title: 'Pesquisa' }), onImport: vi.fn(),
+    }));
+    const file = new File(['conteúdo'], 'projeto.docx');
+    act(() => { result.current.props.onFileChange(file); result.current.props.onSourceChange('text'); });
+    act(() => result.current.props.onSourceChange('docx'));
     expect(result.current.props.file).toBe(file);
     act(() => result.current.props.onFileChange(new File(['x'], 'projeto.pdf')));
-    expect(result.current.error).toBe('invalidFile');
+    expect(result.current.props.errors.file).toBe('Selecione um arquivo no formato .docx.');
     expect(result.current.props.file).toBeNull();
   });
-  it('cancela a simulação ao sair da etapa e evita navegação tardia', async () => {
-    vi.useFakeTimers();
+
+  it('importa DOCX antes de avançar e permite corrigir a ausência do arquivo', async () => {
+    const onImport = vi.fn().mockResolvedValue(undefined);
     const goToStep = vi.fn();
-    const { result, rerender } = renderHook(({ activeStep }) => useProjectStart({
-      project: createProjectContext({ activeStep, goToStep }),
-    }), { initialProps: { activeStep: 0 } });
-    act(() => { result.current.props.onSourceChange('text'); result.current.props.onTextChange('Resumo'); });
-    act(() => result.current.navigation.onNext());
-    expect(result.current.props.importing).toBe(true);
-    rerender({ activeStep: 2 });
-    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-    expect(goToStep).not.toHaveBeenCalled();
-    expect(result.current.props.importing).toBe(false);
+    const { result } = renderHook(() => useProjectStart({
+      project: createProjectContext({ title: 'Pesquisa', goToStep }), onImport,
+    }));
+    act(() => result.current.props.onSourceChange('docx'));
+    await act(async () => result.current.navigation.onNext());
+    expect(result.current.props.errors.file).toBe('Selecione um arquivo .docx.');
+    const file = new File(['conteúdo'], 'projeto.docx');
+    act(() => result.current.props.onFileChange(file));
+    await act(async () => result.current.navigation.onNext());
+    expect(onImport).toHaveBeenCalledWith('docx', file);
+    expect(goToStep).toHaveBeenCalledWith('questionnaire');
   });
 });

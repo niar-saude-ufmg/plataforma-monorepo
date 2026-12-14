@@ -1,15 +1,17 @@
 import {
+  getSchemaRequest,
+  listDatasetsRequest,
+} from '../../services/datasets/datasets.service';
+import {
   createColumnRequest,
   createDatasetRequest,
   createTableRequest,
   deleteColumnRequest,
   deleteDatasetRequest,
-  getSchemaRequest,
   listAdminDatasetsRequest,
-  listDatasetsRequest,
   listTablesRequest,
   updateDatasetRequest,
-} from '../../services/datasets/datasets.service';
+} from '../../services/deprecated/datasets.service';
 import { createApiThunk } from '../utils/create-api-thunk';
 
 export const getDatasets = createApiThunk('datasets/catalog', listDatasetsRequest, 'Falha ao carregar catálogo');

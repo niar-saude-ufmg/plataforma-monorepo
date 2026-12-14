@@ -4,7 +4,7 @@ import type {
   ProjectWritingProps,
 } from './ProjectWriting.types';
 import { SectionEditor } from './SectionEditor';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { SectionDraftDialog } from '../SectionDraftDialog';
 import './ProjectWriting.scss';
 
@@ -19,14 +19,22 @@ export function ProjectWriting(props: ProjectWritingProps) {
   const activeIndex = foundIndex >= 0 ? foundIndex : 0;
   const activeSection = props.preview.sections[activeIndex];
 
-  const { draftPreview, generating, generationErrors } = props;
+  const { draftPreview, generating } = props;
+  const activeSectionKey = activeSection?.key ?? '';
+  const activeSectionLabel = activeSection?.label ?? '';
+  const sectionHistory = props.chats.sections[activeSectionKey];
+  const sectionMessages = useMemo(() => [
+    { id: `section-welcome-${activeSectionKey}`, role: 'assistant', content: texts.sectionChatWelcome(activeSectionLabel) },
+    ...(sectionHistory ?? []),
+  ], [activeSectionKey, activeSectionLabel, sectionHistory, texts.sectionChatWelcome]);
+  const generalMessages = useMemo(() => [
+    { id: 'general-welcome', role: 'assistant', content: texts.generalChatWelcome },
+    ...props.chats.general,
+  ], [props.chats.general, texts.generalChatWelcome]);
 
   if (!activeSection) {
     return <Alert severity="info">{texts.empty}</Alert>;
   }
-
-  const sectionMessages = props.chats.sections[activeSection.key] ?? [];
-  const generalMessages = props.chats.general ?? [];
 
   return <div className="project-writing">
     <p>{texts.introduction}</p>
@@ -77,26 +85,19 @@ export function ProjectWriting(props: ProjectWritingProps) {
           key={`intake:${activeSection.key}`}
           messages={sectionMessages}
           variant='fixed'
-          onMessagesChange={(messages) =>
-            props.onSectionMessagesChange(activeSection.key, messages)
-          }
           onSend={(content) => props.onSendSectionMessage(activeSection.key, content)}
+          disabled={props.assistantPending}
         />
         <div className="project-writing__generate-button">
         <Button
           color="primary"
           variant="outlined"
-          disabled={generating[activeSection.key] === true}
+          disabled={generating[activeSection.key] === true || props.assistantPending}
           onClick={() => void props.onGenerateSectionDraft(activeSection.key, activeSection.label)}
         >
           {generating[activeSection.key] ? texts.generating : texts.generate}
         </Button>
         </div>
-        {generationErrors[activeSection.key] && (
-          <Alert severity="error">
-            {generationErrors[activeSection.key]}
-          </Alert>
-        )}
         <p>{texts.suggestionHint}</p>
       </AssistantStepLayout.Aside>
     </AssistantStepLayout>
@@ -106,19 +107,22 @@ export function ProjectWriting(props: ProjectWritingProps) {
       subtitle={texts.generalChatSubtitle}
       messages={generalMessages}
       variant="floating"
-      onMessagesChange={props.onGeneralMessagesChange}
       onSend={props.onSendGeneralMessage}
       position="left"
       draggable
       open={props.generalChatOpen}
       onMinimize={props.onMinimizeGeneralChat}
       onRestore={props.onRestoreGeneralChat}
+      disabled={props.assistantPending}
     />
     <SectionDraftDialog
       key={draftPreview?.sectionKey ?? 'empty'}
       open={draftPreview !== null}
       sectionLabel={draftPreview?.sectionLabel ?? ''}
       initialContent={draftPreview?.content ?? ''}
+      feedback={draftPreview?.missing.length
+        ? texts.draftMissing(draftPreview.missing)
+        : draftPreview?.complete === false ? texts.draftIncomplete : undefined}
       onCancel={props.onDismissDraftPreview}
       onApply={(content) => {
         if (!draftPreview) return;

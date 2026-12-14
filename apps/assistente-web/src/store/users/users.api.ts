@@ -1,4 +1,4 @@
-import { createUserRequest, listUsersRequest } from '../../services/admin/admin.service';
+import { createUserRequest, listUsersRequest } from '../../services/deprecated/admin.service';
 import { createApiThunk } from '../utils/create-api-thunk';
 
 export const getUsers = createApiThunk('users/list', listUsersRequest, 'Falha ao carregar usuários');

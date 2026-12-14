@@ -1,3 +1,7 @@
+/**
+ * @deprecated Requests used by the legacy assistant admin page.
+ * Keep as migration reference until their replacements in the Admin API are validated.
+ */
 import type { AdminUser, AuditEntry, Setting } from '../../types/assistant.types';
 import { request } from '../http';
 

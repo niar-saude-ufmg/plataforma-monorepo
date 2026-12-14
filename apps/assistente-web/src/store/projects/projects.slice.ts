@@ -39,7 +39,7 @@ const operationThunks = [
 ] as const;
 
 export const PROJECT_OPERATION_KEYS = [
-  'create', 'load', 'save', 'import', 'chat', 'extract', 'quality', 'cleaning', 'download', 'questionnaire',
+  'create', 'load', 'save', 'import', 'chat', 'extract', 'quality', 'cleaning', 'download', 'submission', 'questionnaire',
 ] as const;
 export type ProjectOperationKey = (typeof PROJECT_OPERATION_KEYS)[number];
 export type ProjectOperations = Record<ProjectOperationKey, OperationState>;
@@ -64,7 +64,7 @@ const operationByActionType: Record<string, ProjectOperationKey> = {
   [getProjectCleaning.pending.type]: 'cleaning', [getProjectCleaning.fulfilled.type]: 'cleaning', [getProjectCleaning.rejected.type]: 'cleaning',
   [createProjectCleaning.pending.type]: 'cleaning', [createProjectCleaning.fulfilled.type]: 'cleaning', [createProjectCleaning.rejected.type]: 'cleaning',
   [exportProject.pending.type]: 'download', [exportProject.fulfilled.type]: 'download', [exportProject.rejected.type]: 'download',
-  [submitProjectForReview.pending.type]: 'download', [submitProjectForReview.fulfilled.type]: 'download', [submitProjectForReview.rejected.type]: 'download',
+  [submitProjectForReview.pending.type]: 'submission', [submitProjectForReview.fulfilled.type]: 'submission', [submitProjectForReview.rejected.type]: 'submission',
 };
 
 export type ProjectsState = {
@@ -102,6 +102,9 @@ const projectsSlice = createSlice({
     });
     builder.addCase(getActiveProjectQuestionnaire.pending, (state) => { state.activeQuestionnaire = null; });
     builder.addCase(getActiveProjectQuestionnaire.fulfilled, (state, action) => { state.activeQuestionnaire = action.payload; });
+    builder.addCase(runProjectQualityCheck.fulfilled, (state, action) => {
+      if (state.selected?.id === action.meta.arg) state.selected.quality_checklist = action.payload;
+    });
     builder.addCase(getProjects.pending, (state) => { state.list = { status: 'pending', error: null, operation: 'list' }; });
     builder.addCase(getProjects.fulfilled, (state, action) => {
       state.items = action.payload;

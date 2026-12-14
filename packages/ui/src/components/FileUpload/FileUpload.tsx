@@ -4,6 +4,7 @@ import Typography from "@mui/material/Typography";
 import UploadFile from "@mui/icons-material/UploadFile";
 import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
 import IconButton from "@mui/material/IconButton";
+import FormHelperText from "@mui/material/FormHelperText";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 
@@ -13,6 +14,8 @@ export type FileUploadProps = {
   accept?: string;
   multiple?: boolean;
   disabled?: boolean;
+  error?: boolean;
+  helperText?: string;
   onChange?: (files: File[]) => void;
   onRemove?: (file: File) => void;
   "aria-label"?: string;
@@ -26,6 +29,8 @@ export function FileUpload({
   accept,
   multiple = false,
   disabled = false,
+  error = false,
+  helperText,
   onChange,
   onRemove,
   "aria-label": ariaLabel = "Área para enviar arquivos",
@@ -64,7 +69,7 @@ export function FileUpload({
         <Box
           sx={{
             border: "1px dashed",
-            borderColor: isDragging ? "primary.main" : "divider",
+            borderColor: error ? "error.main" : isDragging ? "primary.main" : "divider",
             borderRadius: 2,
             p: 3,
             textAlign: "center",
@@ -97,9 +102,15 @@ export function FileUpload({
             multiple={multiple}
             disabled={disabled}
             aria-label={label}
+            aria-invalid={error || undefined}
+            aria-describedby={helperText ? `${label.replace(/\s+/g, '-').toLowerCase()}-helper` : undefined}
             onChange={handleChange}
           />
         </Box>
+        {helperText && <FormHelperText
+          error={error}
+          id={`${label.replace(/\s+/g, '-').toLowerCase()}-helper`}
+        >{helperText}</FormHelperText>}
         {files.length > 0 && (
           <Box
             component="ul"

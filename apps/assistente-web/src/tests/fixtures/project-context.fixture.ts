@@ -22,6 +22,7 @@ export function createProjectContext(overrides: Partial<ProjectContext> = {}): P
     readOnly: false,
     steps,
     activeStep: 0,
+    furthestStep: 0,
     currentStep,
     goToStep: async () => undefined,
     goBack: () => undefined,

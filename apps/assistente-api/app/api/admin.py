@@ -29,7 +29,7 @@ from app.schemas import (
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
-@router.get("/settings", response_model=list[AppSettingOut])
+@router.get("/settings", response_model=list[AppSettingOut], deprecated=True)
 async def list_settings(
     _: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
@@ -38,7 +38,7 @@ async def list_settings(
     return result.scalars().all()
 
 
-@router.put("/settings/{key}", response_model=AppSettingOut)
+@router.put("/settings/{key}", response_model=AppSettingOut, deprecated=True)
 async def update_setting(
     key: str,
     body: AppSettingUpdate,
@@ -67,7 +67,7 @@ async def update_setting(
     return setting
 
 
-@router.get("/datasets", response_model=list[DatasetOut])
+@router.get("/datasets", response_model=list[DatasetOut], deprecated=True)
 async def list_datasets_admin(
     _: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
@@ -76,7 +76,7 @@ async def list_datasets_admin(
     return result.scalars().all()
 
 
-@router.post("/datasets", response_model=DatasetOut, status_code=status.HTTP_201_CREATED)
+@router.post("/datasets", response_model=DatasetOut, status_code=status.HTTP_201_CREATED, deprecated=True)
 async def create_dataset(
     body: DatasetCreate,
     request: Request,
@@ -106,7 +106,7 @@ async def create_dataset(
     return dataset
 
 
-@router.put("/datasets/{dataset_id}", response_model=DatasetOut)
+@router.put("/datasets/{dataset_id}", response_model=DatasetOut, deprecated=True)
 async def update_dataset(
     dataset_id: int,
     body: DatasetUpdate,
@@ -128,7 +128,7 @@ async def update_dataset(
     return dataset
 
 
-@router.delete("/datasets/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/datasets/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT, deprecated=True)
 async def delete_dataset(
     dataset_id: int,
     admin: User = Depends(get_current_admin),
@@ -142,7 +142,7 @@ async def delete_dataset(
     await db.commit()
 
 
-@router.get("/datasets/{dataset_id}/tables", response_model=list[CatalogTableOut])
+@router.get("/datasets/{dataset_id}/tables", response_model=list[CatalogTableOut], deprecated=True)
 async def list_tables(
     dataset_id: int,
     _: User = Depends(get_current_admin),
@@ -157,7 +157,7 @@ async def list_tables(
     return result.scalars().all()
 
 
-@router.post("/datasets/{dataset_id}/tables", response_model=CatalogTableOut, status_code=201)
+@router.post("/datasets/{dataset_id}/tables", response_model=CatalogTableOut, status_code=201, deprecated=True)
 async def create_table(
     dataset_id: int,
     body: CatalogTableCreate,
@@ -171,7 +171,7 @@ async def create_table(
     return table
 
 
-@router.post("/tables/{table_id}/columns", response_model=CatalogColumnOut, status_code=201)
+@router.post("/tables/{table_id}/columns", response_model=CatalogColumnOut, status_code=201, deprecated=True)
 async def create_column(
     table_id: int,
     body: CatalogColumnCreate,
@@ -185,7 +185,7 @@ async def create_column(
     return column
 
 
-@router.delete("/columns/{column_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/columns/{column_id}", status_code=status.HTTP_204_NO_CONTENT, deprecated=True)
 async def delete_column(
     column_id: int,
     admin: User = Depends(get_current_admin),
@@ -199,7 +199,7 @@ async def delete_column(
     await db.commit()
 
 
-@router.post("/relationships", response_model=TableRelationshipOut, status_code=201)
+@router.post("/relationships", response_model=TableRelationshipOut, status_code=201, deprecated=True)
 async def create_relationship(
     body: TableRelationshipCreate,
     admin: User = Depends(get_current_admin),
@@ -212,7 +212,7 @@ async def create_relationship(
     return rel
 
 
-@router.get("/audit", response_model=list[AuditLogOut])
+@router.get("/audit", response_model=list[AuditLogOut], deprecated=True)
 async def list_audit_logs(
     _: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
@@ -233,7 +233,7 @@ async def list_audit_logs(
     ]
 
 
-@router.get("/users", response_model=list[UserOut])
+@router.get("/users", response_model=list[UserOut], deprecated=True)
 async def list_users(
     _: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
@@ -242,7 +242,7 @@ async def list_users(
     return list(result.scalars().all())
 
 
-@router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED, deprecated=True)
 async def create_user(
     body: UserCreate,
     admin: User = Depends(get_current_admin),

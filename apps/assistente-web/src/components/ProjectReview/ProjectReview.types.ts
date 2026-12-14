@@ -9,11 +9,19 @@ export type ProjectReviewQuestionnaire = {
 export type ProjectReviewTexts = {
   questionnaireTitle: string;
   questionnaireDescription: string;
-  pending: (sections: string[]) => string;
+  pending: string;
+  pendingSummary: (total: number, required: number) => string;
   complete: string;
+  noRequiredFields: string;
+  noFields: string;
   reviewQuestionnaire: string;
   projectTitle: string;
   projectDescription: string;
+  projectPending: string;
+  projectPendingSummary: (total: number, required: number) => string;
+  projectComplete: string;
+  projectNoFields: string;
+  projectNoRequiredFields: string;
   noContent: string;
   reviewProject: string;
   run: string;
@@ -23,8 +31,10 @@ export type ProjectReviewTexts = {
   resultTitle: string;
   resultDescription: (passed: number, total: number) => string;
   statusLabels: Record<VerificationResult['status'], string>;
-  error: string;
-  errorDescription: string;
+  continueConfirmationTitle: string;
+  continueConfirmationDescription: string;
+  continueConfirmationConfirm: string;
+  continueConfirmationCancel: string;
 };
 
 export type ProjectReviewProps = {
@@ -33,8 +43,14 @@ export type ProjectReviewProps = {
   onRunChecklist: () => void;
   status: 'idle' | 'pending' | 'succeeded' | 'failed';
   results: VerificationResult[];
-  progress: { pending: string[] } | null;
+  progress: { total: number; requiredTotal: number; pending: { label: string; required: boolean }[] } | null;
+  projectProgress: { total: number; requiredTotal: number; pending: { label: string; required: boolean }[] } | null;
   hasProjectContent: boolean;
   disabled: boolean;
+  error?: string;
+  onRetry?: () => void;
+  continueConfirmationOpen: boolean;
+  onCancelContinue: () => void;
+  onConfirmContinue: () => void;
   texts: ProjectReviewTexts;
 };

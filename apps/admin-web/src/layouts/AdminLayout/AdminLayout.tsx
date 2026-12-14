@@ -35,7 +35,7 @@ export function AdminLayout() {
     >
       <PlatformLayout.Actions>
         {user.role === "researcher" && (
-          <Button variant="outlined" color="secondary" size="small" href={`${APP_ROUTES.assistant}/novo`}>
+          <Button variant="outlined" color="secondary" size="small" href={APP_ROUTES.assistant}>
             Assistente
           </Button>
         )}

@@ -7,8 +7,9 @@ describe('submitForReviewRequest', () => {
     global.fetch = vi.fn();
   });
 
-  it('retorna o arquivo .docx em caso de sucesso', async () => {
-    (global.fetch as any).mockResolvedValueOnce(new Response('docx-content', { status: 200 }));
+  it('retorna a confirmação da submissão sem baixar o documento', async () => {
+    const acknowledgement = { submitted: true, project_id: 9, version_number: 1 };
+    (global.fetch as any).mockResolvedValueOnce(Response.json(acknowledgement));
 
     const result = await submitForReviewRequest(42);
 
@@ -16,8 +17,7 @@ describe('submitForReviewRequest', () => {
       expect.stringContaining('/api/assistente/projects/42/submit-for-review'),
       expect.objectContaining({ method: 'POST' }),
     );
-    expect(result.filename).toBe('projeto_submetido_42.docx');
-    expect(await result.blob.text()).toBe('docx-content');
+    expect(result).toEqual(acknowledgement);
   });
 
   it('propaga erro HTTP com detail string', async () => {
@@ -40,11 +40,11 @@ describe('submitForReviewRequest', () => {
     });
   });
 
-  it('mantém a mensagem orientativa em erro de rede', async () => {
+  it('propaga erro de conexão', async () => {
     (global.fetch as any).mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
     await expect(submitForReviewRequest(42)).rejects.toMatchObject({
-      message: 'Não foi possível confirmar a submissão. Verifique o status do projeto antes de tentar novamente.',
+      message: 'Não foi possível conectar ao servidor.',
     });
   });
 });

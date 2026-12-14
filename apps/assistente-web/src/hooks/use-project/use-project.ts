@@ -3,6 +3,8 @@ import type { WizardSession } from '../../types/assistant.types';
 import type { ProjectNavigationOptions, ProjectStep } from './use-project.types';
 import { createProjectNavigation } from './use-project.steps';
 
+const REVISION_EVALUATION_ID_KEY = '_revision_evaluation_id';
+
 export type UseProjectArgs = {
   steps: readonly { key: ProjectStep; label: string }[];
   id?: string;
@@ -24,6 +26,7 @@ export function useProject({
   const draftProviders = useRef(new Map<ProjectStep, () => Partial<WizardSession['section_data']>>());
   const [title, setTitle] = useState(id ? session?.title ?? '' : '');
   const [activeStepKey, setActiveStepKey] = useState<ProjectStep>('start');
+  const [furthestStep, setFurthestStep] = useState(0);
   const [error, setError] = useState('');
   const readOnly = false;
   const initializedSession = useRef<number | null>(null);
@@ -33,17 +36,32 @@ export function useProject({
     // Uma sessão criada a partir desta tela já possui edição local; preservá-la.
     if (id) {
       setTitle(session.title);
-      const savedStep = steps.find(({ key }) => key === session.section_data._assistant_step);
-      if (savedStep) setActiveStepKey(savedStep.key);
+      const revisionEvaluationId = session.submission?.revision_request?.evaluation_id;
+      const hasStartedThisRevision = revisionEvaluationId != null
+        && session.section_data[REVISION_EVALUATION_ID_KEY] === revisionEvaluationId;
+      const savedStep = revisionEvaluationId != null && !hasStartedThisRevision
+        ? steps[0]
+        : steps.find(({ key }) => key === session.section_data._assistant_step);
+      const savedStepIndex = savedStep ? steps.indexOf(savedStep) : 0;
+      setActiveStepKey(savedStep?.key ?? 'start');
+      setFurthestStep(savedStepIndex);
     }
     initializedSession.current = session.id;
-  }, [session?.id, id, loading]);
+  }, [session?.id, id, loading, steps]);
 
   const activeStep = Math.max(0, steps.findIndex(({ key }) => key === activeStepKey));
   const currentStep = steps[activeStep];
+  const activateStep = (step: ProjectStep) => {
+    const stepIndex = steps.findIndex(({ key }) => key === step);
+    if (stepIndex < 0) return;
+    setActiveStepKey(step);
+    setFurthestStep((furthest) => Math.max(furthest, stepIndex));
+  };
   const saveDraft = async (next: ProjectStep, data: Partial<WizardSession['section_data']> = {}) => {
     if (readOnly) return;
     const draft = Object.assign({}, ...Array.from(draftProviders.current.values(), (getDraft) => getDraft()), data);
+    const revisionEvaluationId = session?.submission?.revision_request?.evaluation_id;
+    if (revisionEvaluationId != null) draft[REVISION_EVALUATION_ID_KEY] = revisionEvaluationId;
     await persistDraft(title, next, draft);
     setError('');
   };
@@ -62,7 +80,7 @@ export function useProject({
 
   const goToStep = (next: ProjectStep) => runAction(async () => {
     await saveDraft(next);
-    setActiveStepKey(next);
+    activateStep(next);
   });
   const saveAndExit = () => { void runAction(async () => {
     await saveDraft(currentStep.key);
@@ -83,7 +101,7 @@ export function useProject({
       readOnly, saving,
       steps,
       activeStep,
-      onActivateStep: setActiveStepKey,
+      onActivateStep: activateStep,
       onSaveDraft: saveDraft,
       onError: () => undefined,
       onNavigateToProjects,
@@ -91,10 +109,10 @@ export function useProject({
   };
 
   return {
-    createNavigation, id, session, title, setTitle, loading, saving, readOnly,
+    createNavigation, id, session, title, setTitle, loading, saving, readOnly, furthestStep,
     retry: onRetry, error: apiError || error, canRetry, steps, activeStep, currentStep,
     onSaveDraft: saveDraft,
-    onActivateStep: setActiveStepKey,
+    onActivateStep: activateStep,
     onNavigateToProjects,
     onError: (cause: unknown, fallback: string) => setError(cause instanceof Error ? cause.message : fallback),
     goToStep, goToPreviousStep, goBack, goNext, saveAndExit,

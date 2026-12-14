@@ -20,6 +20,7 @@ export function DataEngineering({ props, navigation, includeForm = false, projec
     restoreTarget, scriptStatus, dialog, busy, locked, submission,
     saveVersion, openRestore, confirm, validate,
     onRetryCatalog, onGenerate, onReplan, onReviewScript, onCloseDialog, onCloseNotice,
+    submissionReview,
   } = props;
   const { panelId, activeStep, onStepChange } = navigation;
   const step = activeStep;
@@ -28,17 +29,28 @@ export function DataEngineering({ props, navigation, includeForm = false, projec
     <AssistantStepLayout>
       <AssistantStepLayout.Navigation aria-label={texts.navigationAriaLabel}>
         <p className="data-engineering__navigation-title">{texts.navigationTitle}</p>
-        <Stepper variant="clickable" orientation="vertical" activeStep={step} steps={stepLabels.map((label) => ({ label, controls: panelId, disabled: locked }))} onStepChange={onStepChange} />
+        <Stepper variant="clickable" orientation="vertical" activeStep={step} steps={stepLabels.map((label, index) => ({ label, controls: panelId, disabled: locked || (index > 0 && !dataset) }))} onStepChange={onStepChange} />
       </AssistantStepLayout.Navigation>
       <AssistantStepLayout.Content id={panelId} role="region" aria-label={stepLabels[step]} tabIndex={-1} aria-busy={locked}>
         <Card variant="outlined" className="data-engineering__card"><div className="data-engineering__card-content">
           {step === 0 && <DatasetSelection datasets={datasets} selected={dataset} state={catalog} onRetry={onRetryCatalog} onSelect={selectDataset} texts={texts.selection} />}
-          {step === 1 && <DatasetExploration datasetName={datasetName} tables={tables} selected={attributes} onChange={setAttributes} texts={texts.exploration} />}
+          {step === 1 && <DatasetExploration datasetName={datasetName} loading={props.schemaLoading} tables={tables} selected={attributes} onChange={setAttributes} texts={texts.exploration} />}
           {step === 2 && <DataPlanning datasetName={datasetName} messages={messages} onMessagesChange={setMessages} error={chatError} onError={setChatError} onSend={sendPlanningMessage} texts={texts.planning} />}
-          {step === 3 && <ScriptEditor script={script} onChange={changeScript} status={scriptStatus} versions={versions} reference={reference} changed={changed} canRestore={restorable.length > 0}
+          {step === 3 && <ScriptEditor script={script} onChange={changeScript} onBlur={props.onSaveScript} generating={props.generatingScript} status={scriptStatus} versions={versions} reference={reference} changed={changed} canRestore={restorable.length > 0}
             onGenerate={onGenerate} onSave={saveVersion} onReplan={onReplan} onRestore={openRestore} formatVersionDate={formatVersionDate} texts={texts.script} />}
           {step === 4 && <ScriptValidation result={validation} stale={stale} busy={validating} onValidate={validate} texts={texts.validation} />}
-          {step === 5 && <ProjectSubmission includeForm={includeForm} projectTitle={projectTitle} validated={currentValidation?.valid === true} status={submission} onReview={onReviewScript} texts={texts.submission} />}
+          {step === 5 && <ProjectSubmission
+            includeForm={includeForm}
+            projectTitle={projectTitle}
+            validated={currentValidation?.valid === true}
+            projectPending={submissionReview.projectPending}
+            questionnairePending={submissionReview.questionnairePending}
+            questionnaireRequiredPending={submissionReview.questionnaireRequiredPending}
+            status={submission}
+            onReviewDetails={submissionReview.onReviewDetails}
+            onReviewScript={onReviewScript}
+            texts={texts.submission}
+          />}
         </div></Card>
       </AssistantStepLayout.Content>
       <AssistantStepLayout.Actions>
@@ -47,6 +59,7 @@ export function DataEngineering({ props, navigation, includeForm = false, projec
           <Button variant="contained" onClick={onTrack}>{texts.submission.track}</Button>
         </div> : <StepNavigation disabled={locked} onBack={navigation.onBack}
           backLabel={actionLabels.back} onNext={navigation.onNext} nextLabel={actionLabels.next}
+          nextDisabled={step === 0 && !dataset}
           onExit={step === 5 ? navigation.onExit : undefined} onSaveAndExit={step !== 5 ? navigation.onExit : undefined} />}
       </AssistantStepLayout.Actions>
     </AssistantStepLayout>
