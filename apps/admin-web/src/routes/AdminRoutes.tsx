@@ -21,6 +21,7 @@ import { Users } from "../pages/Users/Users";
 import { useAppSelector } from "../store/hooks";
 import { selectAuthSelected } from "../store/auth/auth.selectors";
 import { getRoleHomePath } from "./role-routes";
+import { ProjectTemplateView } from "../pages/ProjectTemplateView/ProjectTemplateView";
 
 function CurrentRoleRedirect() {
   const user = useAppSelector(selectAuthSelected);
@@ -114,8 +115,8 @@ export const ADMIN_ROUTES: RouteObject[] = [
           {
             path: "templates-projeto",
             children: [
-              { index: true, element: <ProjectTemplates /> },
-              { path: "visualizar/:id", element: null },
+              { index: true, element: < ProjectTemplates /> },
+              { path: "visualizar/:id", element: < ProjectTemplateView /> },
               { path: "novo", element: null },
               { path: "editar/:id", element: null },
             ],
