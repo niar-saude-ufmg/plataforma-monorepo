@@ -14,6 +14,7 @@ import { RoleHome } from "../pages/RoleHome/RoleHome";
 import { Specialties } from "../pages/Specialties/Specialties";
 import { ProjectTemplates } from "../pages/ProjectTemplates/ProjectTemplates";
 import { Questionnaires } from "../pages/Questionnaires/Questionnaires";
+import { QuestionnaireView } from "../pages/QuestionnaireView/QuestionnaireView";
 import { Settings } from "../pages/Settings/Settings";
 import { Specialty } from "../pages/Specialty/Specialty";
 import { User } from "../pages/User/User";
@@ -106,7 +107,7 @@ export const ADMIN_ROUTES: RouteObject[] = [
             path: "artefatos-fiar",
             children: [
               { index: true, element: <Questionnaires /> },
-              { path: "visualizar/:id", element: null },
+              { path: "visualizar/:id", element: <QuestionnaireView /> },
               { path: "novo", element: null },
               { path: "editar/:id", element: null },
             ],
