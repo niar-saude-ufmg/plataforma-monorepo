@@ -32,7 +32,7 @@ export function QuestionnaireView() {
       <p>{detail.error?.message ?? 'Não foi possível carregar o artefato FIAR.'}</p>
       <Button variant="outlined" onClick={retry}>Tentar novamente</Button>
     </div> : detail.status !== 'succeeded' || selected?.id !== questionnaireId ? <p role="status">Carregando artefato FIAR...</p> : <>
-      <h2>{selected.title} — versão {formatQuestionnaireVersion(selected.version)}</h2>
+      {!selected.useInProject && <h2>{selected.title} — versão {formatQuestionnaireVersion(selected.version)}</h2>}
       <QuestionnairePreview definition={selected.definitionJson} useInProject={selected.useInProject} />
     </>}
   </section>;

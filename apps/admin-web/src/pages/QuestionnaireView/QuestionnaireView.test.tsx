@@ -9,9 +9,6 @@ import { buildQuestionnaire } from '../../test-utils/questionnaire';
 
 const service = vi.hoisted(() => ({ getQuestionnaire: vi.fn() }));
 vi.mock('../../services/questionnaires/questionnaires.service', () => service);
-vi.mock('../../components/QuestionnairePreview', () => ({
-  QuestionnairePreview: ({ useInProject }: { useInProject: boolean }) => <div>Prévia {useInProject ? 'formulário' : 'documental'}</div>,
-}));
 import reducer from '../../store/questionnaires/questionnaires.slice';
 import { QuestionnaireView } from './QuestionnaireView';
 
@@ -29,11 +26,16 @@ afterEach(cleanup);
 beforeEach(() => vi.resetAllMocks());
 
 describe('QuestionnaireView', () => {
-  it.each([[true, 'formulário'], [false, 'documental']])('carrega a URL direta e mostra a prévia adequada', async (useInProject, mode) => {
+  it.each([true, false])('carrega a URL direta e mostra a prévia adequada', async (useInProject) => {
     service.getQuestionnaire.mockResolvedValue(buildQuestionnaire({ id: 12, useInProject }));
     show('12');
-    expect(await screen.findByText(`Prévia ${mode}`)).toBeInTheDocument();
-    expect(screen.getByText('Entrada publicada — versão 1.0')).toBeInTheDocument();
+    if (useInProject) {
+      expect(await screen.findByRole('heading', { name: 'Entrada publicada' })).toBeInTheDocument();
+      expect(screen.getByText('Esta é uma prévia do questionário. As respostas não são salvas.')).toBeInTheDocument();
+    } else {
+      expect(await screen.findByRole('heading', { name: 'Entrada publicada — versão 1.0' })).toBeInTheDocument();
+      expect(screen.queryByText('Esta é uma prévia do questionário. As respostas não são salvas.')).not.toBeInTheDocument();
+    }
     expect(service.getQuestionnaire).toHaveBeenCalledWith(12);
   });
 
@@ -42,7 +44,7 @@ describe('QuestionnaireView', () => {
     show('1');
     expect(await screen.findByRole('alert')).toHaveTextContent('Artefato indisponível');
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-    expect(await screen.findByText('Prévia formulário')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Entrada publicada' })).toBeInTheDocument();
     expect(service.getQuestionnaire).toHaveBeenCalledTimes(2);
   });
 
