@@ -1,0 +1,28 @@
+@use '@niar/ui/typography.scss' as typography;
+
+.questionnaire-page {
+  display: grid;
+  gap: var(--niar-spacing-xl);
+}
+
+.questionnaire-page__section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--niar-spacing-lg);
+  flex-wrap: wrap;
+}
+
+.questionnaire-page__section-header h2 {
+  @include typography.typography-title;
+  color: var(--niar-colors-text-heading);
+  margin: 0;
+}
+
+.questionnaire-page__loading,
+.questionnaire-page__error {
+  display: grid;
+  gap: var(--niar-spacing-lg);
+  justify-items: start;
+}
+

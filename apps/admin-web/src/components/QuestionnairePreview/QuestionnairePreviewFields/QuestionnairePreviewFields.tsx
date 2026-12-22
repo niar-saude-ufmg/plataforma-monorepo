@@ -5,12 +5,12 @@ import { Alert, Stepper } from '@niar/ui';
 import { QuestionnaireInformation, QuestionnaireSection } from '@niar/shared';
 import './QuestionnairePreviewFields.scss';
 
-export type QuestionnairePreviewFieldsProps = { definition: QuestionnaireDefinition };
+export type QuestionnairePreviewFieldsProps = { definition: QuestionnaireDefinition; initialSectionId?: string };
 
-export function QuestionnairePreviewFields({ definition }: QuestionnairePreviewFieldsProps) {
+export function QuestionnairePreviewFields({ definition, initialSectionId = '' }: QuestionnairePreviewFieldsProps) {
   const panelId = useId();
   const [answers, setAnswers] = useState<QuestionnaireDraftAnswersInput>({ questionnaire_id: 0, sections: {} });
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(initialSectionId);
   const section = definition.sections.find(({ id }) => id === selectedId) ?? definition.sections[0];
   const activeStep = section ? definition.sections.indexOf(section) : 0;
   return <div className="questionnaire-preview-fields">

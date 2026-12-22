@@ -83,6 +83,13 @@ describe('QuestionnairePreview', () => {
     expect(definition).toEqual(original);
   });
 
+  it('pode abrir diretamente a seção revisada sem remover o contexto de referência', () => {
+    render(<NiarProvider><QuestionnairePreview definition={definition} useInProject initialSectionId="target" /></NiarProvider>);
+    expect(screen.getByRole('heading', { name: 'B · Detalhes' })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Seções do formulário' })).getAllByRole('tab')).toHaveLength(2);
+    expect(screen.getByText('Nenhum item selecionado na tabela de referência desta seção.')).toBeInTheDocument();
+  });
+
   it('permite preencher a prévia localmente e conserva respostas ao trocar de seção', async () => {
     const original = structuredClone(definition);
     render(<Preview useInProject />);

@@ -34,6 +34,8 @@ export function QuestionnaireGroupFieldEditor({ value, onChange, onKindChange, o
     {value.type !== 'table' && <>
       <Textarea id={`${id}-label`} label="Enunciado" value={value.label} minRows={3} disabled={disabled} fullWidth
         error={Boolean(errors.label)} helperText={errors.label} onChange={(event) => onChange({ ...value, label: event.target.value })} />
+      <Textarea id={`${id}-description`} label="Descrição · opcional" value={value.description ?? ''} minRows={2} disabled={disabled} fullWidth
+        onChange={(event) => onChange({ ...value, description: event.target.value })} />
       <Checkbox label="Resposta obrigatória" checked={value.required ?? false} disabled={disabled}
         onChange={(_, checked) => onChange({ ...value, required: checked })} />
     </>}

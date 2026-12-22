@@ -78,8 +78,9 @@ describe('QuestionnaireForm: composição conforme Figma', () => {
     expect(question.type).toBe('textarea');
   });
 
-  it('não repete índice/título no item do grupo nem permite grupo aninhado', () => {
-    show(<QuestionnaireGroupFieldEditor value={{ id: 'input', label: 'Entradas', type: 'textarea' }} onChange={vi.fn()} onKindChange={vi.fn()} onQuestionTypeChange={vi.fn()}>
+  it('não repete índice/título no item do grupo, permite descrição e não permite grupo aninhado', () => {
+    const change = vi.fn();
+    show(<QuestionnaireGroupFieldEditor value={{ id: 'input', label: 'Entradas', type: 'textarea' }} onChange={change} onKindChange={vi.fn()} onQuestionTypeChange={vi.fn()}>
       <QuestionnaireItemActions onAdd={vi.fn()} />
     </QuestionnaireGroupFieldEditor>);
     expect(screen.queryByLabelText('Índice')).not.toBeInTheDocument();
@@ -87,6 +88,8 @@ describe('QuestionnaireForm: composição conforme Figma', () => {
     expect(screen.queryByRole('option', { name: 'Grupo' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Enunciado')).toHaveValue('Entradas');
     expect(screen.getByLabelText('Tipo do item')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Descrição · opcional'), { target: { value: 'Detalhamento' } });
+    expect(change).toHaveBeenCalledWith({ id: 'input', label: 'Entradas', type: 'textarea', description: 'Detalhamento' });
   });
 
   it('compõe a tabela no grupo sem duplicar enunciado ou adicionar referência', () => {

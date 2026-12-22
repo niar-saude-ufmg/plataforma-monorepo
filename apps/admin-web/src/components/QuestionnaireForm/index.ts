@@ -37,3 +37,5 @@ export { QuestionnaireFormActions } from './QuestionnaireFormActions/Questionnai
 export type { QuestionnaireFormActionsProps } from './QuestionnaireFormActions/QuestionnaireFormActions';
 export { QuestionnaireGroupFieldEditor } from './QuestionnaireGroupFieldEditor/QuestionnaireGroupFieldEditor';
 export type { QuestionnaireGroupFieldEditorProps } from './QuestionnaireGroupFieldEditor/QuestionnaireGroupFieldEditor';
+export { QuestionnaireSectionQuestionsEditor } from './QuestionnaireSectionQuestionsEditor/QuestionnaireSectionQuestionsEditor';
+export { QuestionnaireSectionConfiguration } from './QuestionnaireSectionConfiguration/QuestionnaireSectionConfiguration';
