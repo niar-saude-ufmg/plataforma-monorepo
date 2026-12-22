@@ -44,6 +44,7 @@
 .questionnaire-item-actions { display: flex; gap: var(--niar-spacing-xl); flex-wrap: nowrap; }
 .questionnaire-item-actions__button.MuiButton-root { min-width: var(--niar-spacing-3xl); width: var(--niar-spacing-3xl); height: var(--niar-spacing-3xl); padding: var(--niar-spacing-md); flex-shrink: 0; }
 .questionnaire-form__actions { display: flex; flex-wrap: wrap; gap: var(--niar-spacing-md); justify-content: flex-end; }
+.questionnaire-sections-table__actions { display: flex; flex-wrap: wrap; gap: var(--niar-spacing-xs); }
 .questionnaire-form__heading { @include typography.typography-title; color: var(--niar-colors-text-heading); margin: 0; }
 .questionnaire-form__subtitle { @include typography.typography-subtitle; color: var(--niar-colors-text-heading); margin: 0; }
 .questionnaire-form__description { @include typography.typography-body; color: var(--niar-colors-text-body); margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

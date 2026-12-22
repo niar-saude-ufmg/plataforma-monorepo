@@ -78,11 +78,37 @@ describe('QuestionnairePreview', () => {
     expect(screen.queryByRole('textbox', { name: /Nome do modelo/ })).not.toBeInTheDocument();
     await userEvent.click(navigation.getByRole('tab', { name: 'B · Detalhes' }));
     expect(screen.getByRole('heading', { name: 'B · Detalhes' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /Nome do modelo/ })).toBeEnabled();
-    expect(screen.getByRole('checkbox', { name: 'Imagens' })).toBeEnabled();
-    expect(screen.getByRole('table', { name: 'Fontes de dados' })).toBeInTheDocument();
+    expect(screen.getByText('Nenhum item selecionado na tabela de referência desta seção.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Próximo|Anterior|Salvar|Submeter/i })).not.toBeInTheDocument();
     expect(definition).toEqual(original);
+  });
+
+  it('pode abrir diretamente a seção revisada sem remover o contexto de referência', () => {
+    render(<NiarProvider><QuestionnairePreview definition={definition} useInProject initialSectionId="target" /></NiarProvider>);
+    expect(screen.getByRole('heading', { name: 'B · Detalhes' })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Seções do formulário' })).getAllByRole('tab')).toHaveLength(2);
+    expect(screen.getByText('Nenhum item selecionado na tabela de referência desta seção.')).toBeInTheDocument();
+  });
+
+  it('permite preencher a prévia localmente e conserva respostas ao trocar de seção', async () => {
+    const original = structuredClone(definition);
+    render(<Preview useInProject />);
+    const navigation = within(screen.getByRole('navigation', { name: 'Seções do formulário' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar linha' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Código' }), 'T1');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Tarefa' }), 'Diagnóstico');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Aplicar' }));
+    await userEvent.click(navigation.getByRole('tab', { name: 'B · Detalhes' }));
+    expect(screen.getAllByText('T1 · Diagnóstico').length).toBeGreaterThan(0);
+    await userEvent.type(screen.getByRole('textbox', { name: /Nome do modelo/ }), 'Modelo A');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Imagens' }));
+    await userEvent.click(navigation.getByRole('tab', { name: /A · Projeto/ }));
+    expect(screen.getByRole('textbox', { name: 'Código' })).toHaveValue('T1');
+    await userEvent.click(navigation.getByRole('tab', { name: 'B · Detalhes' }));
+    expect(screen.getByRole('textbox', { name: /Nome do modelo/ })).toHaveValue('Modelo A');
+    expect(screen.getByRole('checkbox', { name: 'Imagens' })).toBeChecked();
+    expect(definition).toEqual(original);
+    expect(screen.queryByRole('button', { name: /Salvar|Submeter/i })).not.toBeInTheDocument();
   });
 
   it('usa o indicador retornado pelo recurso sem depender de publicação ou ativação', () => {

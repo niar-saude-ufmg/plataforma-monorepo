@@ -7,11 +7,12 @@ export type QuestionnaireSectionsTableProps = {
   expandedIds: readonly string[];
   onExpandChange: (sectionId: string) => void;
   onEdit: (sectionId: string) => void;
+  onRemove?: (sectionId: string) => void;
   pagination?: TableProps<Record<string, unknown>>['pagination'];
   disabled?: boolean;
 };
 
-export function QuestionnaireSectionsTable({ sections, expandedIds, onExpandChange, onEdit, pagination, disabled = false }: QuestionnaireSectionsTableProps) {
+export function QuestionnaireSectionsTable({ sections, expandedIds, onExpandChange, onEdit, onRemove, pagination, disabled = false }: QuestionnaireSectionsTableProps) {
   const rows = sections.map((section) => ({ ...section, count: section.questions.length }));
   return <div className="questionnaire-form__stack">
     <div><h2 className="questionnaire-form__heading">Seções</h2>
@@ -22,7 +23,10 @@ export function QuestionnaireSectionsTable({ sections, expandedIds, onExpandChan
       columns={[
         { key: 'id', label: 'ID da seção' }, { key: 'title', label: 'Título' },
         { key: 'count', label: 'Questões', render: (_, row) => `${row.count} ${row.count === 1 ? 'questão' : 'questões'}` },
-        { variant: 'actions', label: 'Ações', render: (_, row) => <Button type="button" variant="outlined" size="small" disabled={disabled} onClick={() => onEdit(row.id)}>Editar</Button> },
+        { variant: 'actions', label: 'Ações', render: (_, row) => <div className="questionnaire-sections-table__actions">
+          <Button type="button" variant="outlined" size="small" disabled={disabled} onClick={() => onEdit(row.id)}>Editar</Button>
+          {onRemove && <Button type="button" variant="outlined" color="danger" size="small" disabled={disabled} onClick={() => onRemove(row.id)}>Excluir</Button>}
+        </div> },
       ]}
       collapsible={(row) => <Table aria-label={`Questões de ${row.title}`} border={false} size="small" rows={row.questions.map((item) => ({
         id: item.id, index: item.index || '—', title: item.title || '—',
