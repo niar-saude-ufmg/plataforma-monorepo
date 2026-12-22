@@ -98,4 +98,3 @@ describe('Questionnaire — Pessoa A', () => {
     expect(screen.queryByRole('button', { name: 'Salvar alterações' })).not.toBeInTheDocument();
   });
 });
-

@@ -164,4 +164,3 @@ export function QuestionnaireSectionQuestionsEditor({ section, onChange, error =
     </>}
   </div>;
 }
-

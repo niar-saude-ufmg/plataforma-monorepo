@@ -206,4 +206,3 @@ export function Questionnaire() {
     <Snackbar {...mutationSnackbar} />
   </div>;
 }
-

@@ -80,4 +80,3 @@ export function QuestionnaireSectionConfiguration({ section, onChange, error = (
     {cards.length ? cards : <Alert severity="info">As questões desta seção não precisam de configuração adicional.</Alert>}
   </div>;
 }
-

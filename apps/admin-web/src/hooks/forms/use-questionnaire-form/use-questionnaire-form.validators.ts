@@ -269,4 +269,3 @@ export function normalizeQuestionnaire(value: CreateQuestionnaireInput): CreateQ
 
 export const firstQuestionnaireError = (issues: readonly QuestionnaireValidationIssue[], prefix: string) =>
   issues.find(({ path }) => path === prefix || path.startsWith(`${prefix}.`))?.message;
-
