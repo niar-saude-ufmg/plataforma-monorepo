@@ -38,6 +38,10 @@ export function ProjectTemplates() {
     if (mutation.error) dispatch(clearProjectTemplatesMutation());
     else dispatch(clearProjectTemplatesError());
   }, 'Não foi possível concluir a operação.');
+  const saved = mutation.status === 'succeeded' && (mutation.operation === 'create' || mutation.operation === 'update');
+  const savedSnackbar = { ...errorSnackbar, open: saved, severity: 'success' as const,
+    message: mutation.operation === 'update' ? 'Template atualizado com sucesso.' : 'Template salvo com sucesso.',
+    onClose: () => dispatch(clearProjectTemplatesMutation()) };
   const columns: readonly TableColumn<ProjectTemplate>[] = [
     { key: 'name', label: 'Template' },
     { key: 'version', label: 'Versão', render: (_, item) => String(item.version) },
@@ -73,6 +77,6 @@ export function ProjectTemplates() {
       confirmLabel="Publicar" loading={publishing} onClose={() => { setTarget(null); dispatch(clearProjectTemplatesMutation()); }} onConfirm={() => { void confirmPublication(); }}>
       Publicar “{target?.name}”, versão {target ? String(target.version) : ''}, torna esta versão ativa e impede alterações. O template ativo anterior será desativado e permanecerá disponível para consulta.
     </ConfirmationDialog>
-    <Snackbar {...errorSnackbar} />
+    <Snackbar {...(saved ? savedSnackbar : errorSnackbar)} />
   </div>;
 }
