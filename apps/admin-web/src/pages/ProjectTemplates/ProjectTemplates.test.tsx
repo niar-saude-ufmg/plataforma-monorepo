@@ -68,6 +68,11 @@ describe('ProjectTemplates', () => {
     expect(await screen.findByText('Esta versão já foi publicada.')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
+  it('confirma o salvamento do formulário ao voltar para a lista', async () => {
+    const store = show();
+    store.dispatch({ type: 'projectTemplates/createProjectTemplate/fulfilled', payload: records()[1] });
+    expect(await screen.findByText('Template salvo com sucesso.')).toBeInTheDocument();
+  });
   it('mostra vazio com ação de cadastro', async () => {
     service.listProjectTemplates.mockResolvedValue(projectTemplateList([])); show();
     expect(await screen.findByText('Nenhum template de projeto cadastrado')).toBeInTheDocument();

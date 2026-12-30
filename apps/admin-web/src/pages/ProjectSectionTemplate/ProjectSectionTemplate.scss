@@ -1,0 +1,15 @@
+.project-section-template {
+  display: grid;
+  min-width: 0;
+}
+
+.project-section-template__state-actions {
+  display: flex;
+  gap: var(--niar-spacing-md);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.project-section-template .project-template-actions .MuiButton-root {
+  min-width: 152px;
+}

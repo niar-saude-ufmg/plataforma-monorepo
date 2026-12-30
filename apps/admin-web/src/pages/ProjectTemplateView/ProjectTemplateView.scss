@@ -1,0 +1,6 @@
+@use '@niar/ui/typography.scss' as typography;
+
+.project-template-view__back-btn {
+    display: flex;
+    justify-content: flex-end;
+}
